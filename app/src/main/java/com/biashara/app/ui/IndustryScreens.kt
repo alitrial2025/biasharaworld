@@ -213,15 +213,16 @@ internal fun LiveIndustryRecordsScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val module = industry.modules.firstOrNull { it.id == selected } ?: industry.modules.firstOrNull()
-    val records = data?.optJSONArray("records")?.objects().orEmpty()
+    val records = remember(data) { data?.optJSONArray("records")?.objects().orEmpty() }
+    val byId = remember(records) { records.associateBy { it.getString("id") } }
     val canManage = data?.optBoolean("manage") == true
     val canScan = data?.optBoolean("scan") == true
 
     fun shareTicket(ticket: JSONObject) {
         val seatId = ticket.getJSONObject("values").getString("seat")
-        val seat = records.first { it.getString("id") == seatId }
-        val show = records.first { it.getString("id") == seat.getJSONObject("values").getString("show") }.getJSONObject("values")
-        val event = records.first { it.getString("id") == show.getString("event") }
+        val seat = byId.getValue(seatId)
+        val show = byId.getValue(seat.getJSONObject("values").getString("show")).getJSONObject("values")
+        val event = byId.getValue(show.getString("event"))
         shareTicketImage(context, ticket.getString("code"), event.getString("name"), listOf(
             "${event.getJSONObject("values").getString("venue")} · ${show.getString("room")}",
             "${showtimeLabel(show.getString("start"))} EAT",
@@ -305,7 +306,7 @@ internal fun LiveIndustryRecordsScreen(
     DisposableEffect(context, industry.id) {
         val window = (context as? Activity)?.window
         val secureFlag = WindowManager.LayoutParams.FLAG_SECURE
-        val addSecure = industry.id == "finance" && window != null && window.attributes.flags and secureFlag == 0
+        val addSecure = industry.id in listOf("finance", "healthcare") && window != null && window.attributes.flags and secureFlag == 0
         if (addSecure) window?.addFlags(secureFlag)
         onDispose { if (addSecure) window?.clearFlags(secureFlag) }
     }
@@ -359,9 +360,16 @@ internal fun LiveIndustryRecordsScreen(
                 PrimaryButton("Add record", { adding = true }, enabled = !busy, tone = Green)
             }
             OutlinedTextField(filter, { filter = it; limit = 30 }, label = { AppText("Search ${module.label.lowercase()}") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            val byId = records.associateBy { it.optString("id") }
-            val matches = records.filter {
-                it.optString("module") == module.id && (matchQueue == null || matchQueue(it)) && "${it.optString("name")} ${it.optString("status")} ${it.optJSONObject("values")}".contains(filter.trim(), true)
+            val term = filter.trim()
+            val today = LocalDate.now(workspaceZone).toString()
+            val currentRecords = remember(records, module.id) { records.filter { it.optString("module") == module.id } }
+            val matches = currentRecords.filter { record ->
+                (matchQueue == null || matchQueue(record)) && (term.isEmpty() ||
+                    listOf(record.optString("name"), record.optString("status")).any { it.contains(term, true) } ||
+                    record.getJSONObject("values").let { values -> values.keys().asSequence().any { field ->
+                        val value = values.optString(field)
+                        (byId[value]?.optString("name") ?: value).contains(term, true)
+                    } })
             }
             if (matches.isEmpty()) AppText("No matching records.", color = Muted)
             matches.take(limit).forEach { record ->
@@ -369,8 +377,14 @@ internal fun LiveIndustryRecordsScreen(
                 val fields = record.getJSONObject("values")
                 SurfaceCard {
                     AppText(record.getString("name"), style = MaterialTheme.typography.titleMedium)
-                    val expired = status == "Reserved" && record.optString("expiresAt").let { it.isNotEmpty() && Instant.parse(it).isBefore(Instant.now()) }
+                    val expired = status == "Reserved" && record.optString("expiresAt").let {
+                        runCatching { !Instant.parse(it).isAfter(Instant.now()) }.getOrDefault(false)
+                    }
                     AppText(if (expired) "Reservation expired" else status, color = Green)
+                    if (industry.id == "finance" && status in listOf("Submitted", "In review") &&
+                        fields.optString("reviewDue").let { it.isNotEmpty() && it < today }
+                    ) AppText("Overdue", color = Coral)
+                    if (status == "In review" && record.optBoolean("assignedToMe")) AppText("Assigned to you", color = Muted)
                     module.fields.filter { fields.has(it.key) }.forEach { field ->
                         val value = when (field.type) {
                             "money" -> minorMoney(fields.getLong(field.key))
@@ -389,10 +403,12 @@ internal fun LiveIndustryRecordsScreen(
                         AppText("Activity history")
                     }
                     module.flow.optJSONArray(status)?.strings().orEmpty().filter { next ->
-                        !(industry.id == "finance" && next in listOf("Approved", "Declined") && (role != "Owner" || record.optBoolean("own")))
+                        (next !in module.ownerOnly || role == "Owner") &&
+                            (next != "Refund recorded" || fields.optString("payment").isNotBlank()) &&
+                            !(industry.id == "finance" && next in listOf("Approved", "Declined") && (role != "Owner" || record.optBoolean("own")))
                     }.forEach { next ->
                         TextButton(enabled = !busy, onClick = {
-                            if (actionReference(module.id, next, fields).isBlank()) transition(record, next) else action = record to next
+                            if (actionReference(module, next, fields).isBlank()) transition(record, next) else action = record to next
                         }) { AppText("Mark as ${next.lowercase()}") }
                     }
                 }
@@ -435,7 +451,7 @@ internal fun LiveIndustryRecordsScreen(
             BankDecisionDialog(backend, busy, error, { action = null }) { reason -> transition(record, status, reason) }
         } else {
             var reference by remember(record, status) { mutableStateOf("") }
-            val label = actionReference(module.id, status, record.getJSONObject("values"))
+            val label = actionReference(module, status, record.getJSONObject("values"))
             AlertDialog(
                 onDismissRequest = { if (!busy) action = null },
                 title = { AppText("Mark as ${status.lowercase()}") },
@@ -451,14 +467,18 @@ internal fun LiveIndustryRecordsScreen(
     }
 }
 
-private fun actionReference(module: String, status: String, values: JSONObject) = when {
-    status == "Received" && module in listOf("rent", "premiums") && !values.has("payment") -> "Payment reference"
-    status == "Issued" && module == "tickets" && values.optLong("amount") > 0 -> "Payment reference"
-    module in listOf("account-requests", "deposit-requests", "loan-reviews") && status in listOf("Approved", "Declined") -> "Decision reason"
-    module == "dispatch" && status == "Exception" -> "Exception reason"
-    module == "batches" && status == "Released" -> "Quality check reference"
-    status == "Delivered" && module == "dispatch" && !values.has("proof") -> "Proof of delivery"
-    else -> ""
+private fun actionReference(definition: IndustryModule, status: String, values: JSONObject): String {
+    definition.references?.optString(status)?.takeIf { it.isNotEmpty() }?.let { return it }
+    val module = definition.id
+    return when {
+        status == "Received" && module in listOf("rent", "premiums") && !values.has("payment") -> "Payment reference"
+        status == "Issued" && module == "tickets" && values.optLong("amount") > 0 -> "Payment reference"
+        module in listOf("account-requests", "deposit-requests", "loan-reviews") && status in listOf("Approved", "Declined") -> "Decision reason"
+        module == "dispatch" && status == "Exception" -> "Exception reason"
+        module == "batches" && status == "Released" -> "Quality check reference"
+        status == "Delivered" && module == "dispatch" && !values.has("proof") -> "Proof of delivery"
+        else -> ""
+    }
 }
 
 @Composable
@@ -594,6 +614,7 @@ private fun IndustryRecordDialog(
     var name by rememberSaveable { mutableStateOf("") }
     val names = remember(records) { records.associate { it.getString("id") to it.getString("name") } }
     val fields = remember { mutableStateMapOf<String, String>() }
+    val editableFields = remember(module) { module.writableFields }
     var error by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = { if (!busy) close() },
@@ -601,10 +622,13 @@ private fun IndustryRecordDialog(
         text = {
             Column(Modifier.heightIn(max = 450.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it }, label = { AppText(module.name) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                module.fields.forEach { field ->
+                editableFields.forEach { field ->
                     val value = fields[field.key].orEmpty()
                     if (field.type == "reference") {
-                        val options = records.filter { it.optString("module") == field.module }.map {
+                        val options = records.filter {
+                            it.optString("module") == field.module &&
+                                (field.statuses == null || it.optString("status") in field.statuses)
+                        }.map {
                             val nameWithContext = if (field.module == "seats") {
                                 val seat = it.getJSONObject("values")
                                 "${it.getString("name")} · ${seat.getString("section")} · ${names[seat.optString("show")].orEmpty()}"
@@ -630,10 +654,10 @@ private fun IndustryRecordDialog(
             }
         },
         confirmButton = {
-            TextButton(enabled = !busy && name.isNotBlank() && module.fields.all { it.optional || !fields[it.key].isNullOrBlank() }, onClick = {
+            TextButton(enabled = !busy && name.isNotBlank() && editableFields.all { it.optional || !fields[it.key].isNullOrBlank() }, onClick = {
                 val values = JSONObject()
                 try {
-                    module.fields.forEach { field ->
+                    editableFields.forEach { field ->
                         val raw = fields[field.key].orEmpty().trim()
                         if (field.optional && raw.isBlank()) return@forEach
                         val value = runCatching {

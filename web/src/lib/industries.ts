@@ -8,6 +8,8 @@ export type IndustryField = {
   type: "text" | "date" | "datetime" | "count" | "money" | "reference";
   module?: string;
   optional?: boolean;
+  readOnly?: boolean;
+  statuses?: string[];
 };
 export type IndustryModule = {
   id: string;
@@ -15,6 +17,8 @@ export type IndustryModule = {
   name: string;
   fields: IndustryField[];
   flow: Record<string, string[]>;
+  references?: Record<string, string>;
+  ownerOnly?: string[];
 };
 export type Industry = {
   id: string;
@@ -30,6 +34,7 @@ export type IndustryRecord = {
   values: Record<string, string | number>;
   status: string;
   createdBy: string;
+  reviewerId?: string;
   createdAt: string;
   updatedAt: string;
   expiresAt?: string;
@@ -143,27 +148,31 @@ export function searchWorkspace(
 }
 
 export function industryActionReference(
-  module: string,
+  definition: IndustryModule,
   status: string,
   values: IndustryRecord["values"],
 ) {
+  const moduleId = definition.id;
+  if (definition.references?.[status]) return definition.references[status];
   if (
     (status === "Received" &&
-      ["rent", "premiums"].includes(module) &&
+      ["rent", "premiums"].includes(moduleId) &&
       !values.payment) ||
-    (module === "tickets" && status === "Issued" && Number(values.amount) > 0)
+    (moduleId === "tickets" && status === "Issued" && Number(values.amount) > 0)
   )
     return "Payment reference";
   if (
-    ["account-requests", "deposit-requests", "loan-reviews"].includes(module) &&
+    ["account-requests", "deposit-requests", "loan-reviews"].includes(
+      moduleId,
+    ) &&
     ["Approved", "Declined"].includes(status)
   )
     return "Decision reason";
-  if (module === "dispatch" && status === "Exception")
+  if (moduleId === "dispatch" && status === "Exception")
     return "Exception reason";
-  if (module === "batches" && status === "Released")
+  if (moduleId === "batches" && status === "Released")
     return "Quality check reference";
-  if (module === "dispatch" && status === "Delivered" && !values.proof)
+  if (moduleId === "dispatch" && status === "Delivered" && !values.proof)
     return "Proof of delivery";
   return "";
 }

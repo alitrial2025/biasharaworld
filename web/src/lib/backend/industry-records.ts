@@ -8,6 +8,28 @@ import {
   type IndustryRecord,
 } from "../industries";
 import { ApiError } from "./server";
+import { validateFieldOperations } from "./industry-field";
+import { validateHospitality } from "./industry-hospitality";
+import { validatePeopleOperations } from "./industry-people";
+import { validateProduction } from "./industry-production";
+import { validateVenueFinance } from "./industry-venue-finance";
+import type { IndustryRuleContext } from "./industry-rule-context";
+
+const rulesBySector: Partial<
+  Record<string, (context: IndustryRuleContext) => void>
+> = {
+  restaurant: validateHospitality,
+  hospitality: validateHospitality,
+  manufacturing: validateProduction,
+  agriculture: validateProduction,
+  logistics: validateFieldOperations,
+  construction: validateFieldOperations,
+  education: validatePeopleOperations,
+  healthcare: validatePeopleOperations,
+  nonprofit: validatePeopleOperations,
+  entertainment: validateVenueFinance,
+  finance: validateVenueFinance,
+};
 
 const text = z.string().trim().min(1).max(240);
 const request = { requestId: z.uuid(), sector: z.string().max(40) };
@@ -65,17 +87,23 @@ function requireRule(valid: unknown, message: string): asserts valid {
 function valuesFor(
   module: IndustryModule,
   input: Record<string, unknown>,
-  records: IndustryRecord[],
+  recordsById: Map<string, IndustryRecord>,
 ) {
+  const fields = module.fields.filter((field) => !field.readOnly);
   if (
-    Object.keys(input).some(
-      (key) => !module.fields.some((field) => field.key === key),
-    )
+    Object.keys(input).some((key) => !fields.some((field) => field.key === key))
   )
     throw new ApiError("This record contains an unsupported field.");
   return Object.fromEntries(
-    module.fields.flatMap(
-      ({ key, label, type, module: target, optional }: IndustryField) => {
+    fields.flatMap(
+      ({
+        key,
+        label,
+        type,
+        module: target,
+        optional,
+        statuses,
+      }: IndustryField) => {
         const value = input[key];
         if (optional && (value === undefined || value === "")) return [];
         const parsed = (
@@ -92,13 +120,15 @@ function valuesFor(
                     : text
         ).safeParse(value);
         if (!parsed.success) throw new ApiError(`Check ${label}.`);
-        if (
-          type === "reference" &&
-          !records.some(
-            (record) => record.module === target && record.id === parsed.data,
-          )
-        ) {
-          throw new ApiError(`Choose an existing ${label.toLowerCase()}.`);
+        if (type === "reference") {
+          const linked = recordsById.get(String(parsed.data));
+          if (!linked || linked.module !== target)
+            throw new ApiError(`Choose an existing ${label.toLowerCase()}.`);
+          if (statuses && !statuses.includes(linked.status))
+            throw new ApiError(
+              `Choose an available ${label.toLowerCase()}.`,
+              409,
+            );
         }
         return [
           [
@@ -127,11 +157,15 @@ export function applyIndustryCommand(
   actor: string,
   role: string,
   now: Date,
+  reviewerId?: string,
 ) {
   const records = structuredClone(previous);
+  const recordsById = new Map(records.map((item) => [item.id, item]));
   const stamp = now.toISOString();
   const get = (record: IndustryRecord, field: string) =>
-    records.find((item) => item.id === record.values[field]);
+    recordsById.get(String(record.values[field]));
+  const context = { records, now, actor, role, reviewerId, get, requireRule };
+  const validate = rulesBySector[industry.id];
   let record: IndustryRecord;
   let note: string | undefined;
 
@@ -206,7 +240,7 @@ export function applyIndustryCommand(
       (item) => item.id === input.module,
     );
     requireRule(definition, "Choose a record type for your business.");
-    const values = valuesFor(definition, input.values, records);
+    const values = valuesFor(definition, input.values, recordsById);
     const sameName = (entry: IndustryRecord) =>
       entry.name.toLowerCase() === input.name.toLowerCase();
     const duplicate = records.some(
@@ -277,12 +311,6 @@ export function applyIndustryCommand(
       case "seats":
         requireSeatingShow(values.show);
         break;
-      case "kitchen":
-        requireRule(
-          get(record, "table")?.status === "Available",
-          "Choose a table in service.",
-        );
-        break;
       case "tickets": {
         const seat = get(record, "seat")!;
         const show = get(seat, "show")!;
@@ -311,22 +339,6 @@ export function applyIndustryCommand(
           .toUpperCase();
         break;
       }
-      case "stays":
-        requireRule(
-          get(record, "room")?.status === "Available",
-          "Choose a room in service.",
-        );
-        requireRule(
-          !records.some(
-            (entry) =>
-              entry.module === "stays" &&
-              entry.values.room === values.room &&
-              ["Reserved", "Checked in"].includes(entry.status) &&
-              overlaps(entry, record),
-          ),
-          "This room is already reserved for those dates.",
-        );
-        break;
       case "enrolments": {
         const course = get(record, "course")!;
         const enrolled = records.filter(
@@ -351,6 +363,7 @@ export function applyIndustryCommand(
         break;
       }
     }
+    validate?.({ ...context, record });
     records.unshift(record);
   } else if (input.action === "admit") {
     requireRule(
@@ -378,17 +391,20 @@ export function applyIndustryCommand(
     record = ticket;
     record.status = "Checked in";
   } else {
-    const target = records.find((item) => item.id === input.id);
+    const target = recordsById.get(input.id);
     requireRule(target, "This record is unavailable.");
     record = target;
     const definition = industry.modules.find(
       (item) => item.id === record.module,
     );
     requireRule(
-      record.status === input.from &&
-        definition?.flow[record.status]?.includes(input.status),
+      definition &&
+        record.status === input.from &&
+        definition.flow[record.status]?.includes(input.status),
       "The record has changed. Refresh before continuing.",
     );
+    if (definition.ownerOnly?.includes(input.status) && role !== "Owner")
+      throw new ApiError("Only the owner can make this change.", 403);
     if (
       industry.id === "finance" &&
       ["Approved", "Declined"].includes(input.status)
@@ -399,11 +415,12 @@ export function applyIndustryCommand(
       );
     }
     const evidence = industryActionReference(
-      record.module,
+      definition,
       input.status,
       record.values,
     );
     if (
+      definition.references?.[input.status] ||
       [
         "Decision reason",
         "Exception reason",
@@ -418,12 +435,6 @@ export function applyIndustryCommand(
         String(record.values.end) > stamp &&
           get(record, "event")?.status === "Scheduled",
         "Only an upcoming or ongoing showtime for a scheduled event can open admission.",
-      );
-    }
-    if (record.module === "stays" && input.status === "Checked in") {
-      requireRule(
-        get(record, "room")?.status === "Available",
-        "This room is currently out of service.",
       );
     }
     if (record.module === "leases" && input.status === "Active") {
@@ -491,6 +502,14 @@ export function applyIndustryCommand(
       );
       if (input.reference) record.values.proof = input.reference;
     }
+    validate?.({
+      ...context,
+      record,
+      nextStatus: input.status,
+      reference: input.reference,
+    });
+    if (industry.id === "finance" && input.status === "In review")
+      note = "Assigned to the business owner for independent review.";
     record.status = input.status;
   }
   // Older records still have their current status even when their earlier history was not captured.

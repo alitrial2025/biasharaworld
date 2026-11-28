@@ -8,7 +8,15 @@ import java.time.LocalDate
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal data class IndustryField(val key: String, val label: String, val type: String, val module: String, val optional: Boolean)
+internal data class IndustryField(
+    val key: String,
+    val label: String,
+    val type: String,
+    val module: String,
+    val optional: Boolean,
+    val readOnly: Boolean,
+    val statuses: List<String>?,
+)
 
 internal data class IndustryModule(
     val id: String,
@@ -16,7 +24,11 @@ internal data class IndustryModule(
     val name: String,
     val fields: List<IndustryField>,
     val flow: JSONObject,
-)
+    val references: JSONObject?,
+    val ownerOnly: List<String>,
+) {
+    val writableFields get() = fields.filterNot { it.readOnly }
+}
 
 internal data class Industry(val id: String, val label: String, val aliases: List<String>, val tools: List<String>, val modules: List<IndustryModule>) {
     fun allows(tool: String, role: String) = when (tool) {
@@ -76,8 +88,10 @@ internal class IndustryCatalog(workspaces: JSONArray, tools: JSONArray, private 
                 IndustryModule(module.getString("id"), module.getString("label"), module.getString("name"),
                     module.getJSONArray("fields").objects().map { field ->
                         IndustryField(field.getString("key"), field.getString("label"), field.getString("type"),
-                            field.optString("module"), field.optBoolean("optional"))
-                    }, module.getJSONObject("flow"))
+                            field.optString("module"), field.optBoolean("optional"), field.optBoolean("readOnly"),
+                            field.optJSONArray("statuses")?.strings())
+                    }, module.getJSONObject("flow"), module.optJSONObject("references"),
+                    module.optJSONArray("ownerOnly")?.strings().orEmpty())
             })
     }
     private val directory = List(tools.length()) { index ->

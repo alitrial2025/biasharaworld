@@ -397,3 +397,105 @@ test("professional and property dashboards open focused work on a phone", async 
     await command({ type: "updateProfile", profile: { type: "retail" } });
   }
 });
+
+test("manufacturing staff can allocate an eligible material lot on a phone", async ({
+  page,
+}) => {
+  const headers = {
+    Authorization: `Bearer ${session.access_token}`,
+    "Content-Type": "application/json",
+  };
+  async function api(path: string, body?: unknown) {
+    const response = await fetch(base + path, {
+      method: body ? "POST" : "GET",
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await response.json();
+    expect(response.status, JSON.stringify(data)).toBe(200);
+    return data;
+  }
+  async function profile(type: string) {
+    const { workspace } = await api("/api/workspace");
+    await api("/api/workspace", {
+      revision: workspace.revision,
+      requestId: randomUUID(),
+      command: { type: "updateProfile", profile: { type } },
+    });
+  }
+  function industry(body: object) {
+    return api("/api/industry", {
+      sector: "manufacturing",
+      requestId: randomUUID(),
+      ...body,
+    });
+  }
+  const date = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Nairobi",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  try {
+    await profile("manufacturing");
+    await industry({
+      action: "create",
+      module: "batches",
+      name: "Packing batch",
+      values: { product: "Gift boxes", quantity: 8, due: date },
+    });
+    for (const name of ["Cleared card stock", "Stock awaiting inspection"])
+      await industry({
+        action: "create",
+        module: "material-lots",
+        name,
+        values: {
+          material: "Card",
+          supplier: "Received lot",
+          received: date,
+          quantity: 20,
+          unit: "sheets",
+        },
+      });
+    const { records } = await api("/api/industry");
+    const lot = records.find(
+      (item: { name: string }) => item.name === "Cleared card stock",
+    );
+    const batch = records.find(
+      (item: { name: string }) => item.name === "Packing batch",
+    );
+    await industry({
+      action: "transition",
+      id: lot.id,
+      from: lot.status,
+      status: "Available",
+    });
+
+    await page.addInitScript(
+      ({ key, value }) => localStorage.setItem(key, value),
+      { key: storageKey, value: JSON.stringify(session) },
+    );
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.goto("/dashboard/industry?module=material-lots");
+    await page.getByLabel("Record type").selectOption("batch-inputs");
+    await expect(page).toHaveURL(/module=batch-inputs$/);
+    const form = page.locator("form.industry-form");
+    await expect(form.getByLabel("Material lot").locator("option")).toHaveText([
+      "Choose material lot",
+      "Cleared card stock · Available",
+    ]);
+    await form.getByLabel("Allocation reference").fill("Phone allocation");
+    await form.getByLabel("Production batch").selectOption(batch.id);
+    await form.getByLabel("Material lot").selectOption(lot.id);
+    await form.getByLabel("Quantity in lot units").fill("5");
+    await form.getByRole("button", { name: "Save record" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Phone allocation" }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(321);
+  } finally {
+    await profile("retail");
+  }
+});

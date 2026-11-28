@@ -3,6 +3,13 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createClient } from "@supabase/supabase-js";
 import { currentAuthenticatorCode } from "./totp-fixture.mjs";
+import { verifyFieldWorkflows } from "./field-workflows.mjs";
+import { verifyHospitalityWorkflows } from "./hospitality-workflows.mjs";
+import { verifyPeopleWorkflows } from "./people-workflows.mjs";
+import {
+  verifyManufacturing,
+  verifyAgriculture,
+} from "./production-workflows.mjs";
 
 const database = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const base = process.env.TEST_BASE_URL ?? "http://127.0.0.1:3002";
@@ -468,9 +475,32 @@ try {
   });
   const values = { customer: "CUST-1", amount: 150000, purpose: "Review 068" };
   await add(owner, "finance", "loan-reviews", "LOAN-1", values, 403);
+  await add(
+    manager,
+    "finance",
+    "loan-reviews",
+    "Forged reviewer",
+    {
+      ...values,
+      reviewerId: randomUUID(),
+    },
+    400,
+  );
   const loan = await add(manager, "finance", "loan-reviews", "LOAN-1", values);
+  let days = 0;
+  let due = today;
+  for (let offset = 1; days < 2; offset++) {
+    due = dateOffset(offset);
+    if (![0, 6].includes(new Date(due).getUTCDay())) days++;
+  }
+  assert.equal(loan.values.reviewDue, due);
   await move(manager, "finance", loan, "In review");
   const review = await getRecord(manager, "LOAN-1");
+  const ownerReview = await getRecord(owner, "LOAN-1");
+  assert.ok(!("reviewerId" in review) && !("reviewerId" in ownerReview));
+  assert.equal(review.assignedToMe, false);
+  assert.equal(ownerReview.assignedToMe, true);
+  assert.match(review.history.at(-1).note, /independent review/);
   assert.equal((await expect(owner, summaryPath)).counts["loan-reviews"], 1);
   await move(manager, "finance", review, "Approved", 403, "Review complete");
   const passwordOnly = { ...owner };
@@ -526,15 +556,49 @@ try {
   );
   const sharedOwner = await actor();
   await business(sharedOwner, "general");
+  const fixtures = {
+    actor,
+    business,
+    workspaceCommand,
+    add,
+    move,
+    getRecord,
+    expect,
+    today,
+    dateOffset,
+    summaryPath,
+  };
+  await verifyHospitalityWorkflows(fixtures);
+  await verifyPeopleWorkflows(fixtures);
+  await verifyFieldWorkflows(fixtures);
+  const establishedModules = [
+    "tables",
+    "kitchen",
+    "rooms",
+    "stays",
+    "batches",
+    "dispatch",
+    "projects",
+    "jobs",
+    "growing",
+    "courses",
+    "enrolments",
+    "appointments",
+    "programmes",
+    "donations",
+  ];
   for (const sector of additional) {
     await workspaceCommand(sharedOwner, {
       type: "updateProfile",
       profile: { type: sector.id },
     });
     const records = new Map();
-    for (const definition of sector.modules) {
+    for (const definition of sector.modules.filter(({ id }) =>
+      establishedModules.includes(id),
+    )) {
       const values = {};
       for (const field of definition.fields) {
+        if (field.optional || field.readOnly) continue;
         const examples = {
           date: field.key === "end" ? "2027-12-31" : "2027-01-01",
           datetime: "2027-01-01T09:00:00+03:00",
@@ -547,11 +611,12 @@ try {
             ? records.get(field.module).id
             : examples[field.type];
       }
+      if (definition.id === "kitchen") values.table = records.get("tables").id;
       const record = await add(
         sharedOwner,
         sector.id,
         definition.id,
-        definition.label + " example",
+        sector.id === "healthcare" ? "APPT-100" : definition.label + " example",
         values,
       );
       assert.equal(record.status, Object.keys(definition.flow)[0]);
@@ -561,6 +626,14 @@ try {
     }
     if (sector.id === "restaurant") {
       const table = records.get("tables");
+      await move(
+        sharedOwner,
+        sector.id,
+        records.get("kitchen"),
+        "Cancelled",
+        200,
+        "Test table cleared",
+      );
       await move(sharedOwner, sector.id, table, "Inactive");
       await add(
         sharedOwner,
@@ -587,31 +660,10 @@ try {
       );
     }
     if (sector.id === "manufacturing") {
-      const batch = records.get("batches");
-      await move(sharedOwner, sector.id, batch, "In production");
-      await move(
-        sharedOwner,
-        sector.id,
-        { ...batch, status: "In production" },
-        "Quality check",
-      );
-      await move(
-        sharedOwner,
-        sector.id,
-        { ...batch, status: "Quality check" },
-        "Released",
-        409,
-      );
-      await move(
-        sharedOwner,
-        sector.id,
-        { ...batch, status: "Quality check" },
-        "Released",
-        200,
-        "QC-101",
-      );
-      assert.equal((await expect(sharedOwner, summaryPath)).counts.batches, 0);
+      await verifyManufacturing(fixtures, sharedOwner, records.get("batches"));
     }
+    if (sector.id === "agriculture")
+      await verifyAgriculture(fixtures, sharedOwner);
     if (sector.id === "logistics") {
       const delivery = records.get("dispatch");
       await move(sharedOwner, sector.id, delivery, "Dispatched");
@@ -637,7 +689,11 @@ try {
     }
     const workspaceRecords = await expect(sharedOwner, industryPath);
     assert.equal(workspaceRecords.sector, sector.id);
-    assert.equal(workspaceRecords.records.length, sector.modules.length);
+    assert.ok(
+      [...records.keys()].every((module) =>
+        workspaceRecords.records.some((record) => record.module === module),
+      ),
+    );
   }
 
   const direct = await insurer.client

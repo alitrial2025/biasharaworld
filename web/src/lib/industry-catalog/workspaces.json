@@ -2,72 +2,37 @@
   {
     "id": "retail",
     "label": "Retail and kiosks",
-    "tools": [
-      "sales",
-      "inventory",
-      "customers"
-    ],
+    "tools": ["sales", "inventory", "customers"],
     "modules": [],
-    "aliases": [
-      "Retail shop",
-      "Retail",
-      "Kiosk"
-    ]
+    "aliases": ["Retail shop", "Retail", "Kiosk"]
   },
   {
     "id": "supermarket",
     "label": "Supermarkets",
-    "tools": [
-      "sales",
-      "inventory",
-      "customers",
-      "orders"
-    ],
+    "tools": ["sales", "inventory", "customers", "orders"],
     "modules": [],
-    "aliases": [
-      "Mini market",
-      "Minimarket",
-      "Supermarket"
-    ]
+    "aliases": ["Mini market", "Minimarket", "Supermarket"]
   },
   {
     "id": "wholesale",
     "label": "Wholesale and distribution",
-    "tools": [
-      "orders",
-      "inventory",
-      "supplier-network"
-    ],
+    "tools": ["orders", "inventory", "supplier-network"],
     "modules": [],
-    "aliases": [
-      "Wholesale"
-    ]
+    "aliases": ["Wholesale"]
   },
   {
     "id": "online",
     "label": "E-commerce",
-    "tools": [
-      "online-shop",
-      "deliveries",
-      "inventory"
-    ],
+    "tools": ["online-shop", "deliveries", "inventory"],
     "modules": [],
-    "aliases": [
-      "Online store"
-    ]
+    "aliases": ["Online store"]
   },
   {
     "id": "services",
     "label": "Professional services",
-    "tools": [
-      "bookings",
-      "customers"
-    ],
+    "tools": ["bookings", "customers"],
     "modules": [],
-    "aliases": [
-      "Service business",
-      "Services"
-    ]
+    "aliases": ["Service business", "Services"]
   },
   {
     "id": "insurance",
@@ -106,13 +71,8 @@
           }
         ],
         "flow": {
-          "Draft": [
-            "Active",
-            "Cancelled"
-          ],
-          "Active": [
-            "Cancelled"
-          ],
+          "Draft": ["Active", "Cancelled"],
+          "Active": ["Cancelled"],
           "Cancelled": []
         }
       },
@@ -145,10 +105,7 @@
           }
         ],
         "flow": {
-          "Due": [
-            "Received",
-            "Voided"
-          ],
+          "Due": ["Received", "Voided"],
           "Received": [],
           "Voided": []
         }
@@ -171,10 +128,7 @@
           }
         ],
         "flow": {
-          "Proposed": [
-            "Renewed",
-            "Declined"
-          ],
+          "Proposed": ["Renewed", "Declined"],
           "Renewed": [],
           "Declined": []
         }
@@ -207,18 +161,9 @@
           }
         ],
         "flow": {
-          "Filed": [
-            "In review",
-            "Withdrawn"
-          ],
-          "In review": [
-            "Approved",
-            "Declined",
-            "Withdrawn"
-          ],
-          "Approved": [
-            "Closed"
-          ],
+          "Filed": ["In review", "Withdrawn"],
+          "In review": ["Approved", "Declined", "Withdrawn"],
+          "Approved": ["Closed"],
           "Declined": [],
           "Withdrawn": [],
           "Closed": []
@@ -249,12 +194,8 @@
           }
         ],
         "flow": {
-          "Available": [
-            "Inactive"
-          ],
-          "Inactive": [
-            "Available"
-          ]
+          "Available": ["Inactive"],
+          "Inactive": ["Available"]
         }
       },
       {
@@ -269,12 +210,8 @@
           }
         ],
         "flow": {
-          "Current": [
-            "Archived"
-          ],
-          "Archived": [
-            "Current"
-          ]
+          "Current": ["Archived"],
+          "Archived": ["Current"]
         }
       },
       {
@@ -311,13 +248,8 @@
           }
         ],
         "flow": {
-          "Draft": [
-            "Active",
-            "Cancelled"
-          ],
-          "Active": [
-            "Ended"
-          ],
+          "Draft": ["Active", "Cancelled"],
+          "Active": ["Ended"],
           "Ended": [],
           "Cancelled": []
         }
@@ -351,10 +283,7 @@
           }
         ],
         "flow": {
-          "Due": [
-            "Received",
-            "Voided"
-          ],
+          "Due": ["Received", "Voided"],
           "Received": [],
           "Voided": []
         }
@@ -382,12 +311,8 @@
           }
         ],
         "flow": {
-          "Open": [
-            "In progress"
-          ],
-          "In progress": [
-            "Resolved"
-          ],
+          "Open": ["In progress"],
+          "In progress": ["Resolved"],
           "Resolved": []
         }
       }
@@ -411,16 +336,13 @@
           }
         ],
         "flow": {
-          "Draft": [
-            "Scheduled",
-            "Cancelled"
-          ],
-          "Scheduled": [
-            "Completed",
-            "Cancelled"
-          ],
+          "Draft": ["Scheduled", "Cancelled"],
+          "Scheduled": ["Completed", "Cancelled"],
           "Completed": [],
           "Cancelled": []
+        },
+        "references": {
+          "Cancelled": "Cancellation reason"
         }
       },
       {
@@ -432,7 +354,8 @@
             "key": "event",
             "label": "Event or film",
             "type": "reference",
-            "module": "events"
+            "module": "events",
+            "statuses": ["Scheduled"]
           },
           {
             "key": "start",
@@ -451,16 +374,13 @@
           }
         ],
         "flow": {
-          "Scheduled": [
-            "Admission open",
-            "Cancelled"
-          ],
-          "Admission open": [
-            "Finished",
-            "Cancelled"
-          ],
+          "Scheduled": ["Admission open", "Finished", "Cancelled"],
+          "Admission open": ["Finished", "Cancelled"],
           "Finished": [],
           "Cancelled": []
+        },
+        "references": {
+          "Cancelled": "Cancellation reason"
         }
       },
       {
@@ -481,12 +401,8 @@
           }
         ],
         "flow": {
-          "Available": [
-            "Blocked"
-          ],
-          "Blocked": [
-            "Available"
-          ]
+          "Available": ["Blocked"],
+          "Blocked": ["Available"]
         }
       },
       {
@@ -498,7 +414,8 @@
             "key": "seat",
             "label": "Seat",
             "type": "reference",
-            "module": "seats"
+            "module": "seats",
+            "statuses": ["Available"]
           },
           {
             "key": "guest",
@@ -509,26 +426,37 @@
             "key": "amount",
             "label": "Ticket price (KES)",
             "type": "money"
+          },
+          {
+            "key": "refundDue",
+            "label": "Refund follow-up from",
+            "type": "date",
+            "optional": true,
+            "readOnly": true
+          },
+          {
+            "key": "refundReference",
+            "label": "External refund reference",
+            "type": "text",
+            "optional": true,
+            "readOnly": true
           }
         ],
         "flow": {
-          "Reserved": [
-            "Issued",
-            "Cancelled"
-          ],
-          "Issued": [
-            "Cancelled"
-          ],
-          "Cancelled": [],
-          "Checked in": []
-        }
+          "Reserved": ["Issued", "Cancelled"],
+          "Issued": ["Cancelled"],
+          "Cancelled": ["Refund recorded"],
+          "Checked in": [],
+          "Refund recorded": []
+        },
+        "references": {
+          "Cancelled": "Cancellation reason",
+          "Refund recorded": "External refund reference"
+        },
+        "ownerOnly": ["Refund recorded"]
       }
     ],
-    "aliases": [
-      "Cinema",
-      "Concerts",
-      "Events"
-    ]
+    "aliases": ["Cinema", "Concerts", "Events"]
   },
   {
     "id": "finance",
@@ -554,17 +482,17 @@
             "key": "review",
             "label": "Review case reference",
             "type": "text"
+          },
+          {
+            "key": "reviewDue",
+            "label": "Review due date",
+            "type": "date",
+            "optional": true
           }
         ],
         "flow": {
-          "Submitted": [
-            "In review",
-            "Withdrawn"
-          ],
-          "In review": [
-            "Approved",
-            "Declined"
-          ],
+          "Submitted": ["In review", "Withdrawn"],
+          "In review": ["Approved", "Declined"],
           "Approved": [],
           "Declined": [],
           "Withdrawn": []
@@ -589,17 +517,17 @@
             "key": "reported",
             "label": "Reported date",
             "type": "date"
+          },
+          {
+            "key": "reviewDue",
+            "label": "Review due date",
+            "type": "date",
+            "optional": true
           }
         ],
         "flow": {
-          "Submitted": [
-            "In review",
-            "Withdrawn"
-          ],
-          "In review": [
-            "Approved",
-            "Declined"
-          ],
+          "Submitted": ["In review", "Withdrawn"],
+          "In review": ["Approved", "Declined"],
           "Approved": [],
           "Declined": [],
           "Withdrawn": []
@@ -624,36 +552,29 @@
             "key": "purpose",
             "label": "Purpose and review reference",
             "type": "text"
+          },
+          {
+            "key": "reviewDue",
+            "label": "Review due date",
+            "type": "date",
+            "optional": true
           }
         ],
         "flow": {
-          "Submitted": [
-            "In review",
-            "Withdrawn"
-          ],
-          "In review": [
-            "Approved",
-            "Declined"
-          ],
+          "Submitted": ["In review", "Withdrawn"],
+          "In review": ["Approved", "Declined"],
           "Approved": [],
           "Declined": [],
           "Withdrawn": []
         }
       }
     ],
-    "aliases": [
-      "Bank",
-      "Banking",
-      "SACCO"
-    ]
+    "aliases": ["Bank", "Banking", "SACCO"]
   },
   {
     "id": "restaurant",
     "label": "Restaurants and catering",
-    "tools": [
-      "sales",
-      "inventory"
-    ],
+    "tools": ["sales", "inventory"],
     "modules": [
       {
         "id": "tables",
@@ -667,24 +588,42 @@
           }
         ],
         "flow": {
-          "Available": [
-            "Inactive"
-          ],
-          "Inactive": [
-            "Available"
-          ]
+          "Available": ["Inactive"],
+          "Inactive": ["Available"]
         }
       },
       {
         "id": "kitchen",
         "label": "Kitchen queue",
-        "name": "Order reference",
+        "name": "Kitchen ticket reference",
         "fields": [
           {
-            "key": "table",
-            "label": "Table",
+            "key": "seating",
+            "label": "Current seating",
             "type": "reference",
-            "module": "tables"
+            "module": "seatings",
+            "statuses": ["Seated"],
+            "optional": true
+          },
+          {
+            "key": "table",
+            "label": "Table (without a seating)",
+            "type": "reference",
+            "module": "tables",
+            "statuses": ["Available"],
+            "optional": true
+          },
+          {
+            "key": "course",
+            "label": "Course number",
+            "type": "count",
+            "optional": true
+          },
+          {
+            "key": "station",
+            "label": "Kitchen station",
+            "type": "text",
+            "optional": true
           },
           {
             "key": "items",
@@ -693,16 +632,38 @@
           }
         ],
         "flow": {
-          "Queued": [
-            "Preparing"
-          ],
-          "Preparing": [
-            "Ready"
-          ],
-          "Ready": [
-            "Served"
-          ],
-          "Served": []
+          "Queued": ["Preparing", "Held", "Cancelled"],
+          "Held": ["Queued", "Cancelled"],
+          "Preparing": ["Ready", "Cancelled"],
+          "Ready": ["Served", "Cancelled"],
+          "Served": [],
+          "Cancelled": []
+        },
+        "references": {
+          "Cancelled": "Cancellation reason"
+        }
+      },
+      {
+        "id": "seatings",
+        "label": "Table service",
+        "name": "Seating reference",
+        "fields": [
+          {
+            "key": "table",
+            "label": "Table",
+            "type": "reference",
+            "module": "tables",
+            "statuses": ["Available"]
+          },
+          {
+            "key": "party",
+            "label": "Guests seated",
+            "type": "count"
+          }
+        ],
+        "flow": {
+          "Seated": ["Cleared"],
+          "Cleared": []
         }
       }
     ],
@@ -730,12 +691,19 @@
           }
         ],
         "flow": {
-          "Available": [
+          "Available": ["Needs cleaning", "Out of service"],
+          "Needs cleaning": ["Cleaning", "Out of service"],
+          "Cleaning": [
+            "Ready for inspection",
+            "Needs cleaning",
             "Out of service"
           ],
-          "Out of service": [
-            "Available"
-          ]
+          "Ready for inspection": [
+            "Available",
+            "Needs cleaning",
+            "Out of service"
+          ],
+          "Out of service": ["Needs cleaning"]
         }
       },
       {
@@ -747,12 +715,24 @@
             "key": "room",
             "label": "Room",
             "type": "reference",
-            "module": "rooms"
+            "module": "rooms",
+            "statuses": [
+              "Available",
+              "Needs cleaning",
+              "Cleaning",
+              "Ready for inspection"
+            ]
           },
           {
             "key": "guest",
             "label": "Guest reference",
             "type": "text"
+          },
+          {
+            "key": "guests",
+            "label": "Guests",
+            "type": "count",
+            "optional": true
           },
           {
             "key": "start",
@@ -766,13 +746,8 @@
           }
         ],
         "flow": {
-          "Reserved": [
-            "Checked in",
-            "Cancelled"
-          ],
-          "Checked in": [
-            "Checked out"
-          ],
+          "Reserved": ["Checked in", "Cancelled"],
+          "Checked in": ["Checked out"],
           "Checked out": [],
           "Cancelled": []
         }
@@ -783,10 +758,7 @@
   {
     "id": "manufacturing",
     "label": "Manufacturing",
-    "tools": [
-      "inventory",
-      "orders"
-    ],
+    "tools": ["inventory", "orders"],
     "modules": [
       {
         "id": "batches",
@@ -807,19 +779,156 @@
             "key": "due",
             "label": "Target date",
             "type": "date"
+          },
+          {
+            "key": "unit",
+            "label": "Output unit",
+            "type": "text",
+            "optional": true
+          },
+          {
+            "key": "verifiedGood",
+            "label": "Verified good units",
+            "type": "count",
+            "readOnly": true
+          },
+          {
+            "key": "verifiedScrap",
+            "label": "Verified scrap units",
+            "type": "count",
+            "readOnly": true
           }
         ],
         "flow": {
-          "Planned": [
-            "In production"
-          ],
-          "In production": [
-            "Quality check"
-          ],
-          "Quality check": [
-            "Released"
-          ],
-          "Released": []
+          "Planned": ["In production", "Cancelled"],
+          "In production": ["Quality check", "Cancelled"],
+          "Quality check": ["Released", "Rejected", "In rework"],
+          "In rework": ["Quality check"],
+          "Released": [],
+          "Rejected": [],
+          "Cancelled": []
+        },
+        "references": {
+          "Released": "Quality check reference",
+          "Rejected": "Quality check reference",
+          "In rework": "Rework reason"
+        }
+      },
+      {
+        "id": "material-lots",
+        "label": "Material lots",
+        "name": "Material lot reference",
+        "fields": [
+          {
+            "key": "material",
+            "label": "Material and specification",
+            "type": "text"
+          },
+          {
+            "key": "supplier",
+            "label": "Supplier or source reference",
+            "type": "text"
+          },
+          {
+            "key": "received",
+            "label": "Date received",
+            "type": "date"
+          },
+          {
+            "key": "quantity",
+            "label": "Received quantity",
+            "type": "count"
+          },
+          {
+            "key": "unit",
+            "label": "Material unit",
+            "type": "text"
+          },
+          {
+            "key": "unassigned",
+            "label": "Unassigned units",
+            "type": "count",
+            "readOnly": true
+          },
+          {
+            "key": "consumed",
+            "label": "Consumed units",
+            "type": "count",
+            "readOnly": true
+          }
+        ],
+        "flow": {
+          "Quarantined": ["Available", "Rejected"],
+          "Available": ["Quarantined"],
+          "Rejected": []
+        }
+      },
+      {
+        "id": "batch-inputs",
+        "label": "Batch materials",
+        "name": "Allocation reference",
+        "fields": [
+          {
+            "key": "batch",
+            "label": "Production batch",
+            "type": "reference",
+            "module": "batches",
+            "statuses": ["Planned", "In production", "In rework"]
+          },
+          {
+            "key": "lot",
+            "label": "Material lot",
+            "type": "reference",
+            "module": "material-lots",
+            "statuses": ["Available"]
+          },
+          {
+            "key": "quantity",
+            "label": "Quantity in lot units",
+            "type": "count"
+          }
+        ],
+        "flow": {
+          "Allocated": ["Consumed", "Voided"],
+          "Consumed": [],
+          "Voided": []
+        }
+      },
+      {
+        "id": "batch-yields",
+        "label": "Batch yield",
+        "name": "Output lot reference",
+        "fields": [
+          {
+            "key": "batch",
+            "label": "Production batch",
+            "type": "reference",
+            "module": "batches",
+            "statuses": ["Quality check"]
+          },
+          {
+            "key": "good",
+            "label": "Good units",
+            "type": "count",
+            "optional": true
+          },
+          {
+            "key": "scrap",
+            "label": "Scrap units",
+            "type": "count",
+            "optional": true
+          },
+          {
+            "key": "remark",
+            "label": "Observation",
+            "type": "text",
+            "optional": true
+          }
+        ],
+        "flow": {
+          "Recorded": ["Verified", "Voided"],
+          "Verified": [],
+          "Voided": []
         }
       }
     ],
@@ -828,9 +937,7 @@
   {
     "id": "logistics",
     "label": "Transport and logistics",
-    "tools": [
-      "expenses"
-    ],
+    "tools": ["expenses"],
     "modules": [
       {
         "id": "dispatch",
@@ -857,23 +964,80 @@
             "label": "Proof of delivery reference",
             "type": "text",
             "optional": true
+          },
+          {
+            "key": "driver",
+            "label": "Assigned driver",
+            "type": "reference",
+            "module": "drivers",
+            "readOnly": true
+          },
+          {
+            "key": "routeStop",
+            "label": "Route stop number",
+            "type": "count",
+            "readOnly": true
           }
         ],
         "flow": {
-          "Scheduled": [
-            "Dispatched",
-            "Cancelled"
-          ],
-          "Dispatched": [
-            "Delivered",
-            "Exception"
-          ],
-          "Exception": [
-            "Dispatched",
-            "Cancelled"
-          ],
+          "Scheduled": ["Dispatched", "Cancelled"],
+          "Dispatched": ["Delivered", "Exception"],
+          "Exception": ["Dispatched", "Cancelled"],
           "Delivered": [],
           "Cancelled": []
+        }
+      },
+      {
+        "id": "drivers",
+        "label": "Drivers",
+        "name": "Driver name",
+        "fields": [
+          {
+            "key": "vehicle",
+            "label": "Usual vehicle registration",
+            "type": "text",
+            "optional": true
+          }
+        ],
+        "flow": {
+          "Available": ["Unavailable", "Inactive"],
+          "Unavailable": ["Available", "Inactive"],
+          "Inactive": ["Available"]
+        }
+      },
+      {
+        "id": "dispatch-assignments",
+        "label": "Driver assignments",
+        "name": "Assignment reference",
+        "fields": [
+          {
+            "key": "dispatch",
+            "label": "Dispatch job",
+            "type": "reference",
+            "module": "dispatch",
+            "statuses": ["Scheduled", "Exception"]
+          },
+          {
+            "key": "driver",
+            "label": "Driver",
+            "type": "reference",
+            "module": "drivers",
+            "statuses": ["Available"]
+          },
+          {
+            "key": "routeStop",
+            "label": "Route stop number",
+            "type": "count",
+            "optional": true
+          }
+        ],
+        "flow": {
+          "Assigned": ["Released"],
+          "Completed": [],
+          "Released": []
+        },
+        "references": {
+          "Released": "Release reason"
         }
       }
     ],
@@ -882,10 +1046,7 @@
   {
     "id": "construction",
     "label": "Construction and trades",
-    "tools": [
-      "orders",
-      "expenses"
-    ],
+    "tools": ["orders", "expenses"],
     "modules": [
       {
         "id": "projects",
@@ -899,23 +1060,43 @@
           },
           {
             "key": "budget",
-            "label": "Budget (KES)",
+            "label": "Base budget (KES)",
             "type": "money"
           },
           {
             "key": "due",
             "label": "Target date",
             "type": "date"
+          },
+          {
+            "key": "approvedBudget",
+            "label": "Approved budget",
+            "type": "money",
+            "readOnly": true
+          },
+          {
+            "key": "certifiedClaims",
+            "label": "Certified claims",
+            "type": "money",
+            "readOnly": true
+          },
+          {
+            "key": "recordedPayments",
+            "label": "Recorded claim payments",
+            "type": "money",
+            "readOnly": true
           }
         ],
         "flow": {
-          "Planned": [
-            "Active"
-          ],
-          "Active": [
-            "Completed"
-          ],
-          "Completed": []
+          "Planned": ["Active", "Cancelled"],
+          "Active": ["On hold", "Completed"],
+          "On hold": ["Active", "Cancelled"],
+          "Completed": [],
+          "Cancelled": []
+        },
+        "references": {
+          "On hold": "Reason for pausing",
+          "Cancelled": "Cancellation reason"
         }
       },
       {
@@ -927,7 +1108,8 @@
             "key": "project",
             "label": "Project",
             "type": "reference",
-            "module": "projects"
+            "module": "projects",
+            "statuses": ["Planned", "Active", "On hold"]
           },
           {
             "key": "summary",
@@ -941,13 +1123,104 @@
           }
         ],
         "flow": {
-          "Planned": [
-            "In progress"
-          ],
-          "In progress": [
-            "Complete"
-          ],
-          "Complete": []
+          "Planned": ["In progress", "Cancelled"],
+          "In progress": ["Blocked", "Complete", "Cancelled"],
+          "Blocked": ["In progress", "Cancelled"],
+          "Complete": [],
+          "Cancelled": []
+        },
+        "references": {
+          "Blocked": "Blocker reason",
+          "Cancelled": "Cancellation reason"
+        }
+      },
+      {
+        "id": "change-orders",
+        "label": "Change orders",
+        "name": "Change order reference",
+        "fields": [
+          {
+            "key": "project",
+            "label": "Project",
+            "type": "reference",
+            "module": "projects",
+            "statuses": ["Planned", "Active", "On hold"]
+          },
+          {
+            "key": "scope",
+            "label": "Scope change",
+            "type": "text",
+            "optional": false
+          },
+          {
+            "key": "additionalCost",
+            "label": "Budget increase (KES)",
+            "type": "money",
+            "optional": true
+          },
+          {
+            "key": "credit",
+            "label": "Budget credit (KES)",
+            "type": "money",
+            "optional": true
+          }
+        ],
+        "flow": {
+          "Draft": ["Submitted", "Withdrawn"],
+          "Submitted": ["Approved", "Rejected", "Withdrawn"],
+          "Approved": [],
+          "Rejected": [],
+          "Withdrawn": []
+        },
+        "ownerOnly": ["Approved"],
+        "references": {
+          "Approved": "Client approval reference",
+          "Rejected": "Rejection reason"
+        }
+      },
+      {
+        "id": "progress-claims",
+        "label": "Progress claims",
+        "name": "Claim reference",
+        "fields": [
+          {
+            "key": "project",
+            "label": "Project",
+            "type": "reference",
+            "module": "projects",
+            "statuses": ["Planned", "Active", "On hold", "Completed"]
+          },
+          {
+            "key": "workOrder",
+            "label": "Related work order",
+            "type": "reference",
+            "module": "jobs",
+            "optional": true
+          },
+          {
+            "key": "scope",
+            "label": "Work covered",
+            "type": "text"
+          },
+          {
+            "key": "amount",
+            "label": "Claim amount (KES)",
+            "type": "money"
+          }
+        ],
+        "flow": {
+          "Draft": ["Submitted", "Withdrawn"],
+          "Submitted": ["Certified", "Rejected", "Withdrawn"],
+          "Certified": ["Paid"],
+          "Rejected": [],
+          "Withdrawn": [],
+          "Paid": []
+        },
+        "ownerOnly": ["Certified"],
+        "references": {
+          "Certified": "Certification reference",
+          "Rejected": "Rejection reason",
+          "Paid": "Payment reference"
         }
       }
     ],
@@ -956,10 +1229,7 @@
   {
     "id": "agriculture",
     "label": "Agriculture and farming",
-    "tools": [
-      "inventory",
-      "orders"
-    ],
+    "tools": ["inventory", "orders"],
     "modules": [
       {
         "id": "growing",
@@ -988,13 +1258,109 @@
           }
         ],
         "flow": {
-          "Planned": [
-            "Planted"
-          ],
-          "Planted": [
-            "Harvested"
-          ],
-          "Harvested": []
+          "Planned": ["Planted", "Cancelled"],
+          "Planted": ["Harvested", "Abandoned"],
+          "Harvested": [],
+          "Abandoned": [],
+          "Cancelled": []
+        },
+        "references": {
+          "Abandoned": "Abandonment reason"
+        }
+      },
+      {
+        "id": "farm-inputs",
+        "label": "Farm input logs",
+        "name": "Application reference",
+        "fields": [
+          {
+            "key": "cycle",
+            "label": "Growing cycle",
+            "type": "reference",
+            "module": "growing",
+            "statuses": ["Planted"]
+          },
+          {
+            "key": "input",
+            "label": "Input name",
+            "type": "text"
+          },
+          {
+            "key": "lot",
+            "label": "Supplier lot reference",
+            "type": "text",
+            "optional": true
+          },
+          {
+            "key": "quantity",
+            "label": "Quantity used",
+            "type": "count"
+          },
+          {
+            "key": "unit",
+            "label": "Input unit",
+            "type": "text"
+          },
+          {
+            "key": "applied",
+            "label": "Application date",
+            "type": "date"
+          }
+        ],
+        "flow": {
+          "Recorded": ["Applied", "Voided"],
+          "Applied": [],
+          "Voided": []
+        }
+      },
+      {
+        "id": "harvest-lots",
+        "label": "Harvest lots",
+        "name": "Harvest lot reference",
+        "fields": [
+          {
+            "key": "cycle",
+            "label": "Growing cycle",
+            "type": "reference",
+            "module": "growing",
+            "statuses": ["Planted", "Harvested"]
+          },
+          {
+            "key": "collected",
+            "label": "Harvest date",
+            "type": "date"
+          },
+          {
+            "key": "quantity",
+            "label": "Harvest quantity",
+            "type": "count"
+          },
+          {
+            "key": "unit",
+            "label": "Harvest unit",
+            "type": "text"
+          },
+          {
+            "key": "grade",
+            "label": "Grade",
+            "type": "text",
+            "optional": true
+          },
+          {
+            "key": "location",
+            "label": "Storage location",
+            "type": "text",
+            "optional": true
+          }
+        ],
+        "flow": {
+          "At farm": ["Packed", "Rejected"],
+          "Packed": ["Handed over", "Rejected"],
+          "Handed over": [],
+          "Rejected": []
+        },
+        "references": {
+          "Handed over": "Buyer and handoff reference"
         }
       }
     ],
@@ -1003,9 +1369,7 @@
   {
     "id": "education",
     "label": "Education and training",
-    "tools": [
-      "customers"
-    ],
+    "tools": ["customers"],
     "modules": [
       {
         "id": "courses",
@@ -1029,13 +1393,8 @@
           }
         ],
         "flow": {
-          "Planned": [
-            "Open",
-            "Cancelled"
-          ],
-          "Open": [
-            "Closed"
-          ],
+          "Planned": ["Open", "Cancelled"],
+          "Open": ["Closed"],
           "Closed": [],
           "Cancelled": []
         }
@@ -1058,12 +1417,98 @@
           }
         ],
         "flow": {
-          "Enrolled": [
-            "Completed",
-            "Withdrawn"
-          ],
+          "Enrolled": ["Completed", "Withdrawn"],
           "Completed": [],
           "Withdrawn": []
+        }
+      },
+      {
+        "id": "classes",
+        "label": "Class sessions",
+        "name": "Class session reference",
+        "fields": [
+          {
+            "key": "course",
+            "label": "Course",
+            "type": "reference",
+            "module": "courses",
+            "statuses": ["Open"]
+          },
+          {
+            "key": "start",
+            "label": "Starts (Kenya time)",
+            "type": "datetime"
+          },
+          {
+            "key": "minutes",
+            "label": "Duration in minutes",
+            "type": "count"
+          }
+        ],
+        "flow": {
+          "Scheduled": ["Open", "Cancelled"],
+          "Open": ["Closed"],
+          "Closed": [],
+          "Cancelled": []
+        }
+      },
+      {
+        "id": "attendance",
+        "label": "Attendance",
+        "name": "Attendance record reference",
+        "fields": [
+          {
+            "key": "session",
+            "label": "Class session",
+            "type": "reference",
+            "module": "classes",
+            "statuses": ["Open"]
+          },
+          {
+            "key": "enrolment",
+            "label": "Enrolment",
+            "type": "reference",
+            "module": "enrolments",
+            "statuses": ["Enrolled"]
+          }
+        ],
+        "flow": {
+          "Unmarked": ["Present", "Absent", "Excused"],
+          "Present": ["Absent", "Excused"],
+          "Absent": ["Present", "Excused"],
+          "Excused": ["Present", "Absent"]
+        }
+      },
+      {
+        "id": "school-fees",
+        "label": "Fee records",
+        "name": "Fee reference",
+        "fields": [
+          {
+            "key": "enrolment",
+            "label": "Enrolment",
+            "type": "reference",
+            "module": "enrolments",
+            "statuses": ["Enrolled", "Completed"]
+          },
+          {
+            "key": "amount",
+            "label": "Fee amount (KES)",
+            "type": "money"
+          },
+          {
+            "key": "due",
+            "label": "Fee due date",
+            "type": "date"
+          }
+        ],
+        "flow": {
+          "Due": ["Received", "Voided"],
+          "Received": [],
+          "Voided": []
+        },
+        "references": {
+          "Received": "Payment reference"
         }
       }
     ],
@@ -1072,10 +1517,7 @@
   {
     "id": "healthcare",
     "label": "Healthcare administration",
-    "tools": [
-      "bookings",
-      "customers"
-    ],
+    "tools": ["bookings", "customers"],
     "modules": [
       {
         "id": "appointments",
@@ -1084,30 +1526,84 @@
         "fields": [
           {
             "key": "client",
-            "label": "Client reference",
+            "label": "Client reference code",
             "type": "text"
           },
           {
             "key": "start",
-            "label": "Start (Kenya time)",
+            "label": "Starts (Kenya time)",
             "type": "datetime"
           },
           {
             "key": "service",
-            "label": "Service or department",
+            "label": "Service or department code",
             "type": "text"
           }
         ],
         "flow": {
-          "Scheduled": [
-            "Arrived",
-            "Cancelled"
-          ],
-          "Arrived": [
-            "Completed"
-          ],
+          "Scheduled": ["Arrived", "No show", "Cancelled"],
+          "Arrived": ["Completed"],
           "Completed": [],
+          "No show": [],
           "Cancelled": []
+        }
+      },
+      {
+        "id": "admin-handoffs",
+        "label": "Administrative handoffs",
+        "name": "Handoff reference code",
+        "fields": [
+          {
+            "key": "appointment",
+            "label": "Appointment",
+            "type": "reference",
+            "module": "appointments",
+            "statuses": ["Arrived", "Completed"]
+          },
+          {
+            "key": "destination",
+            "label": "Receiving desk code",
+            "type": "text"
+          }
+        ],
+        "flow": {
+          "Pending": ["Acknowledged", "Cancelled"],
+          "Acknowledged": ["Closed"],
+          "Closed": [],
+          "Cancelled": []
+        }
+      },
+      {
+        "id": "clinic-bills",
+        "label": "Administration invoices",
+        "name": "Invoice reference code",
+        "fields": [
+          {
+            "key": "appointment",
+            "label": "Appointment",
+            "type": "reference",
+            "module": "appointments",
+            "statuses": ["Arrived", "Completed"]
+          },
+          {
+            "key": "amount",
+            "label": "Invoice amount (KES)",
+            "type": "money"
+          },
+          {
+            "key": "due",
+            "label": "Due date",
+            "type": "date"
+          }
+        ],
+        "flow": {
+          "Draft": ["Issued", "Voided"],
+          "Issued": ["Received", "Voided"],
+          "Received": [],
+          "Voided": []
+        },
+        "references": {
+          "Received": "Payment reference"
         }
       }
     ],
@@ -1116,9 +1612,7 @@
   {
     "id": "nonprofit",
     "label": "Nonprofits and community groups",
-    "tools": [
-      "expenses"
-    ],
+    "tools": ["expenses"],
     "modules": [
       {
         "id": "programmes",
@@ -1137,12 +1631,8 @@
           }
         ],
         "flow": {
-          "Planned": [
-            "Active"
-          ],
-          "Active": [
-            "Completed"
-          ],
+          "Planned": ["Active"],
+          "Active": ["Completed"],
           "Completed": []
         }
       },
@@ -1171,15 +1661,109 @@
             "key": "date",
             "label": "Recorded date",
             "type": "date"
+          },
+          {
+            "key": "fund",
+            "label": "Restricted fund",
+            "type": "reference",
+            "module": "funds",
+            "statuses": ["Open"],
+            "optional": true
           }
         ],
         "flow": {
-          "Pledged": [
-            "Received",
-            "Withdrawn"
-          ],
+          "Pledged": ["Received", "Withdrawn"],
           "Received": [],
           "Withdrawn": []
+        },
+        "references": {
+          "Received": "Receipt reference"
+        }
+      },
+      {
+        "id": "funds",
+        "label": "Restricted funds",
+        "name": "Restricted fund reference",
+        "fields": [
+          {
+            "key": "programme",
+            "label": "Programme",
+            "type": "reference",
+            "module": "programmes",
+            "statuses": ["Planned", "Active"]
+          },
+          {
+            "key": "purpose",
+            "label": "Funding restriction",
+            "type": "text"
+          },
+          {
+            "key": "budget",
+            "label": "Approved spending limit (KES)",
+            "type": "money"
+          },
+          {
+            "key": "received",
+            "label": "Designated donations received (KES)",
+            "type": "money",
+            "readOnly": true
+          },
+          {
+            "key": "spent",
+            "label": "Recorded spending (KES)",
+            "type": "money",
+            "readOnly": true
+          },
+          {
+            "key": "available",
+            "label": "Available in this fund (KES)",
+            "type": "money",
+            "readOnly": true
+          }
+        ],
+        "flow": {
+          "Open": ["Closed"],
+          "Closed": []
+        }
+      },
+      {
+        "id": "fund-spend",
+        "label": "Restricted fund spending",
+        "name": "Spending request reference",
+        "fields": [
+          {
+            "key": "fund",
+            "label": "Restricted fund",
+            "type": "reference",
+            "module": "funds",
+            "statuses": ["Open"]
+          },
+          {
+            "key": "amount",
+            "label": "Spending amount (KES)",
+            "type": "money"
+          },
+          {
+            "key": "date",
+            "label": "Spending date",
+            "type": "date"
+          },
+          {
+            "key": "purpose",
+            "label": "Purpose within this fund",
+            "type": "text"
+          }
+        ],
+        "flow": {
+          "Proposed": ["Recorded", "Rejected"],
+          "Recorded": ["Reversed"],
+          "Rejected": [],
+          "Reversed": []
+        },
+        "ownerOnly": ["Recorded", "Reversed"],
+        "references": {
+          "Recorded": "Expense reference",
+          "Reversed": "Reversal reference"
         }
       }
     ],
@@ -1188,14 +1772,8 @@
   {
     "id": "general",
     "label": "Other businesses",
-    "tools": [
-      "bookings",
-      "customers"
-    ],
+    "tools": ["bookings", "customers"],
     "modules": [],
-    "aliases": [
-      "Other",
-      "General"
-    ]
+    "aliases": ["Other", "General"]
   }
 ]

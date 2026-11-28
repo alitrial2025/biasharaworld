@@ -85,16 +85,22 @@ function fixture() {
       record: { id: string; status: string },
       status: string,
       reference?: string,
+      expected = 200,
     ) {
-      return api(owner.session, "/api/industry", {
-        action: "transition",
-        sector: type,
-        id: record.id,
-        from: record.status,
-        status,
-        requestId: randomUUID(),
-        reference,
-      });
+      return api(
+        owner.session,
+        "/api/industry",
+        {
+          action: "transition",
+          sector: type,
+          id: record.id,
+          from: record.status,
+          status,
+          requestId: randomUUID(),
+          reference,
+        },
+        expected,
+      );
     }
     return { ...owner, workspace, record, move };
   }
@@ -438,6 +444,54 @@ test("public free and paid seats lead to valid single-use mobile tickets", async
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(321);
+    const scheduledEvent = { id: event.id, status: "Scheduled" };
+    await host.move(scheduledEvent, "Cancelled", undefined, 409);
+    await host.move(
+      scheduledEvent,
+      "Cancelled",
+      "The venue closed for repairs",
+    );
+    const cancelled = await api(guest.session, path);
+    expect(cancelled.shows).toEqual([]);
+    expect(cancelled.tickets).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ seat: "A-1", status: "Checked in" }),
+        expect.objectContaining({ seat: "A-2", status: "Cancelled" }),
+        expect.objectContaining({ seat: "B-1", status: "Cancelled" }),
+      ]),
+    );
+    expect(
+      cancelled.tickets.find(
+        (ticket: { seat: string }) => ticket.seat === "B-1",
+      ),
+    ).not.toHaveProperty("code");
+    const after = await api(host.session, "/api/industry");
+    const paidCancelled = after.records.find(
+      (record: { id: string }) => record.id === held.id,
+    );
+    expect(paidCancelled.history.at(-1)).toMatchObject({
+      status: "Cancelled",
+      note: "The venue closed for repairs",
+    });
+    expect(paidCancelled.values.refundDue).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    const freeCancelled = after.records.find(
+      (record: {
+        module: string;
+        status: string;
+        values: { amount?: number };
+      }) =>
+        record.module === "tickets" &&
+        record.status === "Cancelled" &&
+        record.values.amount === 0,
+    );
+    await host.move(freeCancelled, "Refund recorded", "FREE-REFUND", 409);
+    await host.move(paidCancelled, "Refund recorded", "VENUE-EXTERNAL-RETURN");
+    const afterRefund = await api(guest.session, path);
+    const guestRefund = afterRefund.tickets.find(
+      (ticket: { seat: string }) => ticket.seat === "B-1",
+    );
+    expect(guestRefund.status).toBe("Refund recorded");
+    expect(JSON.stringify(guestRefund)).not.toContain("VENUE-EXTERNAL-RETURN");
   } finally {
     await f.clean();
   }

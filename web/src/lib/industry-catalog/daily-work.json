@@ -229,8 +229,20 @@
     },
     {
       "slug": "industry",
+      "label": "Ticket refunds to reconcile",
+      "roles": ["Owner"],
+      "question": "Which ticket refunds need reconciliation?",
+      "queue": {
+        "module": "tickets",
+        "statuses": ["Cancelled"],
+        "field": "refundDue",
+        "throughDays": 0
+      }
+    },
+    {
+      "slug": "industry",
       "label": "Events in preparation",
-      "roles": ["Owner", "Manager"],
+      "roles": ["Manager"],
       "question": "Which events are being prepared?",
       "queue": {
         "module": "events",
@@ -288,17 +300,17 @@
       "question": "Which kitchen orders still need service?",
       "queue": {
         "module": "kitchen",
-        "statuses": ["Queued", "Preparing", "Ready"]
+        "statuses": ["Queued", "Held", "Preparing", "Ready"]
       }
     },
     {
       "slug": "industry",
-      "label": "Tables in service",
+      "label": "Active table service",
       "roles": ["Owner", "Manager"],
-      "question": "How many tables are in service?",
+      "question": "Which tables have guests seated?",
       "queue": {
-        "module": "tables",
-        "statuses": ["Available"]
+        "module": "seatings",
+        "statuses": ["Seated"]
       }
     },
     {
@@ -325,12 +337,17 @@
     },
     {
       "slug": "industry",
-      "label": "Rooms out of service",
+      "label": "Housekeeping and maintenance",
       "roles": ["Owner", "Manager"],
-      "question": "Which rooms are out of service?",
+      "question": "Which rooms need housekeeping or maintenance?",
       "queue": {
         "module": "rooms",
-        "statuses": ["Out of service"]
+        "statuses": [
+          "Needs cleaning",
+          "Cleaning",
+          "Ready for inspection",
+          "Out of service"
+        ]
       }
     },
     {
@@ -346,17 +363,22 @@
       "question": "Which batches still need release?",
       "queue": {
         "module": "batches",
-        "statuses": ["Planned", "In production", "Quality check"]
+        "statuses": ["Planned", "In production", "In rework", "Quality check"]
+      }
+    },
+    {
+      "slug": "industry",
+      "label": "Yield records to verify",
+      "roles": ["Owner", "Manager"],
+      "question": "Which production yields need verification?",
+      "queue": {
+        "module": "batch-yields",
+        "statuses": ["Recorded"]
       }
     },
     {
       "slug": "inventory",
       "label": "Inventory"
-    },
-    {
-      "slug": "orders",
-      "label": "Purchase orders",
-      "roles": ["Owner", "Manager"]
     },
     {
       "slug": "expenses",
@@ -376,12 +398,18 @@
       }
     },
     {
-      "slug": "documents",
-      "label": "Quotes and invoices"
+      "slug": "industry",
+      "label": "Driver assignments",
+      "roles": ["Owner", "Manager"],
+      "question": "Which drivers have assigned stops?",
+      "queue": {
+        "module": "dispatch-assignments",
+        "statuses": ["Assigned"]
+      }
     },
     {
-      "slug": "expenses",
-      "label": "Expenses"
+      "slug": "documents",
+      "label": "Quotes and invoices"
     }
   ],
   "construction": [
@@ -392,7 +420,7 @@
       "question": "Which site jobs are open?",
       "queue": {
         "module": "jobs",
-        "statuses": ["Planned", "In progress"]
+        "statuses": ["Planned", "In progress", "Blocked"]
       }
     },
     {
@@ -402,12 +430,18 @@
       "question": "Which projects are open?",
       "queue": {
         "module": "projects",
-        "statuses": ["Planned", "Active"]
+        "statuses": ["Planned", "Active", "On hold"]
       }
     },
     {
-      "slug": "expenses",
-      "label": "Expenses"
+      "slug": "industry",
+      "label": "Claims to review",
+      "roles": ["Owner", "Manager"],
+      "question": "Which progress claims need review or payment?",
+      "queue": {
+        "module": "progress-claims",
+        "statuses": ["Submitted", "Certified"]
+      }
     }
   ],
   "agriculture": [
@@ -422,54 +456,88 @@
       }
     },
     {
+      "slug": "industry",
+      "label": "Harvest lots awaiting handoff",
+      "roles": ["Owner", "Manager"],
+      "question": "Which harvest lots are awaiting handoff?",
+      "queue": {
+        "module": "harvest-lots",
+        "statuses": ["At farm", "Packed"]
+      }
+    },
+    {
       "slug": "inventory",
       "label": "Inventory"
     },
     {
       "slug": "expenses",
-      "label": "Expenses"
+      "label": "Expenses",
+      "roles": ["Cashier", "Viewer"]
     }
   ],
   "education": [
     {
       "slug": "industry",
-      "label": "Open courses",
+      "label": "Class sessions",
       "roles": ["Owner", "Manager"],
-      "question": "Which courses are open?",
+      "question": "Which class sessions are scheduled or open?",
       "queue": {
-        "module": "courses",
-        "statuses": ["Open"]
+        "module": "classes",
+        "statuses": ["Scheduled", "Open"]
       }
     },
     {
       "slug": "industry",
-      "label": "Active enrolments",
+      "label": "Attendance to mark",
       "roles": ["Owner", "Manager"],
-      "question": "How many enrolments are active?",
+      "question": "Which attendance records are unmarked?",
       "queue": {
-        "module": "enrolments",
-        "statuses": ["Enrolled"]
+        "module": "attendance",
+        "statuses": ["Unmarked"]
       }
     },
     {
-      "slug": "expenses",
-      "label": "Expenses"
+      "slug": "industry",
+      "label": "Fees due",
+      "roles": ["Owner", "Manager"],
+      "question": "Which education fees are due?",
+      "queue": {
+        "module": "school-fees",
+        "statuses": ["Due"],
+        "field": "due"
+      }
     }
   ],
   "healthcare": [
     {
       "slug": "industry",
-      "label": "Open appointments",
+      "label": "Appointment check-in",
       "roles": ["Owner", "Manager"],
-      "question": "Which appointments are open?",
+      "question": "Which appointments need check-in or completion?",
       "queue": {
         "module": "appointments",
         "statuses": ["Scheduled", "Arrived"]
       }
     },
     {
-      "slug": "expenses",
-      "label": "Expenses"
+      "slug": "industry",
+      "label": "Administrative handoffs",
+      "roles": ["Owner", "Manager"],
+      "question": "Which administrative handoffs are open?",
+      "queue": {
+        "module": "admin-handoffs",
+        "statuses": ["Pending", "Acknowledged"]
+      }
+    },
+    {
+      "slug": "industry",
+      "label": "Unpaid administration invoices",
+      "roles": ["Owner", "Manager"],
+      "question": "Which administration invoices are unpaid?",
+      "queue": {
+        "module": "clinic-bills",
+        "statuses": ["Issued"]
+      }
     }
   ],
   "nonprofit": [
@@ -494,8 +562,14 @@
       }
     },
     {
-      "slug": "expenses",
-      "label": "Expenses"
+      "slug": "industry",
+      "label": "Proposed fund spending",
+      "roles": ["Owner", "Manager"],
+      "question": "Which restricted fund expenses need review?",
+      "queue": {
+        "module": "fund-spend",
+        "statuses": ["Proposed"]
+      }
     }
   ]
 }

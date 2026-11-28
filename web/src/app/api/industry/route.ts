@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
-import { dailyActions, industryQueueMatcher } from "@/lib/workspace-activity";
+import { dailyActions, type DailyAction } from "@/lib/workspace-activity";
 import { industryFor, type IndustryRecord } from "@/lib/industries";
 import {
   applyIndustryCommand,
   industryCommand,
 } from "@/lib/backend/industry-records";
+import { defaultBankReviewDue } from "@/lib/backend/industry-venue-finance";
 import {
   admin,
   ApiError,
@@ -66,22 +67,75 @@ async function access(request: Request) {
   };
 }
 
-async function stored(business: string, sector: string) {
-  const result = await admin()
-    .from("industry_workspaces")
-    .select("revision,records")
-    .eq("business_id", business)
-    .eq("sector", sector)
-    .maybeSingle<{ revision: number; records: IndustryRecord[] }>();
-  if (result.error)
+type IndustryRead =
+  | { revision: number; records: IndustryRecord[] }
+  | { counts: Record<string, number> }
+  | { previous: { actor: string | null; command_hash: string } };
+
+async function readWorkspace(
+  context: Awaited<ReturnType<typeof access>>,
+  options: {
+    queues?: NonNullable<DailyAction["queue"]>[];
+    requestId?: string;
+  } = {},
+): Promise<IndustryRead> {
+  const result = await admin().rpc("read_industry_workspace", {
+    target_business: context.businessId,
+    acting_user: context.user.id,
+    expected_type: context.businessType,
+    expected_role: context.role,
+    target_sector: context.industry.id,
+    target_queues: options.queues ?? null,
+    command_request_id: options.requestId ?? null,
+  });
+  if (result.error?.code === "42501")
+    throw new ApiError("Your role cannot view industry records.", 403);
+  if (result.error?.code === "PT409")
+    throw new ApiError(
+      "Your business type changed. Refresh the workspace.",
+      409,
+    );
+  const data: unknown = result.data;
+  if (result.error || !data || typeof data !== "object" || Array.isArray(data))
     throw new ApiError("Could not load your industry records.", 503);
-  return result.data ?? { revision: 0, records: [] };
+  return data as IndustryRead;
+}
+
+const maxCommandBytes = 12_000;
+
+async function readCommand(request: Request): Promise<unknown> {
+  if (Number(request.headers.get("content-length")) > maxCommandBytes)
+    throw new ApiError("The record is too large.", 413);
+  const reader = request.body?.getReader();
+  if (!reader) throw new ApiError("Send a valid industry record.");
+  const bytes = new Uint8Array(maxCommandBytes);
+  let size = 0;
+  try {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      if (size + chunk.value.byteLength > bytes.byteLength) {
+        void reader.cancel().catch(() => undefined);
+        throw new ApiError("The record is too large.", 413);
+      }
+      bytes.set(chunk.value, size);
+      size += chunk.value.byteLength;
+    }
+    return JSON.parse(
+      new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, size)),
+    );
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError("Send a valid industry record.");
+  } finally {
+    reader.releaseLock();
+  }
 }
 
 export async function GET(request: Request) {
   try {
-    const { user, businessId, industry, role, manage, scan } =
-      await access(request);
+    const context = await access(request);
+    const { user, industry, role, manage, scan } = context;
     if (!manage && !scan)
       throw new ApiError("Your role cannot view industry records.", 403);
     if (new URL(request.url).searchParams.get("view") === "summary") {
@@ -90,24 +144,31 @@ export async function GET(request: Request) {
       const queues = (dailyActions(industry.id, role) ?? []).flatMap(
         (action) => (action.queue ? [action.queue] : []),
       );
-      const { records } = queues.length
-        ? await stored(businessId, industry.id)
-        : { records: [] };
-      const counts = Object.fromEntries(
-        queues.map((queue) => [
-          queue.module,
-          records.filter(industryQueueMatcher(queue)).length,
-        ]),
-      );
-      return json({ sector: industry.id, counts });
+      const summary = await readWorkspace(context, { queues });
+      if (!("counts" in summary))
+        throw new ApiError("Could not load your industry summary.", 503);
+      return json({ sector: industry.id, counts: summary.counts });
     }
-    const data = manage
-      ? await stored(businessId, industry.id)
-      : { records: [] };
-    const records = data.records.map(({ createdBy, ...record }) => ({
-      ...record,
-      own: createdBy === user.id,
-    }));
+    const data = manage ? await readWorkspace(context) : { records: [] };
+    if (!("records" in data))
+      throw new ApiError("Could not load your industry records.", 503);
+    const records = data.records.map(({ createdBy, reviewerId, ...record }) => {
+      const submittedAt =
+        industry.id === "finance" ? Date.parse(record.createdAt) : NaN;
+      const values =
+        record.values.reviewDue === undefined && Number.isFinite(submittedAt)
+          ? {
+              ...record.values,
+              reviewDue: defaultBankReviewDue(new Date(submittedAt)),
+            }
+          : record.values;
+      return {
+        ...record,
+        values,
+        own: createdBy === user.id,
+        ...(reviewerId ? { assignedToMe: reviewerId === user.id } : {}),
+      };
+    });
     return json({ records, manage, scan, sector: industry.id });
   } catch (error) {
     return fail(error);
@@ -116,12 +177,10 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const context = await access(request);
     const { user, businessId, businessType, role, industry, manage, scan } =
-      await access(request);
-    const raw = await request.text();
-    if (raw.length > 12_000)
-      throw new ApiError("The record is too large.", 413);
-    const input = industryCommand.parse(JSON.parse(raw));
+      context;
+    const input = industryCommand.parse(await readCommand(request));
     if (input.sector !== industry.id)
       throw new ApiError(
         "Your business type changed. Refresh the workspace.",
@@ -142,18 +201,13 @@ export async function POST(request: Request) {
     const hash = createHash("sha256")
       .update(JSON.stringify(input))
       .digest("hex");
-    const previous = await db
-      .from("industry_workspace_actions")
-      .select("actor,command_hash")
-      .eq("business_id", businessId)
-      .eq("request_id", input.requestId)
-      .maybeSingle();
-    if (previous.error)
-      throw new ApiError("Could not check this request.", 503);
-    if (previous.data) {
+    const current = await readWorkspace(context, {
+      requestId: input.requestId,
+    });
+    if ("previous" in current) {
       if (
-        previous.data.actor !== user.id ||
-        previous.data.command_hash !== hash
+        current.previous.actor !== user.id ||
+        current.previous.command_hash !== hash
       )
         throw new ApiError("This request ID has already been used.", 409);
       return json({
@@ -162,8 +216,26 @@ export async function POST(request: Request) {
         created: input.action === "createSeats" ? input.count : undefined,
       });
     }
-
-    const current = await stored(businessId, industry.id);
+    if (!("records" in current))
+      throw new ApiError("Could not load your industry records.", 503);
+    let reviewerId: string | undefined;
+    if (
+      industry.id === "finance" &&
+      input.action === "transition" &&
+      input.status === "In review"
+    ) {
+      const owner = await db
+        .from("businesses")
+        .select("owner_id")
+        .eq("id", businessId)
+        .single();
+      if (owner.error || !owner.data?.owner_id)
+        throw new ApiError(
+          "Could not identify the owner to review this case.",
+          503,
+        );
+      reviewerId = owner.data.owner_id;
+    }
     const { records, record, created } = applyIndustryCommand(
       industry,
       current.records,
@@ -171,6 +243,7 @@ export async function POST(request: Request) {
       user.id,
       role,
       new Date(),
+      reviewerId,
     );
     const saved = await db.rpc("save_industry_workspace", {
       target_business: businessId,

@@ -276,22 +276,25 @@ export function activeShow(
   showId: string,
   now: number,
 ) {
-  const show = records.find(
-    (row) => row.id === showId && row.module === "showtimes",
-  );
+  const show = records.find((row) => row.id === showId);
+  const event = records.find((row) => row.id === show?.values.event);
+  return openShow(show, event, now);
+}
+
+function openShow(
+  show: IndustryRecord | undefined,
+  event: IndustryRecord | undefined,
+  now: number,
+) {
   if (
-    !show ||
+    show?.module !== "showtimes" ||
+    event?.module !== "events" ||
+    event.status !== "Scheduled" ||
     !["Scheduled", "Admission open"].includes(show.status) ||
-    Date.parse(String(show.values.end)) <= now
+    !(Date.parse(String(show.values.end)) > now)
   )
     return null;
-  const event = records.find(
-    (row) =>
-      row.id === show.values.event &&
-      row.module === "events" &&
-      row.status === "Scheduled",
-  );
-  return event ? { show, event } : null;
+  return { show, event };
 }
 const holdsSeat = (row: IndustryRecord, now: string) =>
   row.module === "tickets" &&
@@ -312,17 +315,40 @@ export async function publicEvents(business: Business, user?: User) {
   if (offers.error)
     throw new ApiError("Could not load published showtimes.", 503);
   const now = new Date();
+  const instant = now.toISOString();
   const records = industry.records;
   const byId = new Map(records.map((row) => [row.id, row]));
   const taken = new Set(
     records
-      .filter((row) => holdsSeat(row, now.toISOString()))
+      .filter((row) => holdsSeat(row, instant))
       .map((row) => row.values.seat),
   );
+  const seatsByShow = new Map<
+    string,
+    { id: string; name: string; section: string }[]
+  >();
+  for (const row of records) {
+    if (
+      row.module !== "seats" ||
+      row.status !== "Available" ||
+      taken.has(row.id)
+    )
+      continue;
+    const showId = String(row.values.show);
+    const seats = seatsByShow.get(showId) ?? [];
+    seats.push({
+      id: row.id,
+      name: row.name,
+      section: String(row.values.section),
+    });
+    seatsByShow.set(showId, seats);
+  }
   const shows =
     business.active && verification === "verified"
       ? (offers.data ?? []).flatMap((offer) => {
-          const details = activeShow(records, offer.show_id, now.getTime());
+          const show = byId.get(offer.show_id);
+          const event = byId.get(String(show?.values.event));
+          const details = openShow(show, event, now.getTime());
           if (!details) return [];
           return [
             {
@@ -332,19 +358,7 @@ export async function publicEvents(business: Business, user?: User) {
               show: details.show.name,
               startsAt: String(details.show.values.start),
               price: offer.price_minor,
-              seats: records
-                .filter(
-                  (row) =>
-                    row.module === "seats" &&
-                    row.values.show === offer.show_id &&
-                    row.status === "Available" &&
-                    !taken.has(row.id),
-                )
-                .map((row) => ({
-                  id: row.id,
-                  name: row.name,
-                  section: String(row.values.section),
-                })),
+              seats: seatsByShow.get(offer.show_id) ?? [],
             },
           ];
         })
@@ -357,15 +371,23 @@ export async function publicEvents(business: Business, user?: User) {
             row.createdBy === user.id &&
             row.values.publicReservation === 1,
         )
+        .slice(0, 100)
         .map((row) => {
           const seat = byId.get(String(row.values.seat));
           const show = byId.get(String(seat?.values.show));
           const event = byId.get(String(show?.values.event));
-          const status =
-            row.status === "Reserved" &&
-            (row.expiresAt ?? "") <= now.toISOString()
-              ? "Expired"
-              : row.status;
+          const open = openShow(show, event, now.getTime());
+          let status = row.status;
+          if (status === "Issued" || status === "Reserved") {
+            if (show?.status === "Cancelled" || event?.status === "Cancelled") {
+              status = "Cancelled";
+            } else if (
+              status === "Reserved" &&
+              (!open || (row.expiresAt ?? "") <= instant)
+            ) {
+              status = "Expired";
+            }
+          }
           return {
             id: row.id,
             event: event?.name ?? "Event",
@@ -376,12 +398,12 @@ export async function publicEvents(business: Business, user?: User) {
             status,
             price: Number(row.values.amount),
             expiresAt: row.expiresAt,
-            code: ["Issued", "Checked in"].includes(status)
-              ? row.code
-              : undefined,
+            code:
+              (status === "Issued" && open) || status === "Checked in"
+                ? row.code
+                : undefined,
           };
         })
-        .slice(0, 100)
     : [];
   return {
     business:

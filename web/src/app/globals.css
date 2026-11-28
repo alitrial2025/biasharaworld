@@ -10202,6 +10202,11 @@ input[type="number"] {
 .industry-tabs, .industry-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .industry-tabs a { border-radius: 9px; padding: 8px 12px; border: 1px solid var(--line, #d9e2db); }
 .industry-tabs a[aria-current="page"] { background: var(--mint); color: var(--ink); }
+.industry-module-picker { display: none; }
+@media (max-width: 620px) {
+  .industry-module-picker { display: block; }
+  .industry-module-links { display: none; }
+}
 .industry-form, .industry-record { padding: 16px; }
 .industry-form h2, .industry-record h3 { margin: 0 0 12px; }
 .industry-form .field { margin-bottom: 10px; }

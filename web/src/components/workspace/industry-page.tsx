@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -29,7 +31,20 @@ import { kesMinor } from "@/lib/settlements";
 import { useDemo } from "@/lib/store";
 import { workspaceRequest } from "@/lib/workspace-request";
 
-type RecordView = Omit<IndustryRecord, "createdBy"> & { own: boolean };
+type RecordView = Omit<IndustryRecord, "createdBy" | "reviewerId"> & {
+  own: boolean;
+  assignedToMe?: boolean;
+};
+const kenyaDate = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Africa/Nairobi",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+const recordMoney = new Intl.NumberFormat("en-KE", {
+  style: "currency",
+  currency: "KES",
+});
 type Records = {
   records: RecordView[];
   manage: boolean;
@@ -104,6 +119,7 @@ function IndustryRecords({
   moduleId?: string;
   attention: boolean;
 }) {
+  const router = useRouter();
   const [data, setData] = useState<Records>();
   const [loadedAt, setLoadedAt] = useState(() => Date.now());
   const [error, setError] = useState("");
@@ -117,6 +133,9 @@ function IndustryRecords({
   const selectedModule =
     industry.modules.find((item) => item.id === moduleId) ??
     industry.modules[0];
+  const writableFields = selectedModule.fields.filter(
+    (field) => !field.readOnly,
+  );
   const load = useCallback(
     async (signal?: AbortSignal) => {
       const result = await workspaceRequest<Records>(
@@ -191,7 +210,7 @@ function IndustryRecords({
     const fields = new FormData(form);
     try {
       const values: IndustryRecord["values"] = {};
-      for (const field of selectedModule.fields) {
+      for (const field of writableFields) {
         const raw = String(fields.get(field.key) ?? "").trim();
         if (!raw && field.optional) continue;
         values[field.key] =
@@ -234,11 +253,23 @@ function IndustryRecords({
     if (saved) form.reset();
   }
 
-  const records = data?.records ?? [];
+  const index = useMemo(() => {
+    const byId = new Map<string, RecordView>();
+    const byModule = new Map<string, RecordView[]>();
+    for (const record of data?.records ?? []) {
+      byId.set(record.id, record);
+      const group = byModule.get(record.module);
+      if (group) group.push(record);
+      else byModule.set(record.module, [record]);
+    }
+    return { byId, byModule };
+  }, [data]);
+  const recordsFor = (module: string | undefined) =>
+    index.byModule.get(module ?? "") ?? [];
   function downloadTicket(ticket: RecordView) {
-    const seat = records.find((record) => record.id === ticket.values.seat);
-    const show = records.find((record) => record.id === seat?.values.show);
-    const event = records.find((record) => record.id === show?.values.event);
+    const seat = index.byId.get(String(ticket.values.seat));
+    const show = index.byId.get(String(seat?.values.show));
+    const event = index.byId.get(String(show?.values.event));
     if (!ticket.code || !seat || !show || !event) {
       setError("Ticket details are incomplete. Refresh the record.");
       return;
@@ -264,23 +295,32 @@ function IndustryRecords({
     }
   }
 
-  const names = new Map(records.map((record) => [record.id, record.name]));
   const nameOf = (value: string | number) =>
-    names.get(String(value)) ?? String(value);
+    index.byId.get(String(value))?.name ?? String(value);
   const action = dailyActions(industry.id, role)?.find(
     (item) => item.queue?.module === selectedModule.id,
   );
+  const today = kenyaDate.format(loadedAt);
+  const loadTime = new Date(loadedAt).toISOString();
   const matchQueue =
-    attention && action?.queue ? industryQueueMatcher(action.queue) : null;
+    attention && action?.queue
+      ? industryQueueMatcher(action.queue, today, loadedAt)
+      : null;
   const term = filter.trim().toLowerCase();
-  const matches = records.filter(
+  const matches = recordsFor(selectedModule.id).filter(
     (record) =>
-      record.module === selectedModule.id &&
       (!matchQueue || matchQueue(record)) &&
-      `${record.name} ${record.status} ${Object.values(record.values).map(nameOf).join(" ")}`
-        .toLowerCase()
-        .includes(term),
+      (!term ||
+        `${record.name} ${record.status} ${Object.values(record.values).map(nameOf).join(" ")}`
+          .toLowerCase()
+          .includes(term)),
   );
+
+  function resetRecordView() {
+    setFilter("");
+    setLimit(30);
+    setNext(undefined);
+  }
 
   return (
     <div className="industry-page">
@@ -360,7 +400,27 @@ function IndustryRecords({
         )}
       {data?.manage && (
         <>
-          <nav className="industry-tabs" aria-label="Industry records">
+          <div className="industry-module-picker">
+            <SelectField
+              label="Record type"
+              value={selectedModule.id}
+              onChange={(module) => {
+                if (!industry.modules.some(({ id }) => id === module)) return;
+                resetRecordView();
+                router.push(`/dashboard/industry?module=${module}`);
+              }}
+            >
+              {industry.modules.map(({ id, label }) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+          <nav
+            className="industry-tabs industry-module-links"
+            aria-label="Industry records"
+          >
             {industry.modules.map((item) => (
               <Link
                 key={item.id}
@@ -368,11 +428,7 @@ function IndustryRecords({
                 aria-current={
                   item.id === selectedModule.id ? "page" : undefined
                 }
-                onClick={() => {
-                  setFilter("");
-                  setLimit(30);
-                  setNext(undefined);
-                }}
+                onClick={resetRecordView}
               >
                 {item.label}
               </Link>
@@ -391,10 +447,9 @@ function IndustryRecords({
                     defaultValue=""
                   >
                     <option value="">Choose a showtime</option>
-                    {records
+                    {recordsFor("showtimes")
                       .filter(
                         (record) =>
-                          record.module === "showtimes" &&
                           record.status === "Scheduled" &&
                           Date.parse(String(record.values.end)) > loadedAt,
                       )
@@ -455,7 +510,7 @@ function IndustryRecords({
                   required
                   maxLength={240}
                 />
-                {selectedModule.fields.map((field) =>
+                {writableFields.map((field) =>
                   field.type === "reference" ? (
                     <SelectField
                       key={field.key}
@@ -467,8 +522,12 @@ function IndustryRecords({
                       <option value="">
                         Choose {field.label.toLowerCase()}
                       </option>
-                      {records
-                        .filter((record) => record.module === field.module)
+                      {recordsFor(field.module)
+                        .filter(
+                          (record) =>
+                            !field.statuses ||
+                            field.statuses.includes(record.status),
+                        )
                         .map((record) => (
                           <option value={record.id} key={record.id}>
                             {record.name}
@@ -538,11 +597,21 @@ function IndustryRecords({
                   <h3>{record.name}</h3>
                   <Badge tone="gray">
                     {record.status === "Reserved" &&
-                    (record.expiresAt ?? "") < new Date().toISOString()
+                    record.expiresAt &&
+                    record.expiresAt <= loadTime
                       ? "Reservation expired"
                       : record.status}
                   </Badge>
+                  {industry.id === "finance" &&
+                    ["Submitted", "In review"].includes(record.status) &&
+                    typeof record.values.reviewDue === "string" &&
+                    record.values.reviewDue < today && (
+                      <Badge tone="amber">Overdue</Badge>
+                    )}
                 </header>
+                {record.assignedToMe && record.status === "In review" && (
+                  <p className="muted">Assigned to you</p>
+                )}
                 <dl>
                   {selectedModule.fields.map((field) => {
                     const value = record.values[field.key];
@@ -552,18 +621,11 @@ function IndustryRecords({
                         <dt>{field.label}</dt>
                         <dd>
                           {field.type === "money"
-                            ? new Intl.NumberFormat("en-KE", {
-                                style: "currency",
-                                currency: "KES",
-                              }).format(Number(value) / 100)
+                            ? recordMoney.format(Number(value) / 100)
                             : field.type === "reference"
                               ? nameOf(value)
                               : field.type === "datetime"
-                                ? new Intl.DateTimeFormat("en-KE", {
-                                    dateStyle: "medium",
-                                    timeStyle: "short",
-                                    timeZone: "Africa/Nairobi",
-                                  }).format(new Date(String(value)))
+                                ? `${showtimeLabel(String(value))} EAT`
                                 : value}
                         </dd>
                       </div>
@@ -627,6 +689,11 @@ function IndustryRecords({
                   {selectedModule.flow[record.status]
                     ?.filter(
                       (status) =>
+                        (!selectedModule.ownerOnly?.includes(status) ||
+                          role === "Owner") &&
+                        !(
+                          status === "Refund recorded" && !record.values.payment
+                        ) &&
                         !(
                           industry.id === "finance" &&
                           ["Approved", "Declined"].includes(status) &&
@@ -635,7 +702,7 @@ function IndustryRecords({
                     )
                     .map((status) => {
                       const reference = industryActionReference(
-                        selectedModule.id,
+                        selectedModule,
                         status,
                         record.values,
                       );
@@ -703,7 +770,7 @@ function IndustryRecords({
                     >
                       <Field
                         label={industryActionReference(
-                          selectedModule.id,
+                          selectedModule,
                           next.status,
                           record.values,
                         )}
