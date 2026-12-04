@@ -15,8 +15,7 @@ export async function identity(request:Request):Promise<User> {
  return data.user;
 }
 export class ApiError extends Error {constructor(message:string,public status=400){super(message)}}
-export async function businessMembership(user: User) {
- const db=admin();
+export async function businessMembership(user: User, db = admin()) {
  const claimed=await db.rpc("claim_business_invites",{p_user:user.id,p_email:user.email||""});
  if(claimed.error)throw new ApiError("Could not check team membership. Please retry.",503);
  const {data:members,error}=await db.from('business_members').select('business_id,role').eq('user_id',user.id).order('business_id').limit(1);

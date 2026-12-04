@@ -3103,3 +3103,176 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+.sector-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.sector-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 12px 15px;
+  text-align: start;
+  font-weight: 650;
+}
+.sector-option svg {
+  flex: 0 0 auto;
+  color: var(--green);
+}
+.sector-option[aria-pressed="true"] {
+  border-color: var(--green);
+  background: var(--mint);
+}
+.sector-form,
+.sector-list {
+  display: grid;
+  gap: 16px;
+  padding: clamp(16px, 3vw, 26px);
+  margin-bottom: 20px;
+}
+.sector-form h2,
+.sector-list h2 {
+  font-size: 1.45rem;
+}
+.sector-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 8px;
+}
+.sector-links a {
+  min-height: 32px;
+}
+.sector-form-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.sector-form-fields .input {
+  min-width: 0;
+}
+.sector-feedback {
+  margin-bottom: 14px;
+}
+.sector-items {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.sector-items li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(130px, 160px);
+  align-items: center;
+  gap: 10px 20px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.sector-items h3 {
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.sector-items p {
+  color: var(--muted);
+}
+@media (max-width: 540px) {
+  .sector-form-fields,
+  .sector-items li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.sector-item-actions,
+.sector-record-dialog,
+.sector-record-form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.sector-record-dialog {
+  gap: 22px;
+}
+.sector-record-dialog h3,
+.sector-record-form legend {
+  margin-bottom: 9px;
+  font-size: 1.14rem;
+  font-weight: 700;
+}
+.sector-record-form {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.sector-record-form > .btn {
+  justify-self: start;
+}
+.sector-record-fields,
+.sector-record-summary,
+.sector-record-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 10px;
+}
+.sector-record-summary,
+.sector-record-values {
+  margin: 0;
+}
+.sector-record-summary > div {
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 12px;
+}
+.sector-record-summary dt,
+.sector-record-values dt,
+.sector-record-heading time {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.sector-record-summary dd,
+.sector-record-values dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sector-record-summary dd {
+  font-weight: 700;
+}
+.sector-record-history {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.sector-record-history li {
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 9px;
+  padding: 12px 0;
+}
+.sector-record-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+.sector-record-heading h4 {
+  font-size: 1rem;
+}
+.sector-record-history li > .btn {
+  justify-self: start;
+}
+.sector-record-confirm {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+@media (max-width: 540px) {
+  .sector-item-actions {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+}

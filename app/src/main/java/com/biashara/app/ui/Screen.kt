@@ -32,5 +32,6 @@ enum class Screen {
     PROFILE,
     SETUP,
     TOOLS,
+    SECTOR_WORK,
     FEATURE,
 }

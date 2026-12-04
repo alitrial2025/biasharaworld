@@ -101,6 +101,72 @@ test('owners can save a service and find customer support notes', async ({ page 
  await expect(page.getByRole('heading', { name: 'Customer service notes' })).toBeVisible();
  await expect(page.getByText('Add a customer before saving a note.')).toBeVisible();
 });
+test('owners can plan sector work, persist status and open a sector shortcut on mobile', async ({ page }) => {
+ await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: storageKey, value: JSON.stringify(session) });
+ await page.setViewportSize({ width: 390, height: 844 });
+ await page.goto('/dashboard/tools');
+ await page.locator('.heading-actions').getByRole('link', { name: 'Industry workflows' }).click();
+ await expect(page.getByRole('heading', { name: 'Industry workflows' })).toBeVisible();
+ await page.getByRole('button', { name: 'Agriculture and farming' }).click();
+ await page.getByRole('button', { name: 'Use starter: Harvest preparation' }).click();
+ await expect(page.getByLabel('Work title')).toHaveValue('Harvest preparation');
+ await page.getByLabel('Due date (optional)').fill('2020-05-04');
+ await page.getByRole('button', { name: 'Add work item' }).click();
+ const item = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Harvest preparation' }) });
+ await expect(item.getByText('Overdue')).toBeVisible();
+ await item.getByRole('combobox').selectOption('completed');
+ await expect(item.getByRole('combobox')).toHaveValue('completed');
+ await page.getByRole('button', { name: 'Refresh work items' }).click();
+ await expect(item.getByRole('combobox')).toHaveValue('completed');
+ await expect(item.getByText('Overdue')).toHaveCount(0);
+ await page.getByRole('button', { name: 'Transport and logistics' }).click();
+ await expect(page.getByText('No work items')).toBeVisible();
+ expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+ await page.getByRole('button', { name: 'Agriculture and farming' }).click();
+ await page.getByRole('link', { name: 'Batches & expiry' }).click();
+ await expect(page).toHaveURL(/\/dashboard\/expiry$/);
+ await expect(page.locator('.workspace-main h1')).toBeVisible();
+});
+test('owners can log, export and void a trip cost on mobile', async ({ page }) => {
+ await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: storageKey, value: JSON.stringify(session) });
+ await page.setViewportSize({ width: 390, height: 844 });
+ await page.goto('/dashboard/industries');
+ const title = `Nairobi route ${randomUUID()}`;
+ await page.getByLabel('Work title').fill(title);
+ await page.getByRole('button', { name: 'Add work item' }).click();
+ const item = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: title }) });
+ await item.getByRole('button', { name: 'Records', exact: true }).click();
+ const dialog = page.getByRole('dialog', { name: 'Work records' });
+ await dialog.getByLabel('Record type').selectOption('trip_cost');
+ await dialog.getByLabel('Description').fill('Fuel stop');
+ await dialog.getByLabel('Amount (KES)').fill('425.50');
+ await dialog.getByRole('button', { name: 'Save record' }).click();
+ await expect(dialog.getByText('Record saved.', { exact: true })).toBeVisible();
+ await expect(dialog.getByRole('heading', { name: 'Summary' })).toBeVisible();
+ const record = dialog.getByRole('listitem').filter({ hasText: 'Fuel stop' });
+ await expect(record).toContainText('425.50');
+ await expect(dialog.getByRole('definition').filter({ hasText: 'KES 425.50' })).toBeVisible();
+ await dialog.getByRole('button', { name: 'Close dialog' }).click();
+ await item.getByRole('button', { name: 'Records', exact: true }).click();
+ await expect(record.getByText('Fuel stop')).toBeVisible();
+ await record.getByRole('button', { name: 'Void record' }).click();
+ await record.getByRole('button', { name: 'Confirm void' }).click();
+ await expect(record.getByText('Voided', { exact: true })).toBeVisible();
+ await expect(record.getByRole('button', { name: 'Void record' })).toHaveCount(0);
+ const [download] = await Promise.all([
+  page.waitForEvent('download'),
+  dialog.getByRole('button', { name: 'Download CSV' }).click(),
+ ]);
+ expect(download.suggestedFilename()).toBe('sector-records.csv');
+ const stream = await download.createReadStream();
+ const chunks: Buffer[] = [];
+ for await (const chunk of stream) chunks.push(chunk);
+ const csv = Buffer.concat(chunks).toString('utf8');
+ expect(csv).toContain('"Voided (UTC)"');
+ expect(csv).toContain('"Description","Fuel stop"');
+ expect(csv).toContain('"Amount (KES)","425.50"');
+ expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+});
 test('real sign-in, product creation and sign-out',async({page})=>{
  await page.goto('/login');await page.getByLabel('Email address').fill(email);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Continue to workspace'}).click();await expect(page.locator('.workspace-main h1')).toContainText('Browser',{timeout:20000});
  await page.goto('/dashboard/inventory');await page.getByRole('button',{name:'Add product',exact:true}).click();const dialog=page.getByRole('dialog');await dialog.getByLabel('Product name').fill('Actual inventory');await dialog.getByLabel('Pack size').fill('1 unit');await dialog.getByLabel('Selling price (KES)').fill('100');await dialog.getByLabel('Cost price (KES)').fill('60');await dialog.getByLabel('Stock quantity').fill('5');await dialog.getByRole('button',{name:'Add product',exact:true}).click();await expect(dialog).not.toBeVisible({timeout:20000});await expect(page.locator('tbody')).toContainText('Actual inventory');

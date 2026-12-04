@@ -84,6 +84,7 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
     var bookingsToday by rememberSaveable { mutableStateOf(false) }
     var routes by rememberSaveable { mutableStateOf<List<String>>(listOf(Screen.HOME.name)) }
     var tool by rememberSaveable { mutableStateOf("scanner") }
+    var industrySector by rememberSaveable(store.backend?.slug) { mutableStateOf("transport") }
     var supplier by rememberSaveable { mutableIntStateOf(0) }
     val supplierCart = store.supplierCart
     val screen = Screen.valueOf(routes.last())
@@ -268,7 +269,15 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
                             Screen.FINANCE -> FinanceScreen(back)
                             Screen.PROFILE -> ProfileScreen(store, back)
                             Screen.SETUP -> SetupScreen(store) { navigate(Screen.HOME) }
-                            Screen.TOOLS -> ToolsHubScreen(store, back, openTool)
+                            Screen.TOOLS -> ToolsHubScreen(store, back, openTool) { navigate(Screen.SECTOR_WORK) }
+                            Screen.SECTOR_WORK -> SectorWorkScreen(store, industrySector, { industrySector = it }, back) { shortcut ->
+                                when (shortcut) {
+                                    "expenses" -> navigate(Screen.EXPENSES)
+                                    "financial-overview" -> navigate(Screen.FINANCIAL_OVERVIEW)
+                                    "service-bookings" -> navigate(Screen.SERVICE_BOOKINGS)
+                                    else -> openTool(shortcut)
+                                }
+                            }
                             Screen.FEATURE ->
                                 key(tool) { if(store.real&&tool=="sync")LiveSyncScreen(store,back)else FeatureScreen(store, tool, back, openTool) }
                         }
