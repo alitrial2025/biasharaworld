@@ -217,31 +217,23 @@ internal val businessFeatures =
     )
 
 @Composable
-fun ToolsHubScreen(store: DemoStore, onBack: () -> Unit, onOpen: (String) -> Unit) {
+fun ToolsHubScreen(
+    store: DemoStore,
+    onBack: () -> Unit,
+    onOpen: (String) -> Unit,
+    onSectorWork: () -> Unit,
+) {
     var group by rememberSaveable { mutableStateOf("All tools") }
     Page {
-        PageTitle(
-            "Room for your next step.",
-            "Twenty useful tools for your everyday business.",
-            onBack,
-        )
+        PageTitle("Business tools", onBack = onBack)
         SurfaceCard(color = Mint) {
-            Eyebrow("A little more possible", Green)
-            AppText(
-                "Your business, growing.",
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(top = 10.dp),
-            )
-            AppText(
-                "Familiar tools. Fresh possibilities. Explore one little step at a time.",
-                fontSize = 13.sp,
-                color = Muted,
-                modifier = Modifier.padding(top = 10.dp),
-            )
             TextButton(onClick = { onOpen("branches") }) {
                 AppText(store.operations.branchName, color = Green)
                 AppIcon(Icons.Outlined.ExpandMore, null, Modifier.size(18.dp), tint = Green)
             }
+        }
+        if (!store.real || store.backend?.role in listOf("Owner", "Manager")) {
+            PrimaryButton("Industry workflows", onSectorWork, icon = Icons.Outlined.Assignment, tone = Green)
         }
         FilterPills(
             listOf("All tools", "Selling", "Stock", "Growth", "Your space"),

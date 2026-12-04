@@ -18,13 +18,27 @@ class BusinessStore {
  private savePending=()=>{if(this.pending)sessionStorage.setItem(this.pendingKey(),JSON.stringify(this.pending));else sessionStorage.removeItem(this.pendingKey())};
  setupError=(message:string)=>{this.session('');this.error=message;this.emit()};
  session=(id:string)=>{
-  if(id===this.userId&&this.ready)return;
-  this.generation++;this.userId=id;this.authenticated=!!id;this.workspace=null;this.pending=null;this.error='';this.state=emptyBusiness();this.ready=!id;this.emit();
+  if (id === this.userId && (id || this.ready)) return;
+  this.generation++;
+  this.userId = id;
+  this.authenticated = !!id;
+  this.workspace = null;
+  this.pending = null;
+  this.busy = false;
+  this.queue = Promise.resolve();
+  this.error = '';
+  this.state = emptyBusiness();
+  this.ready = !id;
+  this.emit();
   if(id)void this.hydrate();
  };
  private async request(body?:unknown) {
+  const generation = this.generation;
   const {data:{session}}=await supabase().auth.getSession();
   if(!session)throw new Error('Sign in to continue.');
+  if (generation !== this.generation || session.user.id !== this.userId) {
+   throw new Error('Account changed. Please retry.');
+  }
   const response=await fetch('/api/workspace',{method:body?'POST':'GET',headers:{Authorization:`Bearer ${session.access_token}`,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store',signal:AbortSignal.timeout(30000)});
   const result=await response.json();
   if(!response.ok){const e=new Error(result.error||'Could not confirm this request.');Object.assign(e,{status:response.status});throw e}
@@ -36,10 +50,25 @@ class BusinessStore {
   catch(e){if(generation===this.generation){this.error=e instanceof Error?e.message:'Connection failed.';this.ready=true;this.emit()}}
  };
  createBusiness=async(profile:{name:string;business:string;location:string;type:string})=>{
-  this.busy=true;this.error='';this.emit();const generation=this.generation;
-  try{const data=await this.request({type:'createBusiness',profile});if(generation===this.generation)this.accept(data.workspace)}
-  catch(e){this.error=e instanceof Error?e.message:'Could not create business.';throw e}
-  finally{this.busy=false;this.emit()}
+  const generation = this.generation;
+  this.busy = true;
+  this.error = '';
+  this.emit();
+  try {
+   const data = await this.request({ type: 'createBusiness', profile });
+   if (generation !== this.generation) throw new Error('Account changed. Please retry.');
+   this.accept(data.workspace);
+  } catch (failure) {
+   if (generation === this.generation) {
+    this.error = failure instanceof Error ? failure.message : 'Could not create business.';
+   }
+   throw failure;
+  } finally {
+   if (generation === this.generation) {
+    this.busy = false;
+    this.emit();
+   }
+  }
  };
  private run=(command:unknown):Promise<{message:string;id?:number}>=>{
   const generation=this.generation;
@@ -95,7 +124,6 @@ export function DemoProvider({children}:{children:ReactNode}){
   let active=true;
   try {
    const client=supabase();
-   client.auth.getSession().then(({data:{session}})=>{if(active)store.session(session?.user.id||'')});
    const {data:{subscription}}=client.auth.onAuthStateChange((_event,session)=>{queueMicrotask(()=>{if(active)store.session(session?.user.id||'')})});
    return()=>{active=false;subscription.unsubscribe()};
   }catch(e){store.setupError(e instanceof Error?e.message:'Account service unavailable.')}

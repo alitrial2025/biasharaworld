@@ -13,6 +13,7 @@ import { BusinessImportPage } from "@/components/workspace/business-import";
 import { FinancialOverviewPage } from "@/components/workspace/financial-overview";
 import { ServiceBookingsPage } from "@/components/workspace/service-bookings";
 import { CustomerServicePage } from "@/components/workspace/customer-service";
+import { SectorWorkPage } from "@/components/workspace/sector-work";
 import {
   ExpensesPage,
   ReportsPage,
@@ -42,6 +43,7 @@ const titles: Record<string, string> = {
   "financial-overview": "Financial overview",
   bookings: "Services and bookings",
   "customer-service": "Customer service notes",
+  industries: "Industry workflows",
 };
 export async function generateMetadata({
   params,
@@ -102,6 +104,8 @@ export default async function Page({
       return <ServiceBookingsPage />;
     case "customer-service":
       return <CustomerServicePage />;
+    case "industries":
+      return <SectorWorkPage />;
     default:
       if (
         [

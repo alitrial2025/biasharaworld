@@ -29,6 +29,7 @@ import {
   Wallet,
   X,
   Grid2X2,
+  ClipboardList,
 } from "lucide-react";
 import {
   Avatar,
@@ -51,6 +52,7 @@ const mainLinks = [
 ] as const;
 const tools = [
   ["All business tools", "/dashboard/tools", Grid2X2],
+  ["Industry workflows", "/dashboard/industries", ClipboardList],
   ["Purchase orders", "/dashboard/orders", ShoppingCart],
   ["Expenses", "/dashboard/expenses", Wallet],
   ["Reports", "/dashboard/reports", BarChart3],
@@ -177,7 +179,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
         </div>
         <nav aria-label="Business tools">
           <T>
-            {tools.map(([label, href, Icon]) => (
+            {tools.filter(([label]) => label !== "Industry workflows" || ["Owner", "Manager"].includes(store.workspace?.role ?? "")).map(([label, href, Icon]) => (
               <Link
                 onClick={() => setMobile(false)}
                 className={active(href) ? "active" : ""}

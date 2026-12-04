@@ -314,6 +314,7 @@ export function ToolPanel({
   );
 }
 export function ToolsHub() {
+  const { store } = useDemo();
   const [group, setGroup] = useState("All tools");
   return (
     <>
@@ -322,6 +323,11 @@ export function ToolsHub() {
         title="Room for your next step."
         description="Twenty useful ways to make your business day a little clearer."
       >
+        {["Owner", "Manager"].includes(store.workspace?.role ?? "") && (
+          <Button href="/dashboard/industries" variant="secondary">
+            <T>Industry workflows</T>
+          </Button>
+        )}
         <Button href="/dashboard/sales/new" arrow>
           <T>Make a sale</T>
         </Button>
@@ -332,6 +338,7 @@ export function ToolsHub() {
             (g) => (
               <LocalButton
                 className={g === group ? "active" : ""}
+                aria-pressed={g === group}
                 key={g}
                 onClick={() => setGroup(g)}
               >

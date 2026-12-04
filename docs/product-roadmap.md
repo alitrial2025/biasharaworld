@@ -61,6 +61,29 @@ See completed local checks and the evidence required before release. [Release ch
 | Banks, SACCOs and other financial institutions | Start with business tools for teams, purchasing, invoicing and reports. Pilot a separate bank partner integration for collections, statements or merchant settlement. | Partner-led accounts, credit or financing require separate discovery, provider agreements and applicable compliance review. Core banking, deposit taking and custody are outside the current roadmap. |
 | Other regulated businesses | Run approved general business workflows with restricted permissions and data access | Add sector-specific records and integrations after validating the workflow, privacy obligations and applicable approvals. |
 
+### Industry workflows for six sectors
+
+Open **Business tools → Industry workflows**, select a sector, create a work item, and open its **Records**. Owners and managers can record activity, review totals and export the records to CSV on web and Android. Corrections void the original entry and retain its history. The server checks linked entries and calculates totals in KES from the active records.
+
+| Sector | Records available on web and Android | How to use them |
+| --- | --- | --- |
+| Transport and logistics | Driver and vehicle plans, delivery proof references, collections and trip costs | Capture the recipient and signed proof reference before completing a planned run. Compare collected amounts with actual trip costs. |
+| Construction and trades | Job estimates, material usage, milestone bills and payments, other costs | Record quantity and unit cost for each material. Apply payments by invoice reference and review billed margin and outstanding bills. |
+| Agriculture and farming | Yield by plot and harvest lot, buyer lot sales and settlements | Record harvested kilograms, allocate the lot to buyers and apply payments to sale references. The work item shows yield, sold quantities and open buyer balances. |
+| Education and training | Cohort enrolments, session attendance, fee installments and payments | Enrol learners first, then log attendance and issue installments. Apply receipts by installment reference and review fee balances. |
+| Healthcare administration | Supplier lead times, lot recalls and dispositions, owner-only administrative records | Record order and receipt dates, then track recall notices through quarantine, return or disposal. Keep patient information out of these records. |
+| Nonprofits and community groups | Restricted funds, donations, fund expenses, volunteer shifts and grant reports | Create the fund before recording donations or expenses. Export grant outcomes and date-bounded receipts and spending, and review volunteer hours. |
+
+Use matching references within a work item to trace related records. Use inventory, invoices, purchasing, payments and provider reconciliation for transactions that affect those ledgers. [Existing web and Android workflows](#workflows-on-web-and-android)
+
+- **Odoo** offers Fleet, Field Service, Planning, eLearning and industry packages for construction, nonprofits and third-party logistics. Its Kenya localization includes eTIMS, a gap BiasharaOS still needs to close. Benchmark routine tasks against Odoo's sector workflows. [Odoo apps](https://www.odoo.com/page/all-apps) · [Odoo industry packages](https://www.odoo.com/industries) · [Odoo Kenya localization](https://www.odoo.com/documentation/19.0/applications/finance/fiscal_localizations/kenya.html)
+- **Zoho One** combines CRM, accounting and project management, including Gantt charts and timesheets. Benchmark the time and setup needed for a small team to start and finish common work across the suite. [Zoho One](https://www.zoho.com/one/)
+- **Kopo Kopo** offers Kenyan businesses Lipa na M-PESA tills, real-time transaction tracking and account statements, with access through mobile, web and USSD. Use it as a benchmark for how easily a merchant can find a payment and reconcile receipts at close. [Kopo Kopo Lipa na M-PESA](https://kopokopo.co.ke/lipa-na-m-pesa/)
+
+Kenyan small teams have a reason to choose BiasharaOS when they can coordinate daily work, manage stock, trade with verified suppliers and close out recorded payments from the same shared Android and web workspace. Measure whether that combination saves time in real pilot use.
+
+Use the same pilot scenarios and sample records for BiasharaOS and each relevant competitor. Measure time from sign-in to the first saved work item, time to find an overdue item and update it from the other device, and the percentage of participants who finish without help. Compare median completion times and record errors. Before claiming a workflow advantage, require a lower median completion time with accuracy at least as high, verify on a physical Android device, and confirm that one update persists across both clients after an interruption and retry. Benchmark financial workflows separately against reconciled KES amounts and confirmed provider settlements.
+
 ## Platform work across every phase
 
 - **Accounts and organisations.** Support businesses with multiple branches, legal entities and providers. Enforce tenant isolation, least-privilege access, approval separation and audit trails for staff, partner and platform operators.

@@ -67,20 +67,39 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
     var role by mutableStateOf(""); private set
     private var pending:JSONObject?=null
     val hasPending: Boolean get()=pending!=null
-    private suspend fun http(base:String,path:String,method:String="GET",body:JSONObject?=null,token:String?=null,auth:Boolean=false):JSONObject=withContext(Dispatchers.IO) {
+    private suspend fun http(base:String,path:String,method:String="GET",body:JSONObject?=null,token:String?=null,auth:Boolean=false):JSONObject = withContext(Dispatchers.IO) {
+        parseJson(httpText(base, path, method, body, token, auth))
+    }
+
+    private fun parseJson(raw: String) = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+
+    private fun httpText(
+        base: String,
+        path: String,
+        method: String = "GET",
+        body: JSONObject? = null,
+        token: String? = null,
+        auth: Boolean = false,
+        accept: String = "application/json",
+    ): String {
         require(base.startsWith("https://")) { "Connection unavailable. Please try again later." }
         val connection=URL(base+path).openConnection() as HttpURLConnection
         try {
             connection.connectTimeout=15000;connection.readTimeout=25000;connection.requestMethod=method
-            connection.setRequestProperty("Accept","application/json")
+            connection.setRequestProperty("Accept",accept)
             if(auth)connection.setRequestProperty("apikey",BuildConfig.SUPABASE_PUBLISHABLE_KEY)
             token?.let { connection.setRequestProperty("Authorization","Bearer $it") }
             if(body!=null){connection.doOutput=true;connection.setRequestProperty("Content-Type","application/json");connection.outputStream.use{it.write(body.toString().toByteArray(Charsets.UTF_8))}}
             val status=connection.responseCode
             val raw=(if(status in 200..299)connection.inputStream else connection.errorStream)?.bufferedReader()?.use{it.readText()}?:"{}"
-            val result=runCatching { JSONObject(raw) }.getOrElse{JSONObject()}
-            if(status !in 200..299)throw BackendException(result.optString("error_description",result.optString("msg",result.optString("message",result.optString("error","Could not complete request ($status).")))),status)
-            result
+            if (status !in 200..299) {
+                val result = parseJson(raw)
+                throw BackendException(result.optString("error_description", result.optString("msg", result.optString("message", result.optString("error", "Could not complete request ($status).")))), status)
+            }
+            if (accept == "text/csv" && connection.contentType?.substringBefore(';') != accept) {
+                throw BackendException("Could not export work records.")
+            }
+            return raw
         }finally{connection.disconnect()}
     }
     private suspend fun token():String {
@@ -95,8 +114,51 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
     }
     private suspend fun api(body:JSONObject?=null)=http(BuildConfig.API_URL,"/api/workspace",if(body==null)"GET" else "POST",body,token())
     private fun clear(){session=null;vault.write(null);vault.writePending(null);authenticated=false;hasBusiness=false;pending=null;store.clearLive();revision=0;slug="";role=""}
-    fun start(){scope.launch {busy=true;try{session=vault.read();if(session!=null){pending=vault.readPending();authenticated=true;token();load()}}catch(e:Exception){error=if(e is BackendException)e.message?:"Could not reconnect." else "Connection unavailable. Please try again."}finally{ready=true;busy=false}}}
-    fun action(block:suspend ()->Unit){if(busy)return;scope.launch{busy=true;error="";notice="";try{block()}catch(e:Exception){error=if(e is BackendException || e is IllegalArgumentException)e.message?:"Please check your details." else "Connection unavailable. Please try again."}finally{busy=false;ready=true}}}
+    fun start() {
+        scope.launch {
+            busy = true
+            try {
+                session = vault.read()
+                if (session != null) {
+                    pending = vault.readPending()
+                    authenticated = true
+                    token()
+                    load()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = if (e is BackendException) e.message ?: "Could not reconnect."
+                    else "Connection unavailable. Please try again."
+            } finally {
+                ready = true
+                busy = false
+            }
+        }
+    }
+
+    fun action(block: suspend () -> Unit) {
+        if (busy) return
+        scope.launch {
+            busy = true
+            error = ""
+            notice = ""
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = if (e is BackendException || e is IllegalArgumentException) {
+                    e.message ?: "Please check your details."
+                } else {
+                    "Connection unavailable. Please try again."
+                }
+            } finally {
+                busy = false
+                ready = true
+            }
+        }
+    }
     suspend fun signIn(email:String,password:String){
         val result=http(BuildConfig.SUPABASE_URL,"/auth/v1/token?grant_type=password","POST",json("email" to email.trim(),"password" to password),auth=true)
         vault.write(result);session=result;authenticated=true;load()
@@ -139,6 +201,30 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
     }
     suspend fun financialOverview(days: Int): JSONObject =
         http(BuildConfig.API_URL, "/api/financial-overview?days=$days", token = token())
+    suspend fun sectorWork(sector: String, page: Int = 0, command: JSONObject? = null): JSONObject {
+        val query = Uri.Builder()
+            .appendQueryParameter("sector", sector)
+            .appendQueryParameter("page", page.toString())
+        val path = if (command == null) "/api/sector-work?${query.build().encodedQuery}" else "/api/sector-work"
+        return http(BuildConfig.API_URL, path, if (command == null) "GET" else "POST", command, token())
+    }
+    suspend fun sectorRecords(workId: String, page: Int = 0, command: JSONObject? = null): JSONObject {
+        val query = Uri.Builder()
+            .appendQueryParameter("workId", workId)
+            .appendQueryParameter("page", page.toString())
+        val path = if (command == null) "/api/sector-records?${query.build().encodedQuery}" else "/api/sector-records"
+        return http(BuildConfig.API_URL, path, if (command == null) "GET" else "POST", command, token())
+    }
+    suspend fun sectorRecordsCsv(workId: String): String {
+        val query = Uri.Builder()
+            .appendQueryParameter("workId", workId)
+            .appendQueryParameter("format", "csv")
+            .build().encodedQuery
+        val accessToken = token()
+        return withContext(Dispatchers.IO) {
+            httpText(BuildConfig.API_URL, "/api/sector-records?$query", token = accessToken, accept = "text/csv")
+        }
+    }
     suspend fun customerService(customer: Int, page: Int = 0, command: JSONObject? = null): JSONObject {
         val path = if (command == null) "/api/customer-service?customer=$customer&page=$page" else "/api/customer-service"
         return http(BuildConfig.API_URL, path, if (command == null) "GET" else "POST", command, token())
@@ -166,7 +252,17 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
         store.restoreLive(workspace.getJSONObject("state"))
     }
     suspend fun createBusiness(name:String,business:String,location:String,type:String){accept(api(json("type" to "createBusiness","profile" to json("name" to name.trim(),"business" to business.trim(),"location" to location.trim(),"type" to type))).getJSONObject("workspace"))}
-    suspend fun signOut(){check(pending==null){"Retry the unconfirmed request before signing out."};runCatching{http(BuildConfig.SUPABASE_URL,"/auth/v1/logout","POST",json(),token(),true)};clear()}
+    suspend fun signOut() {
+        check(pending == null) { "Retry the unconfirmed request before signing out." }
+        try {
+            http(BuildConfig.SUPABASE_URL, "/auth/v1/logout", "POST", json(), token(), true)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Clear the local session even when remote logout is unavailable.
+        }
+        clear()
+    }
     private fun draft()=store.operations.state.let {o->json("cart" to JSONObject(store.cart.mapKeys{it.key.toString()}),"customer" to o.optString("customer","Walk-in customer"),"discount" to o.optLong("discount"),"discountKind" to o.optString("discountKind","percent"),"promotion" to o.optString("promotion"),"redeem" to o.optInt("redeem"))}
     suspend fun command(command:JSONObject):JSONObject=mutex.withLock {
         check(pending==null){"Retry the previous unconfirmed request first."}
