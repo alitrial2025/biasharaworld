@@ -467,8 +467,16 @@ test("professional and property dashboards open focused work on a phone", async 
 test("manufacturing staff can allocate an eligible material lot on a phone", async ({
   page,
 }) => {
+  const client = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  );
+  const login = await client.auth.signInWithPassword({ email, password });
+  if (login.error) throw login.error;
+  const actor = login.data.session!;
   const headers = {
-    Authorization: `Bearer ${session.access_token}`,
+    Authorization: `Bearer ${actor.access_token}`,
     "Content-Type": "application/json",
   };
   async function api(path: string, body?: unknown) {
@@ -539,7 +547,7 @@ test("manufacturing staff can allocate an eligible material lot on a phone", asy
 
     await page.addInitScript(
       ({ key, value }) => localStorage.setItem(key, value),
-      { key: storageKey, value: JSON.stringify(session) },
+      { key: storageKey, value: JSON.stringify(actor) },
     );
     await page.setViewportSize({ width: 320, height: 740 });
     await page.goto("/dashboard/industry?module=material-lots");
