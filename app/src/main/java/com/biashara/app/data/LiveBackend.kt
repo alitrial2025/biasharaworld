@@ -51,12 +51,18 @@ internal class SessionVault(context: Context) {
 }
 
 class BackendException(message: String, val status: Int = 0): Exception(message)
+
+private const val RECOVERY_SESSION_FLAG = "biashara_recovery"
+
 class LiveBackend(context: Context, private val scope: CoroutineScope, private val store: DemoStore) {
     private val vault=SessionVault(context)
     private var session:JSONObject?=null
     private val mutex=Mutex()
+    private val refreshMutex = Mutex()
+    private var queuedAccountLink: Uri? = null
     var ready by mutableStateOf(false); private set
     var authenticated by mutableStateOf(false); private set
+    var workspaceLoaded by mutableStateOf(false); private set
     var hasBusiness by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
     var error by mutableStateOf(""); private set
@@ -67,8 +73,11 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
     var role by mutableStateOf(""); private set
     private var pending:JSONObject?=null
     val hasPending: Boolean get()=pending!=null
+    val accountName: String get() = session?.optJSONObject("user")?.optJSONObject("user_metadata")
+        ?.optString("name").orEmpty()
     private suspend fun http(base:String,path:String,method:String="GET",body:JSONObject?=null,token:String?=null,auth:Boolean=false):JSONObject = withContext(Dispatchers.IO) {
-        parseJson(httpText(base, path, method, body, token, auth))
+        val raw = httpText(base, path, method, body, token, auth)
+        if (raw.isBlank()) JSONObject() else JSONObject(raw)
     }
 
     private fun parseJson(raw: String) = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
@@ -102,15 +111,23 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
             return raw
         }finally{connection.disconnect()}
     }
-    private suspend fun token():String {
+    private suspend fun token(): String = refreshMutex.withLock {
         val current=session?:throw BackendException("Sign in to continue.",401)
         if(current.optLong("expires_at")<=System.currentTimeMillis()/1000+60) {
             try {
                 val refreshed=http(BuildConfig.SUPABASE_URL,"/auth/v1/token?grant_type=refresh_token","POST",json("refresh_token" to current.getString("refresh_token")),auth=true)
+                if (session !== current) throw BackendException("The signed-in account changed.")
+                if (current.optBoolean(RECOVERY_SESSION_FLAG)) refreshed.put(RECOVERY_SESSION_FLAG, true)
                 vault.write(refreshed);session=refreshed
-            }catch(e:BackendException){if(e.status in listOf(400,401)){clear();error="Your session expired. Sign in again."};throw e}
+            } catch (e: BackendException) {
+                if (session === current && e.status in listOf(400, 401)) {
+                    clear()
+                    throw BackendException("Your session expired. Sign in again.", 401)
+                }
+                throw e
+            }
         }
-        return session!!.getString("access_token")
+        session!!.getString("access_token")
     }
     internal suspend fun bankReviewFactor(): Pair<String, String?> {
         val access = token()
@@ -152,7 +169,20 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
         http(BuildConfig.API_URL, "/api/industry", if (command == null) "GET" else "POST", command, token())
 
     private suspend fun api(body:JSONObject?=null)=http(BuildConfig.API_URL,"/api/workspace",if(body==null)"GET" else "POST",body,token())
-    private fun clear(){session=null;vault.write(null);vault.writePending(null);authenticated=false;hasBusiness=false;pending=null;store.clearLive();revision=0;slug="";role=""}
+    private fun clear() {
+        session = null
+        vault.write(null)
+        vault.writePending(null)
+        authenticated = false
+        workspaceLoaded = false
+        recovery = false
+        hasBusiness = false
+        pending = null
+        store.clearLive()
+        revision = 0
+        slug = ""
+        role = ""
+    }
     fun start() {
         scope.launch {
             busy = true
@@ -161,8 +191,8 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
                 if (session != null) {
                     pending = vault.readPending()
                     authenticated = true
-                    token()
-                    load()
+                    recovery = session?.optBoolean(RECOVERY_SESSION_FLAG) == true
+                    if (!recovery) load()
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -172,6 +202,7 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
             } finally {
                 ready = true
                 busy = false
+                openQueuedAccountLink()
             }
         }
     }
@@ -195,6 +226,7 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
             } finally {
                 busy = false
                 ready = true
+                openQueuedAccountLink()
             }
         }
     }
@@ -207,20 +239,56 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
         if(result.has("access_token")){vault.write(result);session=result;authenticated=true;load()}else notice="Check your email to confirm your account, then sign in."
     }
     suspend fun forgot(email:String){http(BuildConfig.SUPABASE_URL,"/auth/v1/recover?redirect_to=biasharaos%3A%2F%2Fauth%2Fcallback","POST",json("email" to email.trim()),auth=true);notice="If this account exists, a password reset link will arrive by email."}
-    suspend fun resetPassword(password:String){http(BuildConfig.SUPABASE_URL,"/auth/v1/user","PUT",json("password" to password),token(),true);recovery=false;notice="Password updated.";load()}
-    fun handleLink(uri:Uri?){
-        if(uri?.scheme!="biasharaos"||uri.host!="auth")return
-        if(!ready){scope.launch{while(!ready)delay(50);handleLink(uri)};return}
+    suspend fun resetPassword(password: String) {
+        http(BuildConfig.SUPABASE_URL, "/auth/v1/user", "PUT", json("password" to password), token(), true)
+        val recovered = session ?: throw BackendException("Sign in with your new password.")
+        val updated = JSONObject(recovered.toString())
+        updated.remove(RECOVERY_SESSION_FLAG)
+        vault.write(updated)
+        session = updated
+        recovery = false
+        notice = "Password updated."
+        load()
+    }
+
+    fun handleLink(uri: Uri?) {
+        if (uri?.scheme != "biasharaos" || uri.host != "auth" || uri.path != "/callback") return
+        queuedAccountLink = uri
+        openQueuedAccountLink()
+    }
+
+    private fun openQueuedAccountLink() {
+        if (!ready || busy) return
+        val uri = queuedAccountLink ?: return
+        queuedAccountLink = null
         action {
-            val parts=Uri.parse("https://callback/?"+(uri.encodedFragment?:uri.encodedQuery?:""))
-            val access=parts.getQueryParameter("access_token")?:throw BackendException(parts.getQueryParameter("error_description")?:"This account link expired. Request a new one.")
-            val refresh=parts.getQueryParameter("refresh_token")?:throw BackendException("Incomplete account link.")
-            val user=http(BuildConfig.SUPABASE_URL,"/auth/v1/user",token=access,auth=true)
-            val value=json("access_token" to access,"refresh_token" to refresh,"expires_at" to (System.currentTimeMillis()/1000+(parts.getQueryParameter("expires_in")?.toLongOrNull()?:3600)),"user" to user)
-            clear();vault.write(value);session=value;authenticated=true;recovery=parts.getQueryParameter("type")=="recovery";load()
+            val parts = Uri.parse("https://callback/?" + (uri.encodedFragment ?: uri.encodedQuery ?: ""))
+            val access = parts.getQueryParameter("access_token")?.takeIf(String::isNotBlank)
+                ?: throw BackendException("This account link expired. Request a new one.")
+            val refresh = parts.getQueryParameter("refresh_token")?.takeIf(String::isNotBlank)
+                ?: throw BackendException("Incomplete account link. Request a new one.")
+            val user = http(BuildConfig.SUPABASE_URL, "/auth/v1/user", token = access, auth = true)
+            val currentUser = session?.optJSONObject("user")?.optString("id")
+            if (!currentUser.isNullOrBlank() && currentUser != user.getString("id")) {
+                throw BackendException("Sign out before opening an account link for another email address.")
+            }
+            val isRecovery = parts.getQueryParameter("type") == "recovery"
+            val expiresAt = System.currentTimeMillis() / 1000 +
+                (parts.getQueryParameter("expires_in")?.toLongOrNull() ?: 3600).coerceIn(0, 86_400)
+            val value = json("access_token" to access, "refresh_token" to refresh, "expires_at" to expiresAt, "user" to user)
+            if (isRecovery) value.put(RECOVERY_SESSION_FLAG, true)
+            vault.write(value)
+            session = value
+            authenticated = true
+            recovery = isRecovery
+            if (!isRecovery) load()
         }
     }
-    suspend fun load(){accept(api().optJSONObject("workspace"))}
+    suspend fun load() {
+        val response = api()
+        if (!response.has("workspace")) throw BackendException("Could not load your business. Try again.")
+        accept(if (response.isNull("workspace")) null else response.getJSONObject("workspace"))
+    }
     suspend fun identityVerification(action: String? = null, company: Boolean = false, legalStructure: String? = null): JSONObject {
         val body = action?.let { json("action" to it) }
         if (legalStructure != null) body?.put("legalStructure", legalStructure)
@@ -229,6 +297,13 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
     }
     suspend fun paymentSettlement(details: JSONObject? = null): JSONObject =
         http(BuildConfig.API_URL, "/api/payments/settlement", if (details == null) "GET" else "POST", details, token())
+    suspend fun directPayments(details: JSONObject? = null): JSONObject =
+        http(BuildConfig.API_URL, "/api/payments/direct", if (details == null) "GET" else "POST", details, token())
+    suspend fun subscription(plan: String? = null): JSONObject =
+        http(
+            BuildConfig.API_URL, "/api/subscription", if (plan == null) "GET" else "POST",
+            plan?.let { json("plan" to it) }, token(),
+        )
     suspend fun paymentActivity(status: String = "all", order: String = "", before: Int? = null): JSONObject {
         val query = Uri.Builder().appendQueryParameter("status", status)
         if (order.isNotEmpty()) query.appendQueryParameter("order", order)
@@ -284,15 +359,27 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
         val path = if (command == null) "/api/supplier-exchange?${query.build().encodedQuery}" else "/api/supplier-exchange"
         return http(BuildConfig.API_URL, path, if (command == null) "GET" else "POST", command, token())
     }
-    private fun accept(workspace:JSONObject?){
-        hasBusiness=workspace!=null
-        if(workspace==null){store.clearLive();return}
-        revision=workspace.getLong("revision");slug=workspace.getString("slug");role=workspace.getString("role")
-        store.restoreLive(workspace.getJSONObject("state"))
+    private fun accept(workspace: JSONObject?) {
+        if (workspace == null) {
+            store.clearLive()
+            revision = 0
+            slug = ""
+            role = ""
+        } else {
+            val nextRevision = workspace.getLong("revision")
+            val nextSlug = workspace.getString("slug")
+            val nextRole = workspace.getString("role")
+            store.restoreLive(workspace.getJSONObject("state"))
+            revision = nextRevision
+            slug = nextSlug
+            role = nextRole
+        }
+        hasBusiness = workspace != null
+        workspaceLoaded = true
     }
     suspend fun createBusiness(name:String,business:String,location:String,type:String){accept(api(json("type" to "createBusiness","profile" to json("name" to name.trim(),"business" to business.trim(),"location" to location.trim(),"type" to type))).getJSONObject("workspace"))}
     suspend fun signOut() {
-        check(pending == null) { "Retry the unconfirmed request before signing out." }
+        if (pending != null) throw BackendException("Retry the unconfirmed request before signing out.")
         try {
             http(BuildConfig.SUPABASE_URL, "/auth/v1/logout", "POST", json(), token(), true)
         } catch (e: CancellationException) {
@@ -304,7 +391,7 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
     }
     private fun draft()=store.operations.state.let {o->json("cart" to JSONObject(store.cart.mapKeys{it.key.toString()}),"customer" to o.optString("customer","Walk-in customer"),"discount" to o.optLong("discount"),"discountKind" to o.optString("discountKind","percent"),"promotion" to o.optString("promotion"),"redeem" to o.optInt("redeem"))}
     suspend fun command(command:JSONObject):JSONObject=mutex.withLock {
-        check(pending==null){"Retry the previous unconfirmed request first."}
+        if (pending != null) throw BackendException("Retry the previous unconfirmed request first.")
         pending=json("requestId" to UUID.randomUUID().toString(),"revision" to revision,"command" to command,"draft" to draft())
         try{vault.writePending(pending)}catch(e:Exception){pending=null;throw e}
         sendPending()

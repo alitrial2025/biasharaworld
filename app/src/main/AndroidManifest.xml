@@ -22,6 +22,7 @@
         </provider>
         <activity
             android:name=".MainActivity"
+            android:launchMode="singleTop"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -31,7 +32,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="biasharaos" android:host="auth" android:pathPrefix="/callback" />
+                <data android:scheme="biasharaos" android:host="auth" android:path="/callback" />
             </intent-filter>
         </activity>
     </application>

@@ -330,12 +330,27 @@ test("an owner designs and publishes a shop through the dashboard", async ({
       await mobile.getByLabel("Password", { exact: true }).fill(password);
       await mobile.getByRole("button", { name: "Return to shop" }).click();
       await expect(mobile).toHaveURL(base + `/portal/${slug}`);
-      const order = await post("/api/shop/" + slug, {
-        requestId: randomUUID(),
-        cart: { [productId]: 1 },
-        address: "Contact at the desk",
-      });
-      await mobile.getByRole("button", { name: "Refresh orders" }).click();
+      await mobile.goto(base + "/" + username);
+      await mobile.getByLabel("Quantity for Handmade gift").fill("1");
+      await mobile.getByLabel("Pickup instructions or contact number").fill("Contact at the desk");
+      const shopApi = base + "/api/shop/" + slug;
+      let confirmedOrderId: number | undefined;
+      await mobile.route(shopApi, async (route) => {
+        if (route.request().method() !== "POST") return route.continue();
+        const response = await route.fetch();
+        if (response.ok()) confirmedOrderId = (await response.json()).id;
+        await route.fulfill({ status: 503, contentType: "application/json", body: "{}" });
+      }, { times: 1 });
+      await mobile.getByRole("button", { name: "Send order" }).click();
+      await expect(mobile.locator("#order").getByRole("alert")).toContainText("Retry to check the same order");
+      const retry = mobile.waitForResponse((response) => response.url() === shopApi && response.request().method() === "POST");
+      await mobile.getByRole("button", { name: "Retry order" }).click();
+      const retried = await retry;
+      expect(retried.status()).toBe(200);
+      const order = await retried.json();
+      expect(confirmedOrderId).toBe(order.id);
+      await mobile.getByRole("link", { name: "View your order" }).click();
+      await expect(mobile).toHaveURL(base + `/portal/${slug}`);
       const updates = mobile.getByRole("region", { name: "Order updates" });
       await expect(
         updates.getByRole("link", { name: /Order received/ }),

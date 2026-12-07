@@ -1,10 +1,52 @@
 "use client";
-import {useEffect,useState} from 'react';
-import Link from 'next/link';
-import {customerReturn} from '@/lib/storefront';
-import {supabase} from '@/lib/supabase';
-export default function Callback(){
- const [error,setError]=useState('');
- useEffect(()=>{let active=true;const params=new URLSearchParams(location.search);supabase().auth.getSession().then(({data,error})=>{if(!active)return;if(error||!data.session){setError(params.get('error_description')||error?.message||'This confirmation link expired or was opened in another browser. Try signing in, or request a new reset link.');return}location.replace(params.get('intent')==='recovery'?'/reset-password':customerReturn(params.get('next'))||'/dashboard')});return()=>{active=false}},[]);
- return <main id="main-content" className="container section"><h1>{error?'Account link needs attention':'Confirming your account…'}</h1>{error&&<><p role="alert">{error}</p><Link href="/login">Return to sign in</Link></>}</main>
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { customerReturn } from "@/lib/storefront";
+import { supabase } from "@/lib/supabase";
+
+const expired = "This link expired or could not be verified in this browser. Try signing in or request a new reset link.";
+
+export default function Callback() {
+  const [error, setError] = useState("");
+  const [nextQuery, setNextQuery] = useState("");
+  const [recovery, setRecovery] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function confirm() {
+      const params = new URLSearchParams(location.search);
+      const destination = customerReturn(params.get("next"));
+      const query = destination ? "?next=" + encodeURIComponent(destination) : "";
+      const isRecovery = params.get("intent") === "recovery";
+      try {
+        if (params.has("error") || params.has("error_code") || params.has("error_description")) throw new Error(expired);
+        const { data, error } = await supabase().auth.getSession();
+        if (error || !data.session) throw new Error(expired);
+        if (active) location.replace(isRecovery ? "/reset-password" + query : destination || "/dashboard");
+      } catch {
+        if (!active) return;
+        setNextQuery(query);
+        setRecovery(isRecovery);
+        setError(expired);
+      }
+    }
+    void confirm();
+    return () => { active = false; };
+  }, []);
+
+  return (
+    <main id="main-content" className="container section">
+      <h1>{error ? "Account link needs attention" : "Confirming your account…"}</h1>
+      {error && (
+        <>
+          <p role="alert">{error}</p>
+          <div className="button-row">
+            <Link href={"/login" + nextQuery}>Return to sign in</Link>
+            {recovery && <Link href={"/forgot-password" + nextQuery}>Request a new reset link</Link>}
+          </div>
+        </>
+      )}
+    </main>
+  );
 }

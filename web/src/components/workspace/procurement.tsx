@@ -7,12 +7,10 @@ import {
   ArrowDownToLine,
   ArrowLeft,
   CheckCircle2,
-  MapPin,
   Minus,
   Package,
   Plus,
   ShoppingCart,
-  Star,
   Truck,
 } from "lucide-react";
 import {
@@ -36,7 +34,9 @@ import { downloadCSV } from "@/lib/csv";
 
 export function SuppliersPage() {
   const {state,store}=useDemo();
-  const suppliers=state.suppliers??[];
+  const suppliers = state.suppliers ?? [];
+  const canManage = ["Owner", "Manager"].includes(store.workspace?.role ?? "");
+  const categories = [...new Set(suppliers.map((supplier) => supplier.category))].sort();
   const [adding,setAdding]=useState(false);
   const [error,setError]=useState('');
   const [query, setQuery] = useState("");
@@ -61,9 +61,36 @@ export function SuppliersPage() {
           <T>Your purchase orders</T>
         </Button>
       </PageHeading>
-      {store.workspace && ["Owner", "Manager"].includes(store.workspace.role) && <Button href="/dashboard/supplier-network" variant="secondary">Supplier network</Button>}
-      <Button onClick={()=>setAdding(true)}>Add supplier</Button>
-      {adding&&<section className="panel"><h2>Your supplier</h2>{error&&<p role="alert">{error}</p>}<form onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await store.saveRecord({type:'addSupplier',name:String(f.get('name')),category:String(f.get('category')),description:String(f.get('description')),delivery:String(f.get('delivery')),minimum:Number(f.get('minimum')),deliveryFee:Number(f.get('deliveryFee'))});setAdding(false)}catch(e){setError(e instanceof Error?e.message:'Could not save supplier.')}}}><Field label="Supplier name" name="name" required/><Field label="Category" name="category" defaultValue="Groceries" required/><Field label="Notes" name="description"/><Field label="Delivery terms" name="delivery"/><Field label="Minimum order (KES)" name="minimum" type="number" min={0} step="0.01" defaultValue={0} required/><Field label="Delivery fee (KES)" name="deliveryFee" type="number" min={0} step="0.01" defaultValue={0} required/><Button type="submit">Save supplier</Button><Button variant="secondary" onClick={()=>setAdding(false)}>Cancel</Button></form></section>}
+      {canManage && <Button href="/dashboard/supplier-network" variant="secondary">Supplier network</Button>}
+      {canManage && <Button onClick={() => { setError(""); setAdding(true); }}>Add supplier</Button>}
+      {canManage && adding && <section className="panel"><h2>Your supplier</h2>{error && <p role="alert">{error}</p>}<form onSubmit={async (event) => {
+        event.preventDefault();
+        setError("");
+        const form = new FormData(event.currentTarget);
+        try {
+          await store.saveRecord({
+            type: "addSupplier",
+            name: String(form.get("name")),
+            category: String(form.get("category")),
+            description: String(form.get("description")),
+            delivery: String(form.get("delivery")),
+            minimum: Number(form.get("minimum")),
+            deliveryFee: Number(form.get("deliveryFee")),
+          });
+          setAdding(false);
+        } catch (error) {
+          setError(error instanceof Error ? error.message : "Could not save supplier.");
+        }
+      }}>
+        <Field label="Supplier name" name="name" required />
+        <Field label="Category" name="category" defaultValue="Groceries" required />
+        <Field label="Notes" name="description" />
+        <Field label="Delivery terms" name="delivery" />
+        <Field label="Minimum order (KES)" name="minimum" type="number" min={0} step="0.01" defaultValue={0} required />
+        <Field label="Delivery fee (KES)" name="deliveryFee" type="number" min={0} step="0.01" defaultValue={0} required />
+        <Button type="submit" disabled={store.busy}>Save supplier</Button>
+        <Button variant="secondary" onClick={() => setAdding(false)}>Cancel</Button>
+      </form></section>}
       <div className="supplier-intro">
         <div>
           <Badge>
@@ -92,7 +119,7 @@ export function SuppliersPage() {
           placeholder="Search suppliers…"
         />
         <Tabs
-          items={["All suppliers", "Groceries", "Household", "Fresh produce"]}
+          items={["All suppliers", ...categories.filter((category) => category !== "All suppliers")]}
           value={filter}
           onChange={setFilter}
         />
@@ -110,26 +137,10 @@ export function SuppliersPage() {
               <h2>
                 <T>{s.name}</T>
               </h2>
-              <span className="supplier-location">
-                <MapPin size={13} />
-                <T>Nairobi ·</T> <T>{s.distance}</T>
-                <Star size={13} className="star" />
-                <T>{s.rating}</T>
-              </span>
+              <span className="supplier-location"><T>{s.category}</T></span>
               <p>
                 <T>{s.description}</T>
               </p>
-              <div className="supplier-products">
-                <T>
-                  {[0, 1, 2, 4].map((art) => (
-                    <ProductArt
-                      key={art}
-                      art={art}
-                      name="Sample retail product"
-                    />
-                  ))}
-                </T>
-              </div>
               <div className="supplier-meta">
                 <span>
                   <Truck size={14} />
@@ -144,7 +155,7 @@ export function SuppliersPage() {
                 variant="secondary"
                 arrow
               >
-                <T>View products</T>
+                <T>View supplier</T>
               </Button>
             </article>
           ))}
@@ -173,87 +184,89 @@ export function SuppliersPage() {
 export function SupplierDetailPage({ id }: { id: string }) {
   const { state, store } = useDemo();
   const supplier = state.suppliers?.find((s) => s.id === id);
+  const canManage = ["Owner", "Manager"].includes(store.workspace?.role ?? "");
   const [quantities, setQuantities] = useState<Record<number, number>>({});
   const [filter, setFilter] = useState("All");
   const [open, setOpen] = useState(false);
   const [created, setCreated] = useState<Order | null>(null);
+  const [orderError, setOrderError] = useState("");
   const toast = useToast();
-  const products = state.products.filter(
-    (p) => !p.components?.length && (filter === "All" || p.category === filter),
-  );
-  const lines = state.products.filter((p) => !p.components?.length && quantities[p.id] > 0);
-  const subtotal = lines.reduce((sum, p) => sum + (supplier?.quotes?.[p.id]??p.cost) * quantities[p.id], 0);
+  if (!supplier) return <EmptyState icon={Truck} title="Supplier not found" description="Add your own suppliers to prepare purchase orders." />;
+  const stockItems = state.products.filter((product) => !product.components?.length);
+  const categories = [...new Set(stockItems.map((product) => product.category))].sort();
+  const products = stockItems.filter((product) => filter === "All" || product.category === filter);
+  const quotes = supplier.quotes;
+  const deliveryFee = supplier.deliveryFee ?? 0;
+  const unitCost = (product: (typeof products)[number]) => quotes?.[product.id] ?? product.cost;
+  const lines = stockItems.filter((product) => quantities[product.id] > 0).map((product) => ({
+    product,
+    productId: product.id,
+    quantity: quantities[product.id],
+    cost: unitCost(product),
+  }));
+  const subtotal = lines.reduce((sum, line) => sum + Math.round(line.cost * 100) * line.quantity, 0) / 100;
+  const canReview = canManage && lines.length > 0 && subtotal >= supplier.minimum;
+
   function change(id: number, n: number) {
     setQuantities((q) => ({
       ...q,
       [id]: Math.max(0, Math.min(10000, (q[id] ?? 0) + n)),
     }));
   }
-  async function create() {
- try {
+  function review() {
+    setCreated(null);
+    setOrderError("");
+    setOpen(true);
+  }
 
-    if(!supplier)return;
-    const order = await store.createOrder(
-      supplier.name,
-      lines.map((p) => ({
-        productId: p.id,
-        quantity: quantities[p.id],
-        cost: supplier.quotes?.[p.id]??p.cost,
-      })),
-    );
-    setCreated(order);
-    setQuantities({});
-    toast("Purchase order saved. Contact the supplier to arrange delivery.");
-  
- } catch { /* The shared connection banner retains the server error and retry action. */ }
-}
-  if(!supplier)return <EmptyState icon={Truck} title="Supplier not found" description="Add your own suppliers to prepare purchase orders."/>;
+  async function create() {
+    if (!supplier || !canReview || store.busy) return;
+    setOrderError("");
+    try {
+      const order = await store.createOrder(
+        supplier.name,
+        lines.map(({ productId, quantity, cost }) => ({ productId, quantity, cost })),
+        deliveryFee,
+      );
+      setCreated(order);
+      setQuantities({});
+    } catch (error) {
+      setOrderError(error instanceof Error ? error.message : "Could not save this purchase order.");
+    }
+  }
+
   return (
     <>
       <Link href="/dashboard/suppliers" className="back-link">
         <ArrowLeft size={15} />
         <T>Back to suppliers</T>
       </Link>
-      <section className="panel"><h2>Record a supplier quote</h2><form onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await store.saveRecord({type:'supplierQuote',id,productId:Number(f.get('product')),cost:Number(f.get('cost'))});toast('Quote saved.')}catch(e){toast(e instanceof Error?e.message:'Quote could not be saved.','info')}}}><label>Product<select name="product">{state.products.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><Field label="Quoted unit cost (KES)" name="cost" type="number" min={0} step="0.01" required/><Button type="submit" disabled={!state.products.length}>Save quote</Button></form><p>Fallback values on an order use your product cost; enter confirmed quotes before comparing suppliers.</p></section>
+      {canManage && <section className="panel"><h2>Record a supplier quote</h2><form onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await store.saveRecord({type:'supplierQuote',id,productId:Number(f.get('product')),cost:Number(f.get('cost'))});toast('Quote saved.')}catch(e){toast(e instanceof Error?e.message:'Quote could not be saved.','info')}}}><label>Product<select name="product" required>{stockItems.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><Field label="Quoted unit cost (KES)" name="cost" type="number" min={0} step="0.01" required/><Button type="submit" disabled={!stockItems.length || store.busy}>Save quote</Button></form><p>Orders use the recorded product cost where you have no supplier quote.</p></section>}
       <div className="supplier-detail-hero">
         <Avatar name={supplier.initial} color={supplier.color} />
         <div>
-          <Badge>
-            <T>YOUR SUPPLY PARTNER</T>
-          </Badge>
           <h1>
             <T>{supplier.name}</T>
           </h1>
-          <p>
-            <MapPin size={15} />
-            <T>Nairobi ·</T> <T>{supplier.distance}</T>
-            <Star size={15} />
-            <T>{supplier.rating}</T> <T> </T>
-            <span>
-              <T>(sample rating)</T>
-            </span>
-          </p>
+          <p><T>{supplier.category}</T></p>
         </div>
-        <Button
+        {canManage && <Button
           variant="white"
           icon={ShoppingCart}
-          disabled={!lines.length}
-          onClick={() => {
-            setCreated(null);
-            setOpen(true);
-          }}
+          disabled={!canReview}
+          onClick={review}
         >
           <T>Review order ·</T> <T>{lines.length}</T>
-        </Button>
+        </Button>}
       </div>
       <div className="procurement-layout">
         <section className="panel">
           <div className="panel-heading">
             <h2>
-              <T>Everyday essentials</T>
+              <T>Products for purchase orders</T>
             </h2>
             <Tabs
-              items={["All", "Food", "Drinks", "Household"]}
+              items={["All", ...categories.filter((category) => category !== "All")]}
               value={filter}
               onChange={setFilter}
             />
@@ -271,13 +284,13 @@ export function SupplierDetailPage({ id }: { id: string }) {
                       <T>{p.size}</T> <T>·</T> <T>{p.category}</T>
                     </small>
                     <span>
-                      <T>KES</T> <T>{money(p.cost)}</T> <T> </T>
+                      <T>KES</T> <T>{money(unitCost(p))}</T> <T> </T>
                       <small>
                         <T>per unit</T>
                       </small>
                     </span>
                   </div>
-                  <div className="quantity-control">
+                  {canManage && <div className="quantity-control">
                     <LocalButton
                       onClick={() => change(p.id, -1)}
                       aria-label={`Order one less ${p.name}`}
@@ -291,14 +304,16 @@ export function SupplierDetailPage({ id }: { id: string }) {
                     <LocalButton
                       onClick={() => change(p.id, 1)}
                       aria-label={`Order ${p.name}`}
+                      disabled={(quantities[p.id] ?? 0) >= 10000}
                     >
                       <Plus size={14} />
                     </LocalButton>
-                  </div>
+                  </div>}
                 </div>
               ))}
             </T>
           </div>
+          {!products.length && <EmptyState icon={Package} title="No products to order" description="Add individual stock items in Inventory to use them on purchase orders." />}
         </section>
         <aside className="panel supplier-about">
           <h2>
@@ -309,13 +324,13 @@ export function SupplierDetailPage({ id }: { id: string }) {
           </p>
           <CheckList
             items={[
-              supplier.delivery,
+              ...(supplier.delivery ? [supplier.delivery] : []),
               `Minimum goods order: KES ${money(supplier.minimum)}`,
-              "Sample delivery fee: KES 300",
+              `Delivery fee: KES ${money(deliveryFee)}`,
               "Purchase orders are private business records",
             ]}
           />
-          <div className="order-preview">
+          {canManage && <><div className="order-preview">
             <span>
               <T>Your goods subtotal</T>
             </span>
@@ -324,11 +339,8 @@ export function SupplierDetailPage({ id }: { id: string }) {
             </strong>
           </div>
           <Button
-            disabled={!lines.length || subtotal < supplier.minimum}
-            onClick={() => {
-              setCreated(null);
-              setOpen(true);
-            }}
+            disabled={!canReview}
+            onClick={review}
             arrow
           >
             <T>Review your order</T>
@@ -338,37 +350,29 @@ export function SupplierDetailPage({ id }: { id: string }) {
             {subtotal > 0 && subtotal < supplier.minimum && (
               <p className="quiet-note text-amber">
                 <T>Add KES</T> <T>{money(supplier.minimum - subtotal)}</T>{" "}
-                <T>to meet the sample minimum.</T>
+                <T>to meet the minimum order.</T>
               </p>
             )}
-          </T>
+          </T></>}
         </aside>
       </div>
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title={
-          created
-            ? "Your next shelf is taking shape."
-            : "A clear look at your next order."
-        }
+        title={created ? "Purchase order saved" : "Review purchase order"}
         description={
           created
-            ? `Draft #${created.id} saved locally. No order has been sent.`
-            : `Sample purchase order · ${supplier.name}`
+            ? `Draft #${created.id} · ${supplier.name}`
+            : supplier.name
         }
       >
         <T>
           {created ? (
             <div className="success-state">
               <CheckCircle2 size={42} />
-              <h3>
-                <T>Purchase order saved.</T>
-              </h3>
               <p>
                 <T>
-                  Explore receiving it in your purchase orders. Sample stock
-                  will update when marked received.
+                  Send the order to your supplier separately. Mark it received when the goods arrive to update branch stock.
                 </T>
               </p>
               <Button href="/dashboard/orders" arrow>
@@ -379,18 +383,18 @@ export function SupplierDetailPage({ id }: { id: string }) {
             <>
               <div className="order-lines">
                 <T>
-                  {lines.map((p) => (
-                    <div key={p.id}>
-                      <ProductArt art={p.art} name={p.name} small />
+                  {lines.map(({ product, productId, quantity, cost }) => (
+                    <div key={productId}>
+                      <ProductArt art={product.art} name={product.name} small />
                       <span>
-                        <T>{p.name}</T>
+                        <T>{product.name}</T>
                         <small>
-                          <T>{quantities[p.id]}</T> <T>× KES</T>{" "}
-                          <T>{money(p.cost)}</T>
+                          <T>{quantity}</T> <T>× KES</T>{" "}
+                          <T>{money(cost)}</T>
                         </small>
                       </span>
                       <strong>
-                        <T>KES</T> <T>{money(p.cost * quantities[p.id])}</T>
+                        <T>KES</T> <T>{money(cost * quantity)}</T>
                       </strong>
                     </div>
                   ))}
@@ -410,7 +414,7 @@ export function SupplierDetailPage({ id }: { id: string }) {
                     <T>Delivery</T>
                   </span>
                   <span>
-                    <T>KES 300</T>
+                    <T>KES</T> <T>{money(deliveryFee)}</T>
                   </span>
                 </div>
                 <div className="cart-total">
@@ -418,16 +422,17 @@ export function SupplierDetailPage({ id }: { id: string }) {
                     <T>Total</T>
                   </span>
                   <strong>
-                    <T>KES</T> <T>{money(subtotal + 300)}</T>
+                    <T>KES</T> <T>{money(subtotal + deliveryFee)}</T>
                   </strong>
                 </div>
               </div>
               <p className="quiet-note">
                 <T>No payment is collected and no supplier is contacted.</T>
               </p>
+              {orderError && <p className="operation-error" role="alert">{orderError}</p>}
               <div className="modal-actions">
                 <Button
-                  disabled={!lines.length || subtotal < supplier.minimum}
+                  disabled={!canReview || store.busy}
                   onClick={create}
                 >
                   <T>Save purchase order</T>
@@ -639,7 +644,7 @@ export function OrdersPage() {
                     <T>Delivery</T>
                   </span>
                   <span>
-                    <T>{money(current.deliveryFee ?? 300)}</T>
+                    <T>KES</T> <T>{money(current.deliveryFee ?? Math.max(0, Math.round((current.amount - current.items.reduce((total, item) => total + item.cost * item.quantity, 0)) * 100) / 100))}</T>
                   </span>
                 </div>
                 <div className="cart-total">

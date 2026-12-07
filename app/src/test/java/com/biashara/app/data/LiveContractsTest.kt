@@ -30,6 +30,25 @@ class LiveContractsTest {
   assertEquals("Real business",store.businessName);assertTrue(store.products.isEmpty());assertEquals(0L,store.report().sales)
  }
 
+ @Test fun deliveredPaymentUsesTheSelectedMethodAndItsReference() {
+  val store = DemoStore()
+  val cash = nativeCommand("orderPaid", mapOf("id" to "14"), store)
+  assertEquals(14, cash.getInt("id"))
+  assertEquals("Cash", cash.getString("method"))
+  assertFalse(cash.has("reference"))
+
+  val transfer = nativeCommand(
+   "orderPaid",
+   mapOf("id" to "14", "method" to "Bank transfer", "reference" to "  0031-Transfer  "),
+   store,
+  )
+  assertEquals("Bank transfer", transfer.getString("method"))
+  assertEquals("0031-Transfer", transfer.getString("reference"))
+  assertThrows(IllegalArgumentException::class.java) {
+   nativeCommand("orderPaid", mapOf("id" to "14", "method" to "M-Pesa"), store)
+  }
+ }
+
  @Test fun purchaseOrdersUseSupplierQuotesAndKeepDeliveryCents() {
   val store = DemoStore(real = true)
   store.liveState = json(

@@ -37,7 +37,7 @@ Use the local stack for disposable account and payment fixtures. Use a separate 
    | Preview / staging | `https://biasharaworld-staging.vercel.app` | BiasharaOS Staging, `umwgenrzuignqmxauyzn` |
    | Production | `https://biasharaworld.vercel.app` | BiasharaOS, `rhgoiebknrpxtouswaar` |
 
-3. Run `bash tools/deploy-provider-staging.sh` from the repository root after saving Preview variables. It builds Preview and updates the staging alias after the new deploy passes its page check. For Production, redeploy the production revision after saving its variables.
+3. Commit the website and shared source you want to release, then run `bash tools/deploy-provider-staging.sh` from the repository root after saving Preview variables. The script builds the committed source and checks the candidate’s homepage and workspace API before updating the staging alias. For Production, redeploy the production revision after saving its variables.
 4. Run `npm run providers:check` from `web` with that environment’s values available to Node. Add `-- --probe` to check the Supabase activation migration, Paystack bank API, Didit workflows and signed webhook responses. The Didit workflow and destination reads need management read permissions. The probe sends synthetic notifications that leave business records untouched. Confirm real provider delivery with a sandbox session and payment before going live.
 
 ## Environment checks

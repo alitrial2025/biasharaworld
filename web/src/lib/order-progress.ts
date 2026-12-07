@@ -39,6 +39,7 @@ const statuses = new Set([
   "Delivered",
   "Cancelled",
 ]);
+const paymentUpdates = new Set(["Cash received", "M-Pesa received", "Bank transfer received", "Online payment confirmed"]);
 export function orderProgress(order: CustomerOrder) {
   const fulfillment = orderFulfillment(order);
   const statusLabel = orderStatusLabel(order.status, fulfillment === "pickup");
@@ -54,7 +55,7 @@ export function orderProgress(order: CustomerOrder) {
         )
       : action === "Demo order created" || action === "Order received"
         ? "Order received"
-        : action === "Cash received" || action === "Online payment confirmed"
+        : paymentUpdates.has(action)
           ? "Payment recorded"
           : null;
     if (label) updates.push({ date, label });

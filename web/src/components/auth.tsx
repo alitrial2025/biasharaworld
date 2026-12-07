@@ -4,7 +4,7 @@ import { T, LocalButton, LocalInput } from "@/components/locale";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -43,19 +43,25 @@ export function AuthPage({
   const toast = useToast();
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
+  const submitting = useRef(false);
   const [notice,setNotice]=useState("");
   const destination = customerReturn(next);
   const isCustomer = Boolean(destination && !destination.startsWith("/dashboard/"));
   const nextQuery = destination ? "?next=" + encodeURIComponent(destination) : "";
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting.current) return;
     const data=new FormData(event.currentTarget);
     const email=String(data.get('email')||'').trim();
+    submitting.current = true;
     setError("");setNotice("");setBusy(true);
     try {
       const client=supabase();
       if(mode==='forgot') {
-        const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:location.origin+'/auth/callback?intent=recovery'});
+        const callback = new URL('/auth/callback', location.origin);
+        callback.searchParams.set('intent', 'recovery');
+        if (destination) callback.searchParams.set('next', destination);
+        const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:callback.href});
         if(error)throw error;setSuccess(true);return;
       }
       const password=String(data.get('password')||'');
@@ -70,7 +76,7 @@ export function AuthPage({
         toast('Welcome back.');router.push(destination||(store.workspace?'/dashboard':'/onboarding'));
       }
     } catch(e) {setError(e instanceof Error?e.message:'Please try again.');}
-    finally{setBusy(false);}
+    finally{submitting.current=false;setBusy(false);}
   }
 
   return (
@@ -154,7 +160,7 @@ export function AuthPage({
                         required
                       />
                       <Button type="submit" disabled={busy} arrow>
-                        <T>Send reset link</T>
+                        <T>{busy ? "Sending reset link…" : "Send reset link"}</T>
                       </Button>
                     </form>
                   )}
@@ -240,7 +246,7 @@ export function AuthPage({
 
                       <T>
                         {mode === "login" && (
-                          <Link href="/forgot-password">
+                          <Link href={"/forgot-password" + nextQuery}>
                             <T>Forgot password?</T>
                           </Link>
                         )}
@@ -252,7 +258,7 @@ export function AuthPage({
                         className="input"
                         name="password"
                         type={show ? "text" : "password"}
-                        minLength={8}
+                        minLength={mode === "signup" ? 8 : undefined}
                         required
                         placeholder={
                           mode === "signup"
@@ -334,6 +340,57 @@ export function AuthPage({
           <Link href="/help">
             <T>Need a little help?</T>
           </Link>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+export function PasswordResetPage({ next }: { next?: string }) {
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const destination = customerReturn(next);
+  const nextQuery = destination ? "?next=" + encodeURIComponent(destination) : "";
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const data = new FormData(event.currentTarget);
+    const password = String(data.get("password") ?? "");
+    setBusy(true);
+    setError("");
+    try {
+      if (password !== data.get("confirm")) throw new Error("Passwords do not match.");
+      const { error } = await supabase().auth.updateUser({ password });
+      if (error) throw error;
+      setDone(true);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not update your password. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main id="main-content" className="auth-page">
+      <section className="auth-form-area">
+        <div className="auth-form-wrap">
+          <Brand />
+          <h1>{done ? "Password updated" : "Choose a new password"}</h1>
+          {error && <p role="alert" className="operation-error">{error}</p>}
+          {done ? (
+            <Button href={destination || "/dashboard"}>{destination ? "Continue" : "Open workspace"}</Button>
+          ) : (
+            <>
+              <form onSubmit={submit}>
+                <Field label="New password" name="password" type="password" minLength={8} autoComplete="new-password" required />
+                <Field label="Confirm password" name="confirm" type="password" minLength={8} autoComplete="new-password" required />
+                <Button type="submit" disabled={busy}>{busy ? "Saving password…" : "Save password"}</Button>
+              </form>
+              <p><Link href={"/forgot-password" + nextQuery}>Request a new reset link</Link></p>
+            </>
+          )}
         </div>
       </section>
     </main>

@@ -309,7 +309,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
           onClick={() => setMobile(false)}
         />
       )}
-      <aside className={`workspace-sidebar ${mobile ? "sidebar-open" : ""}`}>
+      <aside id="workspace-navigation" className={`workspace-sidebar ${mobile ? "sidebar-open" : ""}`}>
         <div className="sidebar-logo">
           <Brand />
           <LocalButton
@@ -405,6 +405,8 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
           <LocalButton
             className="icon-button workspace-menu"
             aria-label="Open workspace navigation"
+            aria-controls="workspace-navigation"
+            aria-expanded={mobile}
             onClick={() => setMobile(true)}
           >
             <Menu size={22} />

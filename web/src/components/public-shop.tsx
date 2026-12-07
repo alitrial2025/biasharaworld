@@ -21,9 +21,10 @@ import {
   Plus,
   Minus,
 } from "lucide-react";
-import { Brand, Button, Field } from "./ui";
+import { Brand, Button, Field, SelectField } from "./ui";
 import { supabase } from "@/lib/supabase";
 import { cash } from "@/lib/operations";
+import type { DirectPaymentMethod } from "@/lib/direct-payments";
 import type { OrderUpdate } from "@/lib/order-progress";
 import {
   storefrontPalettes,
@@ -70,17 +71,19 @@ function Quantity({
   product,
   count,
   edit,
+  locked,
 }: {
   product: ShopProduct;
   count: number;
   edit: (id: number, count: number) => void;
+  locked?: boolean;
 }) {
   return product.stock ? (
     <div className="storefront-quantity">
       <button
         type="button"
         aria-label={`Remove one ${product.name}`}
-        disabled={count < 1}
+        disabled={locked || count < 1}
         onClick={() => edit(product.id, count - 1)}
       >
         <Minus size={16} />
@@ -92,6 +95,7 @@ function Quantity({
         min={0}
         max={product.stock}
         value={count}
+        readOnly={locked}
         onChange={(event) =>
           edit(
             product.id,
@@ -108,7 +112,7 @@ function Quantity({
       <button
         type="button"
         aria-label={`Add one ${product.name}`}
-        disabled={count >= product.stock}
+        disabled={locked || count >= product.stock}
         onClick={() => edit(product.id, count + 1)}
       >
         <Plus size={16} />
@@ -125,6 +129,7 @@ export function StorefrontDesign({
   children,
   cart,
   edit,
+  basketLocked,
   preview = false,
   header,
   path,
@@ -136,6 +141,7 @@ export function StorefrontDesign({
   children?: ReactNode;
   cart?: Record<number, number>;
   edit?: (id: number, count: number) => void;
+  basketLocked?: boolean;
   preview?: boolean;
   header?: ReactNode;
   path?: string;
@@ -279,6 +285,7 @@ export function StorefrontDesign({
                   product={product}
                   count={cart?.[product.id] ?? 0}
                   edit={edit}
+                  locked={basketLocked}
                 />
               )}
               {!!cart?.[product.id] && (
@@ -401,6 +408,7 @@ export function StorefrontDesign({
                       product={item}
                       count={cart?.[item.id] ?? 0}
                       edit={edit}
+                      locked={basketLocked}
                     />
                   )}
                 </article>
@@ -489,20 +497,24 @@ export function PublicShop({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [cart, setCart] = useState<Record<number, number>>({});
+  const submitting = useRef(false);
   const [pending, setPending] = useState<{
-    requestId: string;
-    cart: Record<number, number>;
-    address: string;
+    userId: string;
+    order: { requestId: string; cart: Record<number, number>; address: string };
   } | null>(null);
 
   useEffect(() => {
+    let active = true;
     Promise.resolve().then(() => {
+      if (!active) return;
       try {
-        setCart(JSON.parse(browserStorage(key) || "{}"));
+        const stored = JSON.parse(browserStorage(key) || "{}");
+        setCart(stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {});
       } catch {
-        /* The visitor starts with an empty basket. */
+        setCart({});
       }
     });
+    return () => { active = false; };
   }, [key]);
 
   const product = shop.products.find((item) => item.id === productId);
@@ -532,8 +544,13 @@ export function PublicShop({
 
   async function order(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting.current || (!quantity && !pending)) return;
+    const form = event.currentTarget;
+    const address = String(new FormData(form).get("address") ?? "").trim();
+    submitting.current = true;
     setBusy(true);
     setError("");
+    setMessage("");
     try {
       const {
         data: { session },
@@ -542,14 +559,20 @@ export function PublicShop({
         throw new Error(
           "Sign in with your customer account before ordering. Your basket is saved.",
         );
-      const body = pending ?? {
+      if (pending && pending.userId !== session.user.id) {
+        setPending(null);
+        form.reset();
+        throw new Error("The account changed. Review the basket and enter your order details again.");
+      }
+      if (!pending && address.length < 3) throw new Error("Enter at least three characters for your order details.");
+      const body = pending?.order ?? {
         requestId: crypto.randomUUID(),
         cart: Object.fromEntries(
           Object.entries(validCart).filter(([, count]) => count > 0),
         ),
-        address: String(new FormData(event.currentTarget).get("address") || ""),
+        address,
       };
-      setPending(body);
+      setPending({ userId: session.user.id, order: body });
       const response = await fetch(apiPath, {
         method: "POST",
         headers: {
@@ -557,23 +580,32 @@ export function PublicShop({
           "Content-Type": "application/json",
         },
         body: JSON.stringify(body),
+        signal: AbortSignal.timeout(15_000),
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => null);
       if (!response.ok) {
-        if (response.status < 500) setPending(null);
-        throw new Error(data.error);
+        if (response.status >= 400 && response.status < 500 && response.status !== 429 && typeof data?.error === "string") {
+          setPending(null);
+          throw new Error(data.error);
+        }
+        throw new Error("Your order could not be confirmed. Retry to check the same order.");
       }
+      if (!Number.isInteger(data?.id)) throw new Error("Your order could not be confirmed. Retry to check the same order.");
       setMessage(`Order #${data.id} sent. Open My orders to follow it.`);
       setPending(null);
       setCart({});
       browserStorage(key, "{}");
+      form.reset();
     } catch (error) {
       setError(
-        error instanceof Error
+        error instanceof DOMException && error.name === "TimeoutError"
+          ? "Your order could not be confirmed. Retry to check the same order."
+          : error instanceof Error && !(error instanceof TypeError)
           ? error.message
           : "Order unconfirmed. Retry safely.",
       );
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
@@ -585,6 +617,7 @@ export function PublicShop({
         shop={shop}
         cart={validCart}
         edit={edit}
+        basketLocked={busy || !!pending}
         path={path}
         product={product}
         missingProduct={productId !== undefined && !product}
@@ -631,9 +664,10 @@ export function PublicShop({
               required
               minLength={3}
               maxLength={500}
+              readOnly={busy || !!pending}
             />
-            <Button type="submit" disabled={busy || !quantity}>
-              {pending ? "Retry order" : "Send order"}
+            <Button type="submit" disabled={busy || (!quantity && !pending)}>
+              {busy ? "Sending order…" : pending ? "Retry order" : "Send order"}
             </Button>
             <p>
               <Link href={login}>Sign in</Link> or{" "}
@@ -676,6 +710,7 @@ type PortalOrder = {
   total: number;
   paid: boolean;
   onlinePayment: "pending" | "available" | "suspended" | null;
+  directPaymentMethods?: DirectPaymentMethod[];
   fulfillment?: "delivery" | "pickup";
   pickupLocation?: string;
   statusLabel?: string;
@@ -699,31 +734,80 @@ type PortalData = {
   }[];
 };
 
-async function customerRequest(path: string, input?: Record<string, unknown>) {
+const directPaymentLabels: Record<DirectPaymentMethod["type"], string> = {
+  mpesa_till: "M-Pesa Buy Goods",
+  mpesa_paybill: "M-Pesa Paybill",
+  bank_transfer: "Bank transfer",
+};
+
+function DirectOrderPayment({ methods, total }: { methods: DirectPaymentMethod[]; total: number }) {
+  const [selected, setSelected] = useState("");
+  const method = methods.find(({ type }) => type === selected);
+  return (
+    <div className="field">
+      <SelectField label="Pay the business directly" value={method?.type ?? ""} onChange={setSelected}>
+        <option value="">Choose payment method</option>
+        {methods.map(({ type }) => <option key={type} value={type}>{directPaymentLabels[type]}</option>)}
+      </SelectField>
+      {method && (
+        <div>
+          <p>Transfer <strong>{cash(total)}</strong> using your M-Pesa or banking app.</p>
+          <dl>
+            <dt>Recipient</dt>
+            <dd>{method.recipient}</dd>
+            {method.type === "bank_transfer" && <><dt>Bank</dt><dd>{method.bank}</dd></>}
+            <dt>{method.type === "bank_transfer" ? "Bank account number" : method.type === "mpesa_till" ? "Till number" : "Paybill number"}</dt>
+            <dd>{method.number}</dd>
+            {method.type === "mpesa_paybill" && <><dt>Account reference</dt><dd>{method.account}</dd></>}
+          </dl>
+          <p>Check the recipient before sending. Keep your payment reference so the business can confirm receipt.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+class CustomerRequestError extends Error {
+  constructor(message: string, public status: number) {
+    super(message);
+  }
+}
+
+async function customerRequest(path: string, input?: Record<string, unknown>, signal?: AbortSignal) {
   const {
     data: { session },
   } = await supabase().auth.getSession();
   if (!session)
-    throw new Error(
+    throw new CustomerRequestError(
       "Sign in with your verified customer email to view private records.",
+      401,
     );
-  const response = await fetch(path, {
-    method: input ? "POST" : "GET",
-    headers: {
-      Authorization: `Bearer ${session.access_token}`,
-      ...(input ? { "Content-Type": "application/json" } : {}),
-    },
-    body: input ? JSON.stringify(input) : undefined,
-    cache: "no-store",
-  });
-  const result = await response.json();
+  const timeout = AbortSignal.timeout(15_000);
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method: input ? "POST" : "GET",
+      headers: {
+        Authorization: `Bearer ${session.access_token}`,
+        ...(input ? { "Content-Type": "application/json" } : {}),
+      },
+      body: input ? JSON.stringify(input) : undefined,
+      cache: "no-store",
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
+  } catch {
+    throw new CustomerRequestError("Could not reach BiasharaOS. Try again.", 0);
+  }
+  const result = await response.json().catch(() => null);
   if (!response.ok)
-    throw new Error(result.error || "Could not load your order.");
+    throw new CustomerRequestError(result?.error || "Could not load your order.", response.status);
+  if (!result) throw new CustomerRequestError("Could not read the order response. Try again.", 0);
   return result;
 }
 
 export function PublicPortal({ slug }: { slug: string }) {
   const [data, setData] = useState<PortalData | null>(null);
+  const [loadError, setLoadError] = useState<CustomerRequestError | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busyOrder, setBusyOrder] = useState<number | null>(null);
@@ -732,6 +816,7 @@ export function PublicPortal({ slug }: { slug: string }) {
   const owner = useRef<string | null | undefined>(undefined);
   const accountVersion = useRef(0);
   const checkedReturn = useRef<string | null>(null);
+  const paymentRequest = useRef<AbortController | null>(null);
   const preferenceRequest = useRef<{ id: string; emailOptIn: boolean } | null>(
     null,
   );
@@ -746,7 +831,11 @@ export function PublicPortal({ slug }: { slug: string }) {
       if (previous !== undefined && previous !== account) {
         accountVersion.current++;
         checkedReturn.current = null;
+        preferenceRequest.current = null;
+        paymentRequest.current?.abort();
+        paymentRequest.current = null;
         setData(null);
+        setLoadError(null);
         setError("");
         setMessage("");
         setBusyOrder(null);
@@ -755,22 +844,24 @@ export function PublicPortal({ slug }: { slug: string }) {
       }
     });
     const timer = window.setInterval(() => {
-      if (owner.current && document.visibilityState === "visible")
+      if (owner.current && !paymentRequest.current && document.visibilityState === "visible")
         setReload((version) => version + 1);
     }, 30_000);
     return () => {
       subscription.unsubscribe();
       window.clearInterval(timer);
+      paymentRequest.current?.abort();
     };
   }, []);
   useEffect(() => {
-    let current = true;
+    const controller = new AbortController();
     const version = accountVersion.current;
-    const active = () => current && accountVersion.current === version;
+    const active = () => !controller.signal.aborted && accountVersion.current === version;
     async function load() {
-      const initial: PortalData = await customerRequest(portalPath);
+      const initial: PortalData = await customerRequest(portalPath, undefined, controller.signal);
       if (!active()) return;
       setData(initial);
+      setLoadError(null);
       const callback = new URL(window.location.href);
       const order = initial.orders.find(
         ({ id }) => String(id) === callback.searchParams.get("paymentOrder"),
@@ -782,35 +873,51 @@ export function PublicPortal({ slug }: { slug: string }) {
       )
         return;
       const check = slug + ":" + order.id;
-      if (checkedReturn.current === check) return;
+      if (checkedReturn.current === check || paymentRequest.current) return;
       checkedReturn.current = check;
+      paymentRequest.current = controller;
       setBusyOrder(order.id);
       try {
         const verified = await customerRequest(
           `/api/payments/order/${encodeURIComponent(slug)}`,
           { orderId: order.id, action: "refresh" },
+          controller.signal,
         );
         if (!active()) return;
         if (verified.status === "paid") {
-          const updated = await customerRequest(portalPath);
+          const updated = await customerRequest(portalPath, undefined, controller.signal);
           if (!active()) return;
           setData(updated);
           setMessage(`Payment confirmed for order #${order.id}.`);
         }
+      } catch (failure) {
+        if (active()) setError(failure instanceof Error ? failure.message : "Could not check the payment.");
       } finally {
-        if (active()) setBusyOrder(null);
+        if (paymentRequest.current === controller) {
+          paymentRequest.current = null;
+          if (active()) setBusyOrder(null);
+        }
       }
     }
-    load().catch((error) => {
-      if (active()) setError(error.message);
+    load().catch((failure: unknown) => {
+      if (!active()) return;
+      const error = failure instanceof CustomerRequestError
+        ? failure
+        : new CustomerRequestError("Could not load your orders. Try again.", 0);
+      if (error.status === 401 || error.status === 403) setData(null);
+      setLoadError(error);
     });
     return () => {
-      current = false;
+      controller.abort();
     };
   }, [portalPath, slug, reload]);
 
   async function payment(orderId: number, action: "start" | "refresh") {
+    if (paymentRequest.current) return;
+    const controller = new AbortController();
+    paymentRequest.current = controller;
     const version = accountVersion.current;
+    const active = () => !controller.signal.aborted && accountVersion.current === version;
     setBusyOrder(orderId);
     setError("");
     setMessage("");
@@ -818,8 +925,9 @@ export function PublicPortal({ slug }: { slug: string }) {
       const result = await customerRequest(
         `/api/payments/order/${encodeURIComponent(slug)}`,
         { orderId, action },
+        controller.signal,
       );
-      if (accountVersion.current !== version) return;
+      if (!active()) return;
       if (action === "start" && result.checkoutUrl) {
         const url = new URL(result.checkoutUrl);
         if (
@@ -831,9 +939,10 @@ export function PublicPortal({ slug }: { slug: string }) {
         window.location.assign(url.href);
         return;
       }
-      const latest = await customerRequest(portalPath);
-      if (accountVersion.current !== version) return;
+      const latest = await customerRequest(portalPath, undefined, controller.signal);
+      if (!active()) return;
       setData(latest);
+      setLoadError(null);
       if (result.status === "paid")
         setMessage(`Payment confirmed for order #${orderId}.`);
       else if (result.status === "preparing")
@@ -846,14 +955,17 @@ export function PublicPortal({ slug }: { slug: string }) {
         );
       else setMessage("Payment has not been confirmed yet.");
     } catch (failure) {
-      if (accountVersion.current === version)
+      if (active())
         setError(
           failure instanceof Error
             ? failure.message
             : "Could not check the payment.",
         );
     } finally {
-      if (accountVersion.current === version) setBusyOrder(null);
+      if (paymentRequest.current === controller) {
+        paymentRequest.current = null;
+        if (active()) setBusyOrder(null);
+      }
     }
   }
 
@@ -905,12 +1017,15 @@ export function PublicPortal({ slug }: { slug: string }) {
     <main id="main-content" className="container section">
       <Brand />
       <h1>{data ? `Hello, ${data.customer}` : "Your customer account"}</h1>
+      {!data && !loadError && <p role="status">Loading your orders…</p>}
+      {loadError && <p role="alert">{loadError.message}</p>}
       {error && <p role="alert">{error}</p>}
-      {error && !data && (
-        <Button href={`/login?next=${encodeURIComponent(`/portal/${slug}`)}`}>
-          Sign in
-        </Button>
-      )}
+      {loadError && !data && (loadError.status === 401 || loadError.status === 403
+        ? <Button href={`/login?next=${encodeURIComponent(`/portal/${slug}`)}`}>Sign in</Button>
+        : <Button onClick={() => {
+          setLoadError(null);
+          setReload((version) => version + 1);
+        }}>Retry loading orders</Button>) }
       {message && <p role="status">{message}</p>}
       {data && (
         <>
@@ -933,6 +1048,7 @@ export function PublicPortal({ slug }: { slug: string }) {
               <h2 id="order-updates">Order updates</h2>
               <Button
                 variant="secondary"
+                disabled={busyOrder !== null}
                 onClick={() => {
                   setError("");
                   setReload((version) => version + 1);
@@ -989,6 +1105,9 @@ export function PublicPortal({ slug }: { slug: string }) {
                       ))}
                     </ol>
                   </details>
+                )}
+                {!!order.directPaymentMethods?.length && !order.paid && (
+                  <DirectOrderPayment methods={order.directPaymentMethods} total={order.total} />
                 )}
                 {order.onlinePayment === "available" &&
                   !!data.checkoutMethods?.length && (

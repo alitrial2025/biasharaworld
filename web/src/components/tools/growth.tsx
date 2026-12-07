@@ -5,7 +5,7 @@ import { deliveryInFulfilment } from "@/lib/workspace-activity";
 import { T, LocalInput, LocalButton } from "@/components/locale";
 import Link from "next/link";
 import Image from "next/image";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import {
   ArrowRight,
   CheckCircle2,
@@ -30,6 +30,7 @@ import {
   Tabs,
 } from "@/components/ui";
 import { available, cash, minor, type CustomerOrder } from "@/lib/operations";
+import type { DirectPaymentRecordMethod } from "@/lib/direct-payments";
 
 import { useOperations, OperationError, ToolPanel } from "./common";
 
@@ -40,6 +41,9 @@ export function CompareTool() {
   });
   const [result, setResult] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
+  const [orderError, setOrderError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const canManage = ["Owner", "Manager"].includes(store.workspace?.role ?? "");
   const offers = (state.suppliers ?? []).map((supplier) => {
     const items = state.products
       .filter((p) => quantities[p.id] > 0 && !p.components)
@@ -103,24 +107,15 @@ export function CompareTool() {
           >
             <T>Use current checkout basket</T>
           </Button>
-          <p className="quiet-note">
-            <T>
-              Supplier prices, delivery fees and lead times are illustrative. No
-              supplier is contacted.
-            </T>
-          </p>
         </ToolPanel>
         <div className="comparison-offers">
           <T>
-            {offers.map((offer, i) => (
+            {offers.map((offer) => (
               <ToolPanel
                 key={offer.supplier.id}
                 title={offer.supplier.name}
                 description={offer.supplier.delivery}
               >
-                <Badge tone={i === 1 ? "blue" : "green"}>
-                  <T>Sample quote</T>
-                </Badge>
                 <dl className="offer-totals">
                   <div>
                     <dt>
@@ -184,15 +179,18 @@ export function CompareTool() {
       <Modal
         open={selected !== null}
         onClose={() => {
+          if (submitting) return;
           setSelected(null);
           setResult("");
+          setOrderError("");
         }}
-        title="A useful next step for your shelves."
+        title="Review supplier offer"
       >
         <T>
           {selected &&
             (() => {
-              const offer = offers.find((o) => o.supplier.id === selected)!;
+              const offer = offers.find((o) => o.supplier.id === selected);
+              if (!offer) return <OperationError message="This supplier is no longer available." />;
               return result ? (
                 <div className="success-state">
                   <CheckCircle2 size={36} />
@@ -241,18 +239,30 @@ export function CompareTool() {
                       purchase order. Nothing is sent to a supplier.
                     </T>
                   </p>
-                  <Button
-                    onClick={async () => {
-                      const order = await store.createOrder(
-                        offer.supplier.name,
-                        offer.items,
-                        offer.delivery / 100,
-                      );
-                      setResult(`Demo draft #${order.id} is ready.`);
-                    }}
-                  >
-                    <T>Prepare purchase order</T>
-                  </Button>
+                  <OperationError message={orderError} />
+                  {canManage && (
+                    <Button
+                      disabled={submitting || store.busy || store.hasPending || !offer.items.length || offer.subtotal < offer.supplier.minimum * 100}
+                      onClick={async () => {
+                        setOrderError("");
+                        setSubmitting(true);
+                        try {
+                          const order = await store.createOrder(
+                            offer.supplier.name,
+                            offer.items,
+                            offer.delivery / 100,
+                          );
+                          setResult(`Purchase order #${order.id} saved as a draft.`);
+                        } catch (failure) {
+                          setOrderError(failure instanceof Error ? failure.message : "Could not save the purchase order.");
+                        } finally {
+                          setSubmitting(false);
+                        }
+                      }}
+                    >
+                      <T>{submitting ? "Saving purchase order…" : "Prepare purchase order"}</T>
+                    </Button>
+                  )}
                 </>
               );
             })()}
@@ -261,6 +271,52 @@ export function CompareTool() {
     </>
   );
 }
+function DeliveryPaymentForm({ order, busy, onSave }: {
+  order: CustomerOrder;
+  busy: boolean;
+  onSave: (method: DirectPaymentRecordMethod, reference?: string) => Promise<unknown>;
+}) {
+  const [method, setMethod] = useState<DirectPaymentRecordMethod>("Cash");
+  const [submitting, setSubmitting] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting || busy) return;
+    const value = new FormData(event.currentTarget).get("reference");
+    const reference = method === "Cash" ? undefined : String(value ?? "").trim();
+    setSubmitting(true);
+    try { await onSave(method, reference); }
+    finally { setSubmitting(false); }
+  }
+  return (
+    <form onSubmit={submit}>
+      <h3><T>Record received payment</T></h3>
+      <p><T>Confirm you received the full order amount of</T> {cash(order.total)} <T>before recording a receipt.</T></p>
+      <SelectField label="Payment received by" value={method} onChange={value => {
+        if (value === "Cash" || value === "M-Pesa" || value === "Bank transfer") setMethod(value);
+      }}>
+        <option value="Cash">Cash</option>
+        <option value="M-Pesa">M-Pesa</option>
+        <option value="Bank transfer">Bank transfer</option>
+      </SelectField>
+      {method !== "Cash" && (
+        <Field
+          label="Payment reference"
+          hint="Enter the reference shown in your M-Pesa or bank account."
+          name="reference"
+          autoComplete="off"
+          required
+          minLength={2}
+          maxLength={80}
+          pattern="[A-Za-z0-9][A-Za-z0-9 ._\/\-]{1,79}"
+        />
+      )}
+      <Button type="submit" variant="secondary" disabled={busy || submitting}>
+        <T>{submitting ? "Recording…" : "Confirm payment received"}</T>
+      </Button>
+    </form>
+  );
+}
+
 export function DeliveriesTool() {
   const { op, store, act, error } = useOperations();
   const canFulfil = ["Owner", "Manager", "Cashier"].includes(
@@ -501,18 +557,6 @@ export function DeliveriesTool() {
                     )}
                 </T>{" "}
                 <T>
-                  {canFulfil && !order.paid && order.status === "Delivered" && (
-                    <Button
-                      variant="secondary"
-                      onClick={async () =>
-                        await act({ type: "orderPaid", id: order.id })
-                      }
-                    >
-                      <T>Record cash received</T>
-                    </Button>
-                  )}
-                </T>{" "}
-                <T>
                   {canFulfil &&
                     ["New", "Confirmed", "Packing"].includes(order.status) && (
                       <Button
@@ -530,6 +574,14 @@ export function DeliveriesTool() {
                     )}
                 </T>
               </div>
+              {canFulfil && !order.paid && order.status === "Delivered" && (
+                <DeliveryPaymentForm
+                  key={order.id}
+                  order={order}
+                  busy={store.busy}
+                  onSave={(method, reference) => act({ type: "orderPaid", id: order.id, method, ...(reference ? { reference } : {}) })}
+                />
+              )}
             </>
           )}
         </T>

@@ -14,6 +14,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.*
@@ -25,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -32,7 +35,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.biashara.app.data.DemoPersistence
 import com.biashara.app.data.DemoStore
 import com.biashara.app.data.objectAt
 import com.biashara.app.ui.*
@@ -46,11 +48,22 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
 }
 
 class MainActivity : ComponentActivity() {
-    override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);ViewModelProvider(this)[ShopViewModel::class.java].backend?.handleLink(intent.data)}
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        receiveAccountLink(intent)
+    }
+
+    private fun receiveAccountLink(intent: Intent) {
+        if (intent.action != Intent.ACTION_VIEW) return
+        val uri = intent.data ?: return
+        ViewModelProvider(this)[ShopViewModel::class.java].backend?.handleLink(uri)
+        setIntent(Intent(intent).setData(null))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        ViewModelProvider(this)[ShopViewModel::class.java].backend?.handleLink(intent?.data)
+        if (savedInstanceState == null) intent?.let(::receiveAccountLink)
         setContent {
             val model: ShopViewModel = viewModel()
             BiasharaTheme(model.store.operations.state.objectAt("preferences")) {
@@ -64,13 +77,16 @@ class MainActivity : ComponentActivity() {
                 val backend=model.backend
                 when {
                     backend!=null&&!backend.ready->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=Green)}
-                    backend!=null&&(!backend.authenticated||!backend.hasBusiness||backend.recovery)->AccountScreen(backend)
+                    backend != null && (!backend.authenticated || !backend.workspaceLoaded || !backend.hasBusiness || backend.recovery) -> AccountScreen(backend)
                     else->BiasharaApp(model)
                 }
             }
         }
     }
 }
+
+private fun routeScreen(route: String): Screen =
+    Screen.entries.firstOrNull { it.name == route.substringBefore('/') } ?: Screen.HOME
 
 @Composable
 fun BiasharaApp(model: ShopViewModel = viewModel()) {
@@ -83,20 +99,21 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
     var industryAttention by rememberSaveable { mutableStateOf(false) }
     var bookingsToday by rememberSaveable { mutableStateOf(false) }
     var routes by rememberSaveable { mutableStateOf<List<String>>(listOf(Screen.HOME.name)) }
-    var tool by rememberSaveable { mutableStateOf("scanner") }
     var industrySector by rememberSaveable(store.backend?.slug) { mutableStateOf("transport") }
     var supplier by rememberSaveable { mutableIntStateOf(0) }
     val supplierCart = store.supplierCart
-    val screen = Screen.valueOf(routes.last())
-    val navigate: (Screen) -> Unit = { target ->
+    val activeRoute = routes.last()
+    val screen = routeScreen(activeRoute)
+    fun navigateRoute(target: String) {
         routes =
             when {
-                target in listOf(Screen.HOME, Screen.SALES, Screen.STOCK, Screen.MORE, Screen.SEARCH) ->
-                    arrayListOf(target.name)
-                target.name in routes -> ArrayList(routes.take(routes.indexOf(target.name) + 1))
-                else -> ArrayList(routes + target.name)
+                routeScreen(target) in listOf(Screen.HOME, Screen.SALES, Screen.STOCK, Screen.MORE, Screen.SEARCH) ->
+                    arrayListOf(target)
+                target in routes -> ArrayList(routes.take(routes.indexOf(target) + 1))
+                else -> ArrayList(routes + target)
             }
     }
+    val navigate: (Screen) -> Unit = { target -> navigateRoute(target.name) }
     val back: () -> Unit = {
         routes =
             if (routes.size > 1) ArrayList(routes.dropLast(1)) else arrayListOf(Screen.HOME.name)
@@ -106,10 +123,7 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
     val openTool: (String) -> Unit = { target ->
         if (target == "checkout") navigate(Screen.NEW_SALE)
         else if (target == "online-shop" && store.real) navigate(Screen.SHOP_SETUP)
-        else {
-            tool = target
-            navigate(Screen.FEATURE)
-        }
+        else navigateRoute(Screen.FEATURE.name + "/" + target)
     }
     val openWorkspace: (String, String) -> Unit = { slug, module ->
         val destination = when (slug) {
@@ -127,6 +141,7 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
             "verification" -> Screen.VERIFICATION
             "company-verification" -> Screen.COMPANY_VERIFICATION
             "payments" -> Screen.PAYMENT_SETTINGS
+            "subscription" -> Screen.SUBSCRIPTION
             "payment-activity" -> Screen.PAYMENT_ACTIVITY
             "settlements" -> Screen.SETTLEMENT_RECONCILIATION
             "imports" -> Screen.BUSINESS_IMPORT
@@ -189,11 +204,11 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
                 }
                 Box(Modifier.weight(1f)) {
                     Crossfade(
-                        targetState = screen,
+                        targetState = activeRoute,
                         animationSpec = tween(180),
                         label = "Screen transition",
-                    ) { destination ->
-                        when (destination) {
+                    ) { route ->
+                        when (routeScreen(route)) {
                             Screen.HOME -> if (store.real) {
                                 LiveIndustryHome(store, catalog, industry, role, openWorkspace)
                             } else DashboardScreen(store, navigate, { openTool("branches") })
@@ -254,6 +269,7 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
                             Screen.PAYMENT_SETTINGS -> LivePaymentSettingsScreen(store, back) { company ->
                                 navigate(if (company) Screen.COMPANY_VERIFICATION else Screen.VERIFICATION)
                             }
+                            Screen.SUBSCRIPTION -> LiveSubscriptionScreen(store, back)
                             Screen.PAYMENT_ACTIVITY -> LivePaymentActivityScreen(store, back) { navigate(Screen.SETTLEMENT_RECONCILIATION) }
                             Screen.SETTLEMENT_RECONCILIATION -> LiveSettlementReconciliationScreen(store, back)
                             Screen.BUSINESS_IMPORT -> LiveBusinessImportScreen(store, back)
@@ -278,8 +294,10 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
                                     else -> openTool(shortcut)
                                 }
                             }
-                            Screen.FEATURE ->
-                                key(tool) { if(store.real&&tool=="sync")LiveSyncScreen(store,back)else FeatureScreen(store, tool, back, openTool) }
+                            Screen.FEATURE -> {
+                                val tool = route.substringAfter('/', "scanner")
+                                key(tool) { if (store.real && tool == "sync") LiveSyncScreen(store, back) else FeatureScreen(store, tool, back, openTool) }
+                            }
                         }
                     }
                 }
@@ -302,7 +320,7 @@ private fun BottomBar(screen: Screen, navigate: (Screen) -> Unit, live: Boolean)
         }
     Column(Modifier.fillMaxWidth().background(Surface).navigationBarsPadding()) {
         HorizontalDivider(color = Line)
-        Row(Modifier.fillMaxWidth().heightIn(min = 62.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 62.dp).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
             val tabs = if (live) listOf(
                 Triple("Home", Icons.Outlined.Home, Screen.HOME),
                 Triple("Search", Icons.Outlined.Search, Screen.SEARCH),
@@ -316,7 +334,7 @@ private fun BottomBar(screen: Screen, navigate: (Screen) -> Unit, live: Boolean)
                 )
             tabs.forEach { (label, icon, target) ->
                 Column(
-                    Modifier.weight(1f).clickable { navigate(target) }.padding(vertical = 5.dp),
+                    Modifier.weight(1f).selectable(selected = target == active, role = Role.Tab) { navigate(target) }.padding(vertical = 5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {

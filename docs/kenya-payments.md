@@ -1,6 +1,16 @@
 # Kenyan payments and settlement
 
-BiasharaOS uses Paystack for the first Kenyan payment flow. The shop owner completes merchant verification, chooses a Kenyan settlement bank, and enters their account number in **Settings → Online payments** on web or **More → Online payments** on Android. The bank list comes from Paystack. Paystack receives the account number and verifies the destination. BiasharaOS keeps a masked account label and the provider recipient reference. Paystack settles directly into the merchant’s verified bank account on its payout schedule. BiasharaOS keeps the order and receipt records. [Paystack bank directory API](https://paystack.com/docs/api/miscellaneous/#bank) · [Settlement subaccounts](https://paystack.com/docs/api/subaccount/)
+## Direct merchant payments
+
+The owner can save an M-Pesa Till, M-Pesa PayBill, or bank transfer destination under **Online payments** on web or Android. Use an account controlled by the business. Once merchant verification is complete, the signed-in buyer can see the business’s selected destinations in **My orders** for a delivered, unpaid order.
+
+The buyer transfers the exact amount using their M-Pesa or banking app. The merchant checks the incoming payment in the receiving account and records the method and transaction reference under **Customer deliveries**. The receipt records the transfer without adding it to the cash register. Orders can be paid once. A pending provider checkout keeps its payment path until reconciled. Direct destinations apply to new order payments.
+
+**BiasharaOS subscriptions** bill merchants for the software through a separate subscription record. Business type chooses the industry workspace. The same Starter, Growth, and Business plans apply across sectors and control feature access and usage limits. Owners can request a plan in **Subscription**. Pilot access continues until activation. Automated subscription collection requires a separate billing integration.
+
+## Paystack checkout and settlement
+
+When Paystack is enabled, the shop owner completes merchant verification, chooses a Kenyan settlement bank, and enters their account number in **Settings → Online payments** on web or **More → Online payments** on Android. The bank list comes from Paystack. Paystack receives the account number and verifies the destination. BiasharaOS keeps a masked account label and the provider recipient reference. Paystack settles directly into the merchant’s verified bank account on its payout schedule. BiasharaOS keeps the order and receipt records. [Paystack bank directory API](https://paystack.com/docs/api/miscellaneous/#bank) · [Settlement subaccounts](https://paystack.com/docs/api/subaccount/)
 
 Customers open **My orders** after the merchant delivers their order and pay by card or M-Pesa through Paystack Checkout. The server reads the order total from its own records, locks the payment reference to that order and settlement subaccount, and verifies the result with Paystack before recording a receipt. A verified payment records the provider payment method and does not increase cash in the register. [Kenyan payment channels](https://paystack.com/docs/payments/payment-channels/) · [Split settlement](https://paystack.com/docs/payments/split-payments/)
 

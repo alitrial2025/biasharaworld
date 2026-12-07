@@ -488,12 +488,12 @@ try {
   );
   const loan = await add(manager, "finance", "loan-reviews", "LOAN-1", values);
   let days = 0;
-  let due = today;
+  let reviewDue = today;
   for (let offset = 1; days < 2; offset++) {
-    due = dateOffset(offset);
-    if (![0, 6].includes(new Date(due).getUTCDay())) days++;
+    reviewDue = dateOffset(offset);
+    if (![0, 6].includes(new Date(reviewDue).getUTCDay())) days++;
   }
-  assert.equal(loan.values.reviewDue, due);
+  assert.equal(loan.values.reviewDue, reviewDue);
   await move(manager, "finance", loan, "In review");
   const review = await getRecord(manager, "LOAN-1");
   const ownerReview = await getRecord(owner, "LOAN-1");

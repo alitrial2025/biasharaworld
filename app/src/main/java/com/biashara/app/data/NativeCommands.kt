@@ -24,7 +24,19 @@ fun nativeCommand(action:String,v:Map<String,String>,store:DemoStore):JSONObject
         "cart"->{number("product","id");number("quantity")}
         "basket"->{v.keys.forEach {key->when(key){"redeem"->number(key);"discount"->if((v["discountKind"]?:store.operations.state.optString("discountKind"))=="fixed")amount(key)else number(key);else->text(key)}}}
         "hold"->text("name",default="A sale for later")
-        "resume","discard","convertDocument","issueDocument","payDocument","refreshCount","receiveTransfer","dispatchTransfer","cancelTransfer","orderPaid"->id()
+        "resume","discard","convertDocument","issueDocument","payDocument","refreshCount","receiveTransfer","dispatchTransfer","cancelTransfer"->id()
+        "orderPaid" -> {
+            id()
+            val method = v["method"] ?: "Cash"
+            result.put("method", method)
+            if (method != "Cash") {
+                val reference = v["reference"].orEmpty().trim()
+                require(Regex("[A-Za-z0-9][A-Za-z0-9 ._/-]{1,79}").matches(reference)) {
+                    "Enter the transaction reference shown on your payment confirmation."
+                }
+                result.put("reference", reference)
+            }
+        }
         "invoicePayment"->{id();amount("amount");text("method")}
         "cancelInvoice"->{id();text("reason");result.put("confirmedRefund",v["returned"]=="true")}
         "checkout"->{

@@ -82,7 +82,7 @@ export async function verifyManufacturing(
 }
 
 export async function verifyAgriculture(
-  { add, move, getRecord, today, dateOffset },
+  { add, move, getRecord, expect, summaryPath, today, dateOffset },
   owner,
 ) {
   const sector = "agriculture";

@@ -37,6 +37,21 @@ test('owners can open payment activity from Reports and filter by order', async 
  expect((await result).status()).toBe(200);
  await expect(page.getByText('No payments match this view.')).toBeVisible();
 });
+test('closed mobile navigation is hidden until opened', async ({ page }) => {
+ await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: storageKey, value: JSON.stringify(session) });
+ await page.setViewportSize({ width: 390, height: 844 });
+ await page.goto('/dashboard');
+ const menu = page.getByRole('button', { name: 'Open workspace navigation' });
+ const sidebar = page.locator('#workspace-navigation');
+ await expect(menu).toHaveAttribute('aria-expanded', 'false');
+ await expect(sidebar).toBeHidden();
+ await menu.press('Enter');
+ await expect(menu).toHaveAttribute('aria-expanded', 'true');
+ await expect(page.getByRole('navigation', { name: 'Business navigation' })).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(menu).toHaveAttribute('aria-expanded', 'false');
+ await expect(sidebar).toBeHidden();
+});
 test('company verification leads the owner to their required identity check', async ({ page }) => {
  await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: storageKey, value: JSON.stringify(session) });
  await page.route('**/api/company-verification', route => route.fulfill({ json: { enabled: true, requiresOwner: true } }));
@@ -166,6 +181,66 @@ test('owners can log, export and void a trip cost on mobile', async ({ page }) =
  expect(csv).toContain('"Description","Fuel stop"');
  expect(csv).toContain('"Amount (KES)","425.50"');
  expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+});
+test("owner can save, reload and remove direct payment destinations on mobile", async ({ page }) => {
+  await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), {
+    key: storageKey,
+    value: JSON.stringify(session),
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard/payments");
+  const settings = page.getByRole("region", { name: "Direct payments" });
+  const till = settings.getByRole("checkbox", { name: "M-Pesa Buy Goods" });
+  const paybill = settings.getByRole("checkbox", { name: "M-Pesa Paybill" });
+  const bank = settings.getByRole("checkbox", { name: "Bank transfer" });
+  const fields = {
+    "M-Pesa Buy Goods recipient name": "Browser Retail",
+    "Till number": "001234",
+    "M-Pesa Paybill recipient name": "Browser Retail",
+    "Paybill number": "002345",
+    "Paybill account reference": "BROWSER-SHOP",
+    "Bank transfer recipient name": "Browser Retail",
+    "Bank name": "Example Kenyan Bank",
+    "Bank account number": "000123456",
+  };
+  for (const checkbox of [till, paybill, bank]) await checkbox.check();
+  for (const [label, value] of Object.entries(fields)) {
+    await settings.getByLabel(label, { exact: true }).fill(value);
+  }
+  const save = settings.getByRole("button", { name: "Save payment methods" });
+  await save.click();
+  await expect(settings.getByRole("status")).toHaveText("Direct payment methods saved.");
+  await page.reload();
+  for (const checkbox of [till, paybill, bank]) await expect(checkbox).toBeChecked();
+  for (const [label, value] of Object.entries(fields)) {
+    await expect(settings.getByLabel(label, { exact: true })).toHaveValue(value);
+  }
+  for (const checkbox of [till, paybill, bank]) await checkbox.uncheck();
+  await save.click();
+  await expect(settings.getByRole("status")).toHaveText("Direct payment methods saved.");
+  await page.reload();
+  for (const checkbox of [till, paybill, bank]) await expect(checkbox).not.toBeChecked();
+});
+test("a product dialog describes its purpose and returns focus after Escape", async ({ page }) => {
+  await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: storageKey, value: JSON.stringify(session) });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard/inventory");
+  const trigger = page.getByRole("button", { name: "Add product", exact: true });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Add product" });
+  await expect(dialog).toHaveAccessibleDescription("Add a product and its opening stock to this branch.");
+  const input = dialog.getByLabel("Product name");
+  await input.fill("Unsaved product");
+  const heading = await dialog.getByRole("heading", { name: "Add product" }).boundingBox();
+  if (!heading) throw new Error("Product dialog heading did not render.");
+  await page.mouse.move(heading.x + 5, heading.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(1, 1);
+  await page.mouse.up();
+  await expect(input).toHaveValue("Unsaved product");
+  await page.keyboard.press("Escape");
+  await expect(dialog).not.toBeVisible();
+  await expect(trigger).toBeFocused();
 });
 test('real sign-in, product creation and sign-out',async({page})=>{
  await page.goto('/login');await page.getByLabel('Email address').fill(email);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Continue to workspace'}).click();await expect(page.locator('.workspace-main h1')).toContainText('Browser',{timeout:20000});

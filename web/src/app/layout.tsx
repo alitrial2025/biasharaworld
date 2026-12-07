@@ -8,6 +8,7 @@ import "./storefront.css";
 import { DemoProvider } from "@/lib/store";
 import { LocaleProvider } from "@/components/locale";
 import { PreferencesBridge } from "@/components/preferences-bridge";
+import { appOrigin } from "@/lib/backend/provider-config.mjs";
 
 const inter = localFont({
   src: "../../public/fonts/inter.ttf",
@@ -22,6 +23,7 @@ const manrope = localFont({
   display: "swap",
 });
 export const metadata: Metadata = {
+  metadataBase: new URL(appOrigin() ?? "https://biasharaworld.vercel.app"),
   title: {
     default: "BiasharaOS — Your business. All together.",
     template: "%s | BiasharaOS",

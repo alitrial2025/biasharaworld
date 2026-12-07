@@ -5,6 +5,7 @@ import {applyCommand} from '@/lib/backend/commands';
 import {businessStorefront} from '@/lib/backend/storefront';
 import {splitState} from '@/lib/backend/empty';
 import {merchantVerificationStatus,verificationRequired} from '@/lib/backend/merchant-verification';
+import {requireSubscriptionCapacity} from '@/lib/backend/subscriptions';
 export const dynamic='force-dynamic';
 export async function GET(request:Request) {
  try {return json({workspace:await loadBusiness(await identity(request))});}catch(e){return fail(e)}
@@ -32,8 +33,12 @@ export async function POST(request:Request) {
   }
   if(input.revision!==workspace.revision) throw new ApiError('Records changed. Refresh and review before trying again.',409);
   if(input.draft)Object.assign(workspace.state.operations,input.draft);
+  const branchCount=workspace.state.operations.branches.length;
+  const teamCount=workspace.state.members.length;
   const result=applyCommand(workspace.state,input.command,workspace.role);
   const command=input.command as {type:string;published?:boolean;id?:number;kind?:string};
+  if(command.type==='addBranch') await requireSubscriptionCapacity(workspace.businessId,'branchLimit',branchCount);
+  if(command.type==='inviteMember') await requireSubscriptionCapacity(workspace.businessId,'teamLimit',teamCount);
   if(command.type==='shop' && (await businessStorefront(workspace.businessId))?.live) {
    throw new ApiError('Manage the published storefront in Shop builder.',409);
   }
@@ -55,7 +60,7 @@ export async function POST(request:Request) {
   });
   if(data?.conflict)throw new ApiError('Records changed. Refresh and review before trying again.',409);
   if(error?.code==='42501' && error.message.includes('Merchant verification is required'))throw new ApiError('Complete merchant verification before publishing the shop.',403);
-  if(error?.code==='42501' && error.message.includes('online payment is pending'))throw new ApiError('An online payment is pending for this order. Check its status before recording cash.',409);
+  if(error?.code==='42501' && error.message.includes('online payment is pending'))throw new ApiError('An online payment is pending for this order. Check its status before recording another payment.',409);
   if(error) throw new ApiError(error.code==='40001'?'Records changed. Refresh and review before trying again.':'The change could not be confirmed. Retry the same request safely.',error.code==='40001'?409:503);
   return json({workspace:await loadBusiness(user),result:data});
  } catch(e) {return fail(e)}

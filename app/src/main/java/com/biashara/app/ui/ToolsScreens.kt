@@ -1876,14 +1876,26 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                             )
                         }
                         if (canFulfil && !order.optBoolean("paid") && order.optString("status") == "Delivered") {
+                            val orderId = mapOf("id" to order.optInt("id").toString())
                             ActionRow(
-                                (if (store.real) "Record cash received" else "Record demo cash payment") to
-                                    {
-                                        run(
+                                (if (store.real) "Record payment received" else "Record demo cash payment") to {
+                                    if (store.real) {
+                                        ask(
                                             "orderPaid",
-                                            mapOf("id" to order.optInt("id").toString()),
+                                            "Record payment received",
+                                            listOf(
+                                                ToolField(
+                                                    "method", "Payment method",
+                                                    options = listOf("Cash", "M-Pesa", "Bank transfer").map { it to it },
+                                                ),
+                                                ToolField("reference", "Reference (required for M-Pesa or bank transfer)"),
+                                            ),
+                                            orderId,
+                                            confirm = "Record payment",
+                                            description = "Check that the full amount was received before recording a payment.",
                                         )
-                                    }
+                                    } else run("orderPaid", orderId)
+                                },
                             )
                         }
                         if (canFulfil && order.optString("status") in listOf("New", "Confirmed", "Packing")) {
@@ -2327,6 +2339,9 @@ private fun ReceiptCard(receipt: JSONObject, context: Context) {
                 "${p.optString("method")} · ${minorMoney(p.optLong("amount"))}",
                 fontSize = 12.sp,
             )
+            p.optString("reference").takeIf(String::isNotBlank)?.let {
+                AppText("Reference: $it", fontSize = 11.sp, color = Muted)
+            }
         }
         AppText(
             "${receipt.optInt("earned")} points earned · ${receipt.optInt("redeemed")} redeemed",

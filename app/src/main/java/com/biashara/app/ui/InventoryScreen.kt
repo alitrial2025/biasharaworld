@@ -6,8 +6,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -27,45 +29,55 @@ fun InventoryScreen(store: DemoStore) {
     var filter by rememberSaveable { mutableStateOf("All stock") }
     var adding by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Int?>(null) }
-    var quantity by remember { mutableStateOf("12") }
+    var quantity by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
     var price by remember { mutableStateOf("") }
     var cost by remember { mutableStateOf("") }
     var opening by remember { mutableStateOf("") }
+    val backend = store.backend
+    val canManage = !store.real || backend?.role in listOf("Owner", "Manager")
+    val blocked = backend?.busy == true || backend?.hasPending == true
+    val reorderLevels = if (store.real) {
+        store.liveState.records("products").associate { it.optInt("id") to it.optInt("reorder", 10) }
+    } else emptyMap()
+    fun lowStock(product: Product) = product.stock > 0 && product.stock <= (reorderLevels[product.id] ?: 9)
+    val salePrice = if (store.real) runCatching { parseMinor(price) }.getOrNull()
+        else price.toIntOrNull()?.times(100L)
+    val costPrice = runCatching { parseMinor(cost.ifBlank { "0" }) }.getOrNull()
+    val openingQuantity = opening.ifBlank { "0" }.toIntOrNull()
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).padding(top = 12.dp)) {
-        PageTitle("Inventory") {
-            IconButton(
-                onClick = { filter = if (filter == "All stock") "Low stock" else "All stock" },
-                modifier = Modifier.size(36.dp),
-            ) {
-                AppIcon(Icons.Outlined.Tune, "Filter stock", Modifier.size(19.dp))
-            }
-        }
+        PageTitle("Inventory", store.operations.branchName)
         Spacer(Modifier.height(18.dp))
-        SearchBox(query, { query = it }, "Search products…") {
-            AppIcon(Icons.Outlined.FilterList, null, Modifier.size(17.dp), tint = Muted)
-        }
+        SearchBox(query, { query = it }, "Search name, SKU or barcode")
         Spacer(Modifier.height(14.dp))
         FilterPills(listOf("All stock", "Low stock", "Out of stock"), filter, { filter = it })
         Spacer(Modifier.height(12.dp))
+        val term = query.trim()
         val products =
             store.products.filter {
-                it.name.contains(query, true) &&
+                (it.name.contains(term, true) || it.sku.contains(term, true) || it.barcode.contains(term)) &&
                     when (filter) {
-                        "Low stock" -> it.stock in 1..9
+                        "Low stock" -> lowStock(it)
                         "Out of stock" -> it.stock == 0
                         else -> true
                     }
             }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp)) {
             if (products.isEmpty())
-                item { EmptyState("No products found", "Try another filter or search.") }
+                item {
+                    EmptyState(
+                        if (store.products.isEmpty()) "No products yet" else "No matching products",
+                        if (store.products.isEmpty() && canManage) "Add a product to start tracking stock."
+                        else if (store.products.isEmpty()) "Products added by your team will appear here."
+                        else "Try another filter or search.",
+                    )
+                }
             items(products, key = { it.id }) { p ->
                 Row(
                     Modifier.fillMaxWidth()
                         .clickable {
                             selected = p.id
-                            quantity = "12"
+                            quantity = if (store.real) "" else "12"
                         }
                         .padding(vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -76,13 +88,13 @@ fun InventoryScreen(store: DemoStore) {
                         AppText(
                             if (p.stock == 0) "0 in stock" else "${p.stock} in stock",
                             fontSize = 11.sp,
-                            color = if (p.stock == 0) Coral else Green,
+                            color = if (p.stock == 0 || lowStock(p)) Coral else Green,
                             modifier = Modifier.padding(top = 4.dp),
                         )
                         AppText(
                             minorMoney(p.priceMinor),
                             fontSize = 11.sp,
-                            color = if (p.stock < 10) Coral else Ink,
+                            color = Ink,
                             modifier = Modifier.padding(top = 4.dp),
                         )
                     }
@@ -91,9 +103,10 @@ fun InventoryScreen(store: DemoStore) {
                 HorizontalDivider(color = Line)
             }
         }
-        PrimaryButton(
+        if (canManage) PrimaryButton(
             "Add Product",
             { adding = true },
+            enabled = !blocked,
             icon = Icons.Outlined.Add,
             tone = Green,
             modifier = Modifier.padding(vertical = 14.dp),
@@ -103,9 +116,13 @@ fun InventoryScreen(store: DemoStore) {
         store.products
             .firstOrNull { it.id == id }
             ?.let { p ->
-                ModalBottomSheet(onDismissRequest = { selected = null }, containerColor = Canvas) {
+                ModalBottomSheet(
+                    onDismissRequest = { if (backend?.busy != true) selected = null },
+                    containerColor = Canvas,
+                ) {
                     Column(
-                        Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp).imePadding(),
+                        Modifier.imePadding().verticalScroll(rememberScrollState())
+                            .padding(horizontal = 24.dp).padding(bottom = 32.dp),
                         verticalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
                         ProductArt(
@@ -118,7 +135,9 @@ fun InventoryScreen(store: DemoStore) {
                             fontSize = 13.sp,
                             color = Muted,
                         )
-                        OutlinedTextField(
+                        if (canManage && p.components.isEmpty()) {
+                            backend?.error?.takeIf { it.isNotBlank() }?.let { AppText(it, color = Coral) }
+                            OutlinedTextField(
                             quantity,
                             { quantity = it.filter(Char::isDigit).take(5) },
                             label = { AppText("Quantity to add") },
@@ -127,32 +146,34 @@ fun InventoryScreen(store: DemoStore) {
                             shape = RoundedCornerShape(16.dp),
                             singleLine = true,
                         )
-                        PrimaryButton(
+                            PrimaryButton(
                             "Add to stock",
                             {
                                 if(store.real)store.backend?.perform("batch",mapOf("product" to id.toString(),"quantity" to quantity,"code" to "RESTOCK-$id","expires" to "2099-12-31")){selected=null}
                                 else {store.restock(id, quantity.toIntOrNull() ?: 0);selected=null}
                             },
-                            enabled = (quantity.toIntOrNull() ?: 0) > 0,
+                            enabled = !blocked && (quantity.toIntOrNull() ?: 0) > 0,
                             icon = Icons.Outlined.Add,
                         )
-                        AppText(
-                            "Saved stock changes are available on all your devices.",
-                            fontSize = 10.sp,
-                            color = Muted,
-                        )
+                        } else if (p.components.isNotEmpty()) {
+                            AppText("Receive its individual components to increase bundle stock.", fontSize = 12.sp, color = Muted)
+                        }
                     }
                 }
             }
     }
-    if (adding)
-        ModalBottomSheet(onDismissRequest = { adding = false }, containerColor = Canvas) {
+    if (adding && canManage)
+        ModalBottomSheet(
+            onDismissRequest = { if (backend?.busy != true) adding = false },
+            containerColor = Canvas,
+        ) {
             Column(
-                Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp).imePadding(),
+                Modifier.imePadding().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp).padding(bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Eyebrow("Make room on your shelf")
-                AppText("A new product", style = MaterialTheme.typography.headlineMedium)
+                AppText("Add product", style = MaterialTheme.typography.headlineMedium)
+                backend?.error?.takeIf { it.isNotBlank() }?.let { AppText(it, color = Coral) }
                 OutlinedTextField(
                     name,
                     { name = it.take(60) },
@@ -163,18 +184,32 @@ fun InventoryScreen(store: DemoStore) {
                 )
                 OutlinedTextField(
                     price,
-                    { price = it.filter(Char::isDigit).take(6) },
+                    { price = if (store.real) it.take(12) else it.filter(Char::isDigit).take(6) },
                     label = { AppText("Selling price (KES)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = if (store.real) KeyboardType.Decimal else KeyboardType.Number),
+                    isError = price.isNotBlank() && (salePrice == null || salePrice <= 0),
+                    supportingText = if (price.isNotBlank() && (salePrice == null || salePrice <= 0))
+                        ({ AppText("Enter a positive price${if (store.real) " with up to two decimal places" else ""}.") }) else null,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                 )
-                OutlinedTextField(cost,{cost=it},label={AppText("Cost price (KES)")},singleLine=true,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp))
+                if (store.real) OutlinedTextField(
+                    cost,
+                    { cost = it.take(12) },
+                    label = { AppText("Cost price (KES, optional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    isError = costPrice == null,
+                    supportingText = if (costPrice == null)
+                        ({ AppText("Enter a non-negative cost with up to two decimal places.") }) else null,
+                )
                 OutlinedTextField(
                     opening,
                     { opening = it.filter(Char::isDigit).take(5) },
-                    label = { AppText("Opening quantity") },
+                    label = { AppText("Opening quantity (optional)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -183,15 +218,32 @@ fun InventoryScreen(store: DemoStore) {
                 PrimaryButton(
                     "Add product",
                     {
-                        if(store.real) store.backend?.action {
-                            store.backend?.command(json("type" to "addProduct","product" to json("name" to name.trim(),"size" to "","sku" to "SKU-${System.currentTimeMillis()}","category" to "Food","price" to (price.toDoubleOrNull()?:0.0),"cost" to (cost.toDoubleOrNull()?:0.0),"stock" to (opening.toIntOrNull()?:0),"reorder" to 10,"art" to 7)))
-                            name="";price="";opening="";adding=false
-                        } else {store.addProduct(name,price.toIntOrNull()?:0,opening.toIntOrNull()?:0);name="";price="";opening="";adding=false}
+                        val enteredPrice = salePrice ?: return@PrimaryButton
+                        val stock = openingQuantity ?: return@PrimaryButton
+                        fun done() {
+                            name = ""
+                            price = ""
+                            cost = ""
+                            opening = ""
+                            adding = false
+                        }
+                        if (store.real) {
+                            val enteredCost = costPrice ?: return@PrimaryButton
+                            backend?.action {
+                                backend.command(json("type" to "addProduct", "product" to json(
+                                    "name" to name.trim(), "size" to "", "sku" to "SKU-${System.currentTimeMillis()}",
+                                    "category" to "General", "price" to enteredPrice / 100.0,
+                                    "cost" to enteredCost / 100.0, "stock" to stock, "reorder" to 10, "art" to 7,
+                                )))
+                                done()
+                            }
+                        } else {
+                            store.addProduct(name, (enteredPrice / 100).toInt(), stock)
+                            done()
+                        }
                     },
                     enabled =
-                        name.isNotBlank() &&
-                            (price.toIntOrNull() ?: 0) > 0 &&
-                            opening.toIntOrNull() != null,
+                        !blocked && name.isNotBlank() && (salePrice ?: 0) > 0 && costPrice != null && openingQuantity != null,
                     icon = Icons.Outlined.Check,
                 )
             }

@@ -1,7 +1,8 @@
 import type { DemoState, Product } from "./data";
+import { directPaymentReference, normalizeDirectPaymentReference, type DirectPaymentRecordMethod } from "./direct-payments";
 import type { ProviderPaymentMethod } from "./payment-methods";
 
-export type Payment = { method: string; amount: number };
+export type Payment = { method: string; amount: number; reference?: string };
 export type SaleLine = {
   cost?: number;
   productId: number;
@@ -282,7 +283,7 @@ export type Action =
     }
   | { type: "orderStatus"; id: number; status: CustomerOrder["status"] }
   | { type: "pack"; id: number; productId: number }
-  | { type: "orderPaid"; id: number }
+  | { type: "orderPaid"; id: number; method?: DirectPaymentRecordMethod; reference?: string }
   | { type: "rewardRate"; amount: number }
   | {
       type: "preferences";
@@ -1548,7 +1549,16 @@ export function execute(
           ...op.receipts.map((r) => r.id),
         ) + 1;
       const earned = Math.floor(order.total / op.rewardRate);
-      const method = confirmedOrderPayment ?? "Cash";
+      const method = confirmedOrderPayment ?? action.method ?? "Cash";
+      const reference = action.reference ? normalizeDirectPaymentReference(action.reference) : undefined;
+      if (!confirmedOrderPayment && method !== "Cash") {
+        assert(reference && directPaymentReference.test(reference), "Enter the confirmed transfer reference.");
+        assert(!op.receipts.some((receipt) => receipt.payments.some(
+          (payment) => payment.method === method && payment.reference === reference,
+        )), "That transfer reference is already recorded.");
+      } else {
+        assert(!reference, "A transfer reference is only needed for a direct transfer.");
+      }
       op.receipts.unshift({
         id,
         branch: order.branch,
@@ -1557,7 +1567,7 @@ export function execute(
         total: order.total,
         deliveryFee: order.fee,
         discount: 0,
-        payments: [{ method, amount: order.total }],
+        payments: [{ method, amount: order.total, ...(reference && { reference }) }],
         date: localDate(),
         earned,
         redeemed: 0,
@@ -1574,11 +1584,10 @@ export function execute(
       });
       point(order.customer, earned, `Receipt #${id}`);
       order.paid = true;
-      order.events.push(
-        `${localDate()} · ${confirmedOrderPayment ? "Online payment confirmed" : "Cash received"} · Receipt #${id}`,
-      );
-      if (!confirmedOrderPayment) cashEntry(order.total, `Customer order #${order.id}`, order.branch);
-      message = confirmedOrderPayment ? "Online payment confirmed." : "Cash payment recorded.";
+      const event = confirmedOrderPayment ? "Online payment confirmed" : `${method} received`;
+      order.events.push(`${localDate()} · ${event} · Receipt #${id}`);
+      if (method === "Cash") cashEntry(order.total, `Customer order #${order.id}`, order.branch);
+      message = confirmedOrderPayment ? "Online payment confirmed." : `${method} payment recorded.`;
       resultId = id;
       break;
     }

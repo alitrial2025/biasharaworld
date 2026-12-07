@@ -8,7 +8,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.*
 import androidx.compose.material.icons.outlined.*
@@ -17,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -32,15 +36,32 @@ fun NewSaleScreen(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("All") }
-    var scanner by remember { mutableStateOf(false) }
     var payment by remember { mutableStateOf(false) }
     var paymentError by remember { mutableStateOf("") }
+    var paymentAttempted by remember { mutableStateOf(false) }
     var method by rememberSaveable { mutableStateOf("M-Pesa") }
     var receipt by remember { mutableStateOf<Sale?>(null) }
+    val backend = store.backend
+    val canSell = !store.real || backend?.role in listOf("Owner", "Manager", "Cashier")
+    val blocked = backend?.busy == true || backend?.hasPending == true
+    val quote = if (store.itemCount > 0) runCatching { store.operations.price() } else null
+    val total = quote?.getOrNull()?.optLong("total")
+    val readyToRecord = canSell && !blocked && total != null
+
+    fun openPayment(nextMethod: String) {
+        method = nextMethod
+        paymentError = ""
+        paymentAttempted = false
+        payment = true
+    }
+
     Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 18.dp).padding(top = 12.dp)) {
         PageTitle("New Sale", onBack = onBack) {
             if (store.itemCount > 0)
-                TextButton(onClick = { store.cart.clear() }) {
+                TextButton(
+                    enabled = canSell && !blocked,
+                    onClick = { store.operations.command("clearCart") },
+                ) {
                     AppText(
                         "Clear cart",
                         fontSize = 12.sp,
@@ -50,34 +71,39 @@ fun NewSaleScreen(
                 }
         }
         Spacer(Modifier.height(18.dp))
-        SearchBox(query, { query = it }, "Search product or scan barcode") {
-            AppIcon(
-                Icons.Outlined.QrCodeScanner,
-                "Scan barcode",
-                Modifier.size(19.dp).clickable { onTool("scanner") },
-                tint = Muted,
-            )
+        SearchBox(query, { query = it }, "Search name, SKU or barcode") {
+            IconButton(onClick = { onTool("scanner") }, enabled = canSell && !blocked) {
+                AppIcon(Icons.Outlined.QrCodeScanner, "Scan barcode", Modifier.size(19.dp), tint = Muted)
+            }
         }
         Spacer(Modifier.height(16.dp))
-        FilterPills(listOf("All", "Favorites", "Recent"), filter, { filter = it })
+        FilterPills(listOf("All", "In cart", "Recent"), filter, { filter = it })
         Row(
             Modifier.fillMaxWidth().padding(top = 10.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             listOf("Hold" to "baskets", "Offers" to "promotions", "Split pay" to "split-payments")
                 .forEach { (label, tool) ->
-                    TextButton(onClick = { onTool(tool) }) {
+                    TextButton(enabled = canSell && !blocked, onClick = { onTool(tool) }) {
                         AppText(label, fontSize = 11.sp, color = Green)
                     }
                 }
         }
         Spacer(Modifier.height(8.dp))
+        val recentProductIds = if (filter == "Recent") {
+            store.operations.state.records("receipts")
+                .asSequence().filter { it.optString("branch") == store.operations.branch }.take(10)
+                .flatMap { it.records("lines").asSequence() }.map { it.optInt("productId") }.toSet()
+        } else emptySet()
+        val term = query.trim()
         val products =
             store.products.filter {
-                it.name.contains(query, true) &&
-                    (filter == "All" ||
-                        (filter == "Favorites" && it.id in listOf(1, 2)) ||
-                        (filter == "Recent" && it.id in listOf(1, 2, 3)))
+                (it.name.contains(term, true) || it.sku.contains(term, true) || it.barcode.contains(term)) &&
+                    when (filter) {
+                        "In cart" -> (store.cart[it.id] ?: 0) > 0
+                        "Recent" -> it.id in recentProductIds
+                        else -> true
+                    }
             }
         LazyColumn(
             Modifier.weight(1f),
@@ -89,7 +115,8 @@ fun NewSaleScreen(
                     EmptyState(
                         if (filter == "In cart") "Your basket is waiting" else "No products found",
                         if (filter == "In cart") "Add something from All products."
-                        else "Try a different product name.",
+                        else if (filter == "Recent" && term.isBlank()) "Products from recent sales at this branch will appear here."
+                        else "Try a different name, SKU, or barcode.",
                     )
                 }
             items(products, key = { it.id }) { p ->
@@ -128,7 +155,7 @@ fun NewSaleScreen(
                         ) {
                             IconButton(
                                 onClick = { store.remove(p.id) },
-                                modifier = Modifier.size(34.dp),
+                                enabled = canSell && !blocked,
                             ) {
                                 AppIcon(
                                     Icons.Outlined.Remove,
@@ -145,8 +172,7 @@ fun NewSaleScreen(
                             )
                             IconButton(
                                 onClick = { store.add(p.id) },
-                                enabled = qty < store.operations.available(p.id),
-                                modifier = Modifier.size(34.dp),
+                                enabled = canSell && !blocked && qty < store.operations.available(p.id),
                             ) {
                                 AppIcon(
                                     Icons.Outlined.Add,
@@ -161,8 +187,9 @@ fun NewSaleScreen(
                     } else if (store.operations.available(p.id) > 0) {
                         IconButton(
                             onClick = { store.add(p.id) },
+                            enabled = canSell && !blocked,
                             modifier =
-                                Modifier.size(38.dp).background(Mint, RoundedCornerShape(12.dp)),
+                                Modifier.background(Mint, RoundedCornerShape(12.dp)),
                         ) {
                             AppIcon(
                                 Icons.Outlined.Add,
@@ -194,35 +221,27 @@ fun NewSaleScreen(
                     color = Muted,
                     modifier = Modifier.weight(1f).padding(start = 9.dp),
                 )
-                AppText(
-                    minorMoney(
-                        runCatching { store.operations.price().optLong("total") }.getOrDefault(0L)
-                    ),
-                    style = MaterialTheme.typography.titleLarge,
-                )
+                if (quote == null || total != null)
+                    AppText(minorMoney(total ?: 0L), style = MaterialTheme.typography.titleLarge)
+            }
+            if (!canSell) AppText("Ask an owner, manager, or cashier to record this sale.", color = Muted)
+            quote?.exceptionOrNull()?.let {
+                AppText(it.message ?: "Review the basket to calculate its total.", color = Coral)
             }
             PrimaryButton(
-                "Pay with M-Pesa →",
-                {
-                    method = "M-Pesa"
-                    payment = true
-                },
-                enabled = store.itemCount > 0,
+                if (store.real) "Review sale" else "Pay with M-Pesa →",
+                { openPayment("M-Pesa") },
+                enabled = readyToRecord,
                 tone = Green,
             )
-            Row(
+            if (!store.real) Row(
                 Modifier.fillMaxWidth().padding(top = 10.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 listOf("Cash", "Card", "More").forEach { m ->
                     Row(
                         Modifier.background(Mint, RoundedCornerShape(9.dp))
-                            .clickable {
-                                if (store.itemCount > 0) {
-                                    method = if (m == "More") "M-Pesa" else m
-                                    payment = true
-                                }
-                            }
+                            .clickable(enabled = readyToRecord) { openPayment(if (m == "More") "M-Pesa" else m) }
                             .padding(horizontal = 18.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -240,41 +259,32 @@ fun NewSaleScreen(
         }
     }
 
-    if (scanner)
-        AlertDialog(
-            onDismissRequest = { scanner = false },
-            title = { AppText("Scan barcode") },
-            text = {
-                AppText(
-                    "The barcode scanner interface is a preview. Camera scanning will be connected in the next phase. For now, search for a product by name."
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { scanner = false }) { AppText("Search products") }
-            },
-        )
     if (payment)
-        ModalBottomSheet(onDismissRequest = { payment = false }, containerColor = Canvas) {
+        ModalBottomSheet(
+            onDismissRequest = { if (backend?.busy != true) payment = false },
+            containerColor = Canvas,
+        ) {
             Column(
-                Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp),
+                Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                if (paymentError.isNotBlank())
-                    AppText(paymentError, color = Coral, fontSize = 12.sp)
+                val error = paymentError.ifBlank { if (paymentAttempted) backend?.error.orEmpty() else "" }
+                if (error.isNotBlank()) AppText(error, color = Coral, fontSize = 12.sp)
+                if (backend?.hasPending == true && backend.busy.not()) {
+                    AppText("A save is unconfirmed. Close this sheet and use Retry before recording another payment.", color = Coral)
+                }
                 Eyebrow("Payment")
                 AppText("Complete your sale", style = MaterialTheme.typography.headlineMedium)
                 SurfaceCard {
-                    store.products
-                        .filter { (store.cart[it.id] ?: 0) > 0 }
-                        .forEach { p ->
+                    quote?.getOrNull()?.records("lines").orEmpty().forEach { line ->
                             Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                                 AppText(
-                                    "${store.cart[p.id]} × ${p.name}",
+                                    "${line.optInt("quantity")} × ${line.optString("name").substringBefore(" ·")}",
                                     fontSize = 12.sp,
                                     modifier = Modifier.weight(1f),
                                 )
                                 AppText(
-                                    minorMoney(p.priceMinor * (store.cart[p.id] ?: 0)),
+                                    minorMoney(line.optLong("net")),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                 )
@@ -287,46 +297,21 @@ fun NewSaleScreen(
                             fontSize = 13.sp,
                             modifier = Modifier.weight(1f),
                         )
-                        AppText(
-                            minorMoney(
-                                runCatching { store.operations.price().optLong("total") }
-                                    .getOrDefault(0L)
-                            ),
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
+                        AppText(total?.let { minorMoney(it) } ?: "Review basket", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf("M-Pesa", "Cash", "Card").forEach { m ->
-                        Column(
-                            Modifier.weight(1f)
-                                .border(
-                                    1.dp,
-                                    if (m == method) Green else Line,
-                                    RoundedCornerShape(16.dp),
-                                )
-                                .background(
-                                    if (m == method) Mint else Surface,
-                                    RoundedCornerShape(16.dp),
-                                )
-                                .clickable { method = m }
-                                .padding(vertical = 16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(7.dp),
-                        ) {
-                            AppIcon(
-                                when (m) {
-                                    "M-Pesa" -> Icons.Outlined.PhoneAndroid
-                                    "Cash" -> Icons.Outlined.Payments
-                                    else -> Icons.Outlined.CreditCard
-                                },
-                                null,
-                                Modifier.size(23.dp),
-                                tint = Ink,
-                            )
-                            AppText(m, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
+                listOf("M-Pesa", "Cash", "Card", "Bank transfer").forEach { choice ->
+                    Row(
+                        Modifier.fillMaxWidth().selectable(
+                            selected = method == choice,
+                            enabled = !blocked,
+                            onClick = { method = choice },
+                            role = Role.RadioButton,
+                        ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = method == choice, onClick = null)
+                        AppText(choice, modifier = Modifier.padding(start = 8.dp))
                     }
                 }
                 AppText(
@@ -337,21 +322,20 @@ fun NewSaleScreen(
                 PrimaryButton(
                     "Record received payment",
                     {
-                        try {
-                            if(store.real) {
-                                store.backend?.perform("checkout",mapOf("method" to method)) {
-                                    receipt=store.sales.firstOrNull{it.id==store.operations.lastId}
-                                    payment=false;paymentError=""
-                                }
-                            } else {
-                                receipt = store.checkout(method)
+                        paymentAttempted = true
+                        paymentError = ""
+                        if (store.real) {
+                            backend?.perform("checkout", mapOf("method" to method)) {
+                                receipt = store.sales.firstOrNull { it.id == store.operations.lastId }
                                 payment = false
-                                paymentError = ""
                             }
-                        } catch (e: Exception) {
-                            paymentError = e.message ?: "Review your basket before paying."
+                        } else {
+                            receipt = store.checkout(method)
+                            if (receipt != null) payment = false
+                            else paymentError = "Review the basket and current stock before recording the sale."
                         }
                     },
+                    enabled = readyToRecord,
                     icon = Icons.Outlined.Check,
                 )
             }
@@ -379,7 +363,7 @@ fun NewSaleScreen(
                         style = MaterialTheme.typography.headlineMedium,
                     )
                     AppText(
-                        "Demo receipt #${sale.id}\n${sale.items} items · ${sale.method}\nYour stock has been updated.",
+                        "${if (store.real) "Receipt" else "Demo receipt"} #${sale.id}\n${sale.items} items · ${sale.method}\nYour stock has been updated.",
                         fontSize = 13.sp,
                         color = Muted,
                     )
@@ -403,41 +387,62 @@ fun NewSaleScreen(
 @Composable
 fun SalesScreen(store: DemoStore, navigate: (Screen) -> Unit) {
     var filter by rememberSaveable { mutableStateOf("All sales") }
+    var period by rememberSaveable { mutableStateOf("Today") }
     var selected by remember { mutableStateOf<Sale?>(null) }
-    Page {
-        PageTitle("Sales", "Today’s transactions")
-        SurfaceCard(color = Mint) {
-            Eyebrow("Total Sales", Green)
-            AppText(
-                com.biashara.app.data.minorMoney(store.branchSalesMinor),
-                fontFamily = AppFont,
-                style = MaterialTheme.typography.headlineLarge,
-                color = Ink,
-                modifier = Modifier.padding(top = 12.dp),
-            )
-            AppText(
-                "${42+store.sales.count{it.id>1048}} sales  ·  18.6% better than yesterday",
-                fontSize = 11.sp,
-                color = Muted,
-                modifier = Modifier.padding(top = 8.dp),
-            )
+    val branch = store.operations.branch
+    val receiptsById = store.operations.state.records("receipts").associateBy { it.optInt("id") }
+    val branchSales = store.sales.filter { sale ->
+        (receiptsById[sale.id]?.optString("branch", sale.branch) ?: sale.branch) == branch
+    }
+    val todayReport = if (store.real) store.report() else null
+    val todayIds = todayReport?.receipts?.map { it.optInt("id") }?.toSet()
+    val sales = branchSales.filter { sale ->
+        (!store.real || period == "All time" || todayIds?.contains(sale.id) == true) &&
+            (filter == "All sales" || sale.method.contains(filter) ||
+                (filter == "Bank transfer" && sale.method.split(" + ").contains("Bank")))
+    }
+    val canSell = !store.real || store.backend?.role in listOf("Owner", "Manager", "Cashier")
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item { PageTitle("Sales", store.operations.branchName) }
+        item {
+            SurfaceCard(color = Mint) {
+                Eyebrow(if (store.real) "Net sales today" else "Demo sales", Green)
+                AppText(
+                    minorMoney(todayReport?.sales ?: store.branchSalesMinor),
+                    fontFamily = AppFont,
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = Ink,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+                AppText(
+                    "${todayReport?.receipts?.size ?: branchSales.size} sales",
+                    fontSize = 11.sp,
+                    color = Muted,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
         }
-        PrimaryButton("Make a new sale", { navigate(Screen.NEW_SALE) }, icon = Icons.Outlined.Add)
-        FilterPills(listOf("All sales", "M-Pesa", "Cash", "Card"), filter, { filter = it })
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Eyebrow("Today's transactions")
-            val sales =
-                store.sales.filter {
-                    it.branch == store.operations.branch &&
-                        (filter == "All sales" || it.method.contains(filter))
-                }
-            if (sales.isEmpty())
+        if (canSell) item {
+            PrimaryButton("Make a new sale", { navigate(Screen.NEW_SALE) }, icon = Icons.Outlined.Add)
+        }
+        if (store.real) item {
+            FilterPills(listOf("Today", "All time"), period, { period = it })
+        }
+        item {
+            FilterPills(listOf("All sales", "M-Pesa", "Cash", "Card", "Bank transfer"), filter, { filter = it })
+        }
+        if (sales.isEmpty()) item {
                 EmptyState(
-                    "Nothing here just yet",
-                    "Completed sales will appear here.",
+                    "No matching sales",
+                    "Completed sales appear here. Try a different payment method or period.",
                     Icons.AutoMirrored.Outlined.ReceiptLong,
                 )
-            sales.forEach { sale ->
+        }
+        items(sales, key = { it.id }) { sale ->
                 SurfaceCard(Modifier.clickable { selected = sale }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconTile(Icons.AutoMirrored.Outlined.ReceiptLong)
@@ -451,13 +456,12 @@ fun SalesScreen(store: DemoStore, navigate: (Screen) -> Unit) {
                             )
                         }
                         AppText(
-                            "${money(sale.amount)}",
+                            minorMoney(sale.amountMinor),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                         )
                     }
                 }
-            }
         }
     }
     selected?.let { sale ->
@@ -465,9 +469,16 @@ fun SalesScreen(store: DemoStore, navigate: (Screen) -> Unit) {
             onDismissRequest = { selected = null },
             title = { AppText("Receipt #${sale.id}") },
             text = {
-                AppText(
-                    "${sale.customer}\n${sale.items} items · ${sale.method}\nKES ${money(sale.amount)}\n\nSample transaction in your demo store."
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppText("${sale.customer}\n${sale.items} items · ${sale.method}\n${minorMoney(sale.amountMinor)}")
+                    if (!store.real) AppText("Sample transaction in your demo store.")
+                    receiptsById[sale.id]?.records("payments").orEmpty().forEach { payment ->
+                        val reference = payment.optString("reference")
+                        if (reference.isNotBlank()) {
+                            AppText("${payment.optString("method")} reference: $reference")
+                        }
+                    }
+                }
             },
             confirmButton = { TextButton(onClick = { selected = null }) { AppText("Done") } },
         )

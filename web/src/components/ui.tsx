@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useId,
@@ -175,6 +176,8 @@ export function Field({
 }) {
   const generated = useId();
   const id = props.id ?? generated;
+  const describedBy = [props["aria-describedby"], hint || error ? `${id}-hint` : undefined]
+    .filter(Boolean).join(" ") || undefined;
   return (
     <div className="field">
       <label htmlFor={id}>
@@ -184,8 +187,8 @@ export function Field({
         {...props}
         id={id}
         className={`input ${error ? "input-error" : ""} ${props.className ?? ""}`}
-        aria-invalid={Boolean(error)}
-        aria-describedby={hint || error ? `${id}-hint` : undefined}
+        aria-invalid={error ? true : props["aria-invalid"]}
+        aria-describedby={describedBy}
       />
 
       <T>
@@ -306,38 +309,42 @@ export function Modal({
   wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const pointerStartedOutside = useRef(false);
   const titleId = useId();
+  const descriptionId = useId();
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
     const dialog = ref.current;
-    dialog?.showModal();
+    pointerStartedOutside.current = false;
+    if (dialog && !dialog.open) dialog.showModal();
     return () => {
       dialog?.close();
-      previous?.focus();
+      if (previous?.isConnected) previous.focus();
     };
   }, [open]);
   if (!open) return null;
+  function isBackdrop(event: { target: EventTarget; currentTarget: HTMLDialogElement; clientX: number; clientY: number }) {
+    if (event.target !== event.currentTarget) return false;
+    const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+    return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
+  }
   return (
     <dialog
       ref={ref}
       className={`modal ${wide ? "modal-wide" : ""}`}
       aria-labelledby={titleId}
+      aria-describedby={description ? descriptionId : undefined}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
       }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          const r = e.currentTarget.getBoundingClientRect();
-          if (
-            e.clientX < r.left ||
-            e.clientX > r.right ||
-            e.clientY < r.top ||
-            e.clientY > r.bottom
-          )
-            onClose();
-        }
+      onPointerDown={(event) => { pointerStartedOutside.current = isBackdrop(event); }}
+      onPointerCancel={() => { pointerStartedOutside.current = false; }}
+      onClick={(event) => {
+        const close = pointerStartedOutside.current && isBackdrop(event);
+        pointerStartedOutside.current = false;
+        if (close) onClose();
       }}
     >
       <div className="modal-heading">
@@ -348,13 +355,14 @@ export function Modal({
 
           <T>
             {description && (
-              <p>
+              <p id={descriptionId}>
                 <T>{description}</T>
               </p>
             )}
           </T>
         </div>
         <LocalButton
+          type="button"
           className="icon-button"
           onClick={onClose}
           aria-label="Close dialog"
@@ -381,37 +389,34 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     },
     [],
   );
-  function notify(message: string, tone = "success") {
+  const dismiss = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    setToast(null);
+  }, []);
+  const notify = useCallback((message: string, tone = "success") => {
     if (timer.current) clearTimeout(timer.current);
     setToast({ message, tone });
-    timer.current = setTimeout(() => setToast(null), 4500);
-  }
+    timer.current = setTimeout(dismiss, 4500);
+  }, [dismiss]);
   return (
     <ToastContext.Provider value={notify}>
-      <T>{children}</T>{" "}
-      <T>
+      <T>{children}</T>
+      <div className={toast ? "toast" : undefined}>
+        {toast && (toast.tone === "success" ? (
+          <CheckCircle2 size={19} aria-hidden="true" />
+        ) : (
+          <Sparkles size={19} aria-hidden="true" />
+        ))}
+        <span aria-live="polite" aria-atomic="true">
+          {toast && <T>{toast.message}</T>}
+        </span>
         {toast && (
-          <div className="toast" role="status">
-            <T>
-              {toast.tone === "success" ? (
-                <CheckCircle2 size={19} />
-              ) : (
-                <Sparkles size={19} />
-              )}
-            </T>
-
-            <span>
-              <T>{toast.message}</T>
-            </span>
-            <LocalButton
-              aria-label="Dismiss notification"
-              onClick={() => setToast(null)}
-            >
-              <X size={16} />
-            </LocalButton>
-          </div>
+          <LocalButton type="button" aria-label="Dismiss notification" onClick={dismiss}>
+            <X size={16} aria-hidden="true" />
+          </LocalButton>
         )}
-      </T>
+      </div>
     </ToastContext.Provider>
   );
 }

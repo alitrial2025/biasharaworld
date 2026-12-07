@@ -44,6 +44,7 @@ import {
   SearchField,
 } from "@/components/ui";
 import { articles, faqs } from "@/lib/data";
+import { subscriptionPlans } from "@/lib/subscription-plans";
 import { CTABanner } from "./site-shell";
 import { FAQList, MiniDashboard } from "./home";
 
@@ -388,46 +389,32 @@ export function SolutionPage({ slug }: { slug: string }) {
   );
 }
 
-const plans = [
-  {
-    name: "Starter",
-    price: 0,
+const planCopy = {
+  starter: {
     text: "For your first clear view of the business.",
     features: [
-      "Sales & payment previews",
+      "Sales and customer payments",
       "Product catalogue & stock alerts",
       "Customer balances",
       "Basic sales overview",
       "Web + Android experience",
     ],
   },
-  {
-    name: "Growth",
-    price: 990,
-    text: "For a busier shop and a bigger ambition.",
+  growth: {
+    text: "For businesses with a growing team.",
     features: [
       "Everything in Starter",
-      "Advanced report previews",
-      "Suppliers & purchase orders",
-      "Expense categories & CSV exports",
-      "BiasharaAI interface",
-      "Team role previews",
+      "Financial overview",
+      "Industry work record CSV exports",
     ],
   },
-  {
-    name: "Business",
-    price: 2490,
-    text: "For the next chapter of your business.",
+  business: {
+    text: "For businesses managing more branches and team members.",
     features: [
       "Everything in Growth",
-      "Expanded team tools",
-      "Business performance views",
-      "Export-ready business records",
-      "Multi-branch tools planned",
-      "Priority support planned",
     ],
   },
-];
+};
 export function PricingPage() {
   const [annual, setAnnual] = useState(false);
   return (
@@ -435,7 +422,7 @@ export function PricingPage() {
       <PageIntro
         eyebrow="ROOM TO START. ROOM TO GROW."
         title="Simple plans. Bigger possibilities."
-        text="Choose the space that fits your business today. There’s always room for your next chapter."
+        text="Choose a plan based on your team size, branches and reporting needs. The same plans apply to every business type."
       >
         <div className="billing-toggle">
           <LocalButton
@@ -456,16 +443,16 @@ export function PricingPage() {
         </div>
         <p className="pricing-disclosure">
           <T>
-            Proposed launch pricing · Billing is not connected in this preview.
+            Proposed launch pricing. After choosing your business type, set your preference in Settings → Plan & billing.
           </T>
         </p>
       </PageIntro>
       <div className="container pricing-grid">
         <T>
-          {plans.map((p, i) => (
+          {subscriptionPlans.map((p, i) => (
             <div
               className={`pricing-card ${i === 1 ? "popular" : ""}`}
-              key={p.name}
+              key={p.id}
             >
               <T>
                 {i === 1 && (
@@ -478,10 +465,10 @@ export function PricingPage() {
 
               <IconBox icon={i === 0 ? Leaf : i === 1 ? Sparkles : Store} />
               <h2>
-                <T>{p.name}</T>
+                <T>{p.label}</T>
               </h2>
               <p>
-                <T>{p.text}</T>
+                <T>{planCopy[p.id].text}</T>
               </p>
               <div className="plan-price">
                 <span>
@@ -489,7 +476,7 @@ export function PricingPage() {
                 </span>
                 <strong>
                   <T>
-                    {(p.price * (annual ? 0.8 : 1)).toLocaleString("en-KE", {
+                    {(p.monthlyKes * (annual ? 0.8 : 1)).toLocaleString("en-KE", {
                       maximumFractionDigits: 0,
                     })}
                   </T>
@@ -500,7 +487,7 @@ export function PricingPage() {
               </div>
               <span className="plan-frequency">
                 <T>
-                  {p.price === 0
+                  {p.monthlyKes === 0
                     ? "A simple place to begin"
                     : annual
                       ? "Billed yearly · proposed pricing"
@@ -508,14 +495,18 @@ export function PricingPage() {
                 </T>
               </span>
               <Button
-                href={`/signup?plan=${p.name}`}
+                href="/signup"
                 variant={i === 1 ? "primary" : "secondary"}
                 arrow
               >
-                <T>{i === 0 ? "Start with the basics" : `Explore ${p.name}`}</T>
+                <T>Get started</T>
               </Button>
               <div className="plan-divider" />
-              <CheckList items={p.features} />
+              <CheckList items={[
+                ...planCopy[p.id].features,
+                `${p.branchLimit} ${p.branchLimit === 1 ? "branch" : "branches"}`,
+                `${p.teamLimit} ${p.teamLimit === 1 ? "team seat" : "team seats"}, including the owner`,
+              ]} />
             </div>
           ))}
         </T>
@@ -538,9 +529,9 @@ export function PricingPage() {
                 </th>
 
                 <T>
-                  {plans.map((p) => (
-                    <th key={p.name}>
-                      <T>{p.name}</T>
+                  {subscriptionPlans.map((p) => (
+                    <th key={p.id}>
+                      <T>{p.label}</T>
                     </th>
                   ))}
                 </T>
@@ -552,10 +543,10 @@ export function PricingPage() {
                   ["Sales & inventory", true, true, true],
                   ["Customer balances", true, true, true],
                   ["Basic reports", true, true, true],
-                  ["Expense exports", false, true, true],
-                  ["Purchase order drafts", false, true, true],
-                  ["Team role previews", false, true, true],
-                  ["Expanded business tools", false, false, true],
+                  ["Branches", ...subscriptionPlans.map(plan => plan.branchLimit)],
+                  ["Team seats", ...subscriptionPlans.map(plan => plan.teamLimit)],
+                  ["Financial overview", ...subscriptionPlans.map(plan => plan.advancedReports)],
+                  ["Industry work record CSV exports", ...subscriptionPlans.map(plan => plan.csvExports)],
                 ].map(([label, ...values]) => (
                   <tr key={label as string}>
                     <td>
@@ -566,7 +557,7 @@ export function PricingPage() {
                       {values.map((v, i) => (
                         <td key={i}>
                           <T>
-                            {v ? (
+                            {typeof v === "number" ? v : v ? (
                               <Check size={17} />
                             ) : (
                               <span className="muted">

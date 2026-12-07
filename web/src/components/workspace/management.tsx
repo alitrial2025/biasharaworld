@@ -7,11 +7,8 @@ import {
   ArrowDownToLine,
   ArrowRight,
   BarChart3,
-  CheckCircle2,
-  CreditCard,
   FileText,
   Leaf,
-  LockKeyhole,
   Plus,
   Sparkles,
   Sprout,
@@ -39,9 +36,11 @@ import {
 import { activityCount, dailyActionPath, dailyActions, productsAtReorderLevel } from "@/lib/workspace-activity";
 import { money, salesTotal, today } from "@/lib/data";
 import { businessReport } from "@/lib/backend/reports";
+import { recordedMethods } from "@/lib/operations";
 import { industries, industryFor } from "@/lib/industries";
 import { useIndustrySummary } from "@/lib/use-industry-summary";
 import { useDemo } from "@/lib/store";
+import { SubscriptionSettings } from "./subscription-settings";
 import { downloadCSV } from "@/lib/csv";
 
 export function ExpensesPage() {
@@ -305,20 +304,29 @@ export function ReportsPage() {
   const { state, store } = useDemo();
   const [period, setPeriod] = useState("Month");
   const [metric, setMetric] = useState("Sales");
-  const report=businessReport(state,period);
-  const expenses=report.expenses;
-  const value=metric==='Sales'?report.sales:metric==='Profit'?report.profit:metric==='Expenses'?expenses:state.products.reduce((s,p)=>s+p.cost*p.stock,0);
+  const report = businessReport(state, period);
+  const stockValue = state.products.reduce((sum, product) => sum + product.cost * product.stock, 0);
+  const totals = { Sales: report.sales, Profit: report.profit, Expenses: report.expenses, Stock: stockValue };
+  const value = totals[metric as keyof typeof totals];
+  const paymentAmounts = new Map<string, number>(recordedMethods.map((method) => [method, 0]));
+  for (const receipt of report.receipts) {
+    for (const payment of receipt.payments) {
+      const method = payment.method === "Bank" ? "Bank transfer" : payment.method;
+      paymentAmounts.set(method, (paymentAmounts.get(method) ?? 0) + payment.amount);
+    }
+  }
+  const totalPayments = [...paymentAmounts.values()].reduce((sum, amount) => sum + amount, 0);
   function exportReport() {
     downloadCSV(
       "business-report.csv",
       ["Metric", "Value KES", "Basis"],
       [
-        ["Today sales", salesTotal(state), "Recorded receipts less returns"],
-        ["Operating profit", report.profit, "Recorded receipts less item costs and expenses"],
-        ["Expenses", expenses, "Recorded expenses for this period"],
+        ["Net sales", report.sales, `Recorded receipts less returns, ${report.start} to ${report.end}`],
+        ["Operating profit", report.profit, `Net sales less item costs and expenses, ${report.start} to ${report.end}`],
+        ["Expenses", report.expenses, `Recorded expenses, ${report.start} to ${report.end}`],
         [
           "Stock value",
-          state.products.reduce((s, p) => s + p.cost * p.stock, 0),
+          stockValue,
           "Current stock at recorded cost",
         ],
         [
@@ -376,9 +384,7 @@ export function ReportsPage() {
             <T>
               {metric === "Stock"
                 ? "Stock value at cost"
-                : metric === "Expenses"
-                  ? "All recorded expenses"
-                  : `${period} ${metric.toLowerCase()}`}
+                : `${period} ${metric.toLowerCase()}`}
             </T>
           </span>
           <strong>
@@ -392,7 +398,7 @@ export function ReportsPage() {
             </T>
           </Badge>
         </div>
-        <SalesChart period={period} series={report.series}/>
+        {metric === "Sales" && <SalesChart period={period} series={report.series} />}
       </section>
       <div className="report-bottom-grid">
         <section className="panel">
@@ -443,17 +449,15 @@ export function ReportsPage() {
                 <T>How customers pay.</T>
               </h2>
               <p>
-                <T>Recorded payment portions</T>
+                <T>Recorded payments before refunds for the selected period</T>
               </p>
             </div>
           </div>
 
           <T>
-            {["M-Pesa", "Cash", "Card"].map((method, i) => {
-              const amount = state.sales
-                .filter((s) => s.method === method)
-                .reduce((s, r) => s + r.amount, 0);
-              const total = state.sales.reduce((s, r) => s + r.amount, 0);
+            {!totalPayments && <p className="quiet-note"><T>No payments recorded for this period.</T></p>}
+            {totalPayments > 0 && [...paymentAmounts].filter(([, amount]) => amount > 0).map(([method, amount], i) => {
+              const percentage = (amount / totalPayments) * 100;
               return (
                 <div className="payment-breakdown" key={method}>
                   <div>
@@ -462,15 +466,14 @@ export function ReportsPage() {
                       <T>{method}</T>
                     </span>
                     <strong>
-                      <T>KES</T> <T>{money(amount)}</T>
+                      <T>KES</T> <T>{money(amount / 100)}</T>
                     </strong>
                   </div>
                   <div className={`breakdown-track track-${i}`}>
-                    <span style={{ width: `${(amount / total) * 100}%` }} />
+                    <span style={{ width: `${percentage}%` }} />
                   </div>
                   <small>
-                    <T>{Math.round((amount / total) * 100)}</T>{" "}
-                    <T>% of listed receipts</T>
+                    <T>{Math.round(percentage)}</T><T>% of recorded payments</T>
                   </small>
                 </div>
               );
@@ -769,7 +772,6 @@ export function SettingsPage() {
   const { state, store } = useDemo();
   const [tab, setTab] = useState("Business profile");
   const [reset, setReset] = useState(false);
-  const [billing, setBilling] = useState(false);
   const toast = useToast();
   async function save(e: FormEvent<HTMLFormElement>) {
  try {
@@ -978,51 +980,10 @@ export function SettingsPage() {
                 </T>
               </>
             ) : tab === "Plan & billing" ? (
-              <>
-                <div className="panel-heading">
-                  <div>
-                    <h2>
-                      <T>A little room to grow.</T>
-                    </h2>
-                    <p>
-                      <T>Proposed plans · billing is not connected.</T>
-                    </p>
-                  </div>
-                </div>
-                <div className="current-plan">
-                  <Badge>
-                    <T>YOUR PLAN</T>
-                  </Badge>
-                  <h3>
-                    <T>{state.profile.plan}</T>
-                  </h3>
-                  <p>
-                    <T>
-                      Free development access. Billing is not connected.
-                    </T>
-                  </p>
-                  <Button
-                    variant="secondary"
-                    onClick={() => setBilling(true)}
-                    icon={CreditCard}
-                  >
-                    <T>Compare preview plans</T>
-                  </Button>
-                </div>
-                <div className="billing-empty">
-                  <LockKeyhole size={22} />
-                  <div>
-                    <strong>
-                      <T>No payment method on file.</T>
-                    </strong>
-                    <p>
-                      <T>
-                        Subscription billing is unavailable. Use Online payments to manage customer payment settlement.
-                      </T>
-                    </p>
-                  </div>
-                </div>
-              </>
+              <SubscriptionSettings
+                key={store.workspace?.businessId}
+                owner={store.workspace?.role === "Owner"}
+              />
             ) : (
               <>
                 <div className="panel-heading">
@@ -1086,51 +1047,6 @@ export function SettingsPage() {
             <T>Reset demo data</T>
           </Button>
         </div>
-      </Modal>
-      <Modal
-        open={billing}
-        onClose={() => setBilling(false)}
-        title="Room for every stage."
-        description="Proposed launch plans. Choosing a demo plan never starts a subscription."
-      >
-        <div className="plan-picker">
-          <T>
-            {[
-              ["Starter", "KES 0", "The everyday essentials."],
-              ["Growth", "KES 990 / month", "More insight, more room."],
-              ["Business", "KES 2,490 / month", "Tools for a growing team."],
-            ].map(([name, price, text]) => (
-              <LocalButton
-                key={name}
-                onClick={async () => {
-                  toast("Billing is not connected. Your free development account is unchanged.","info");
-                  setBilling(false);
-                  
-                }}
-              >
-                <div>
-                  <strong>
-                    <T>{name}</T>
-                  </strong>
-                  <span>
-                    <T>{text}</T>
-                  </span>
-                </div>
-                <strong>
-                  <T>{price}</T>
-                </strong>
-
-                <T>
-                  {state.profile.plan === name && <CheckCircle2 size={19} />}
-                </T>
-              </LocalButton>
-            ))}
-          </T>
-        </div>
-        <Link href="/pricing" className="text-link">
-          <T>See full plan comparison</T>
-          <ArrowRight size={15} />
-        </Link>
       </Modal>
     </>
   );

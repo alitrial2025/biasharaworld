@@ -182,7 +182,9 @@ internal fun LiveWorkspaceMore(store: DemoStore, role: String, open: (String, St
             TextButton(onClick = { open("preferences", "") }) { AppText("Preferences") }
             if (role == "Owner") {
                 TextButton(onClick = { open("online-shop", "") }) { AppText("Shop builder") }
+                TextButton(onClick = { open("payments", "") }) { AppText("Payment methods") }
             }
+            TextButton(onClick = { open("subscription", "") }) { AppText("Plan and subscription") }
             if (role in listOf("Owner", "Manager")) {
                 TextButton(onClick = { open("team", "") }) { AppText("Your team") }
             }

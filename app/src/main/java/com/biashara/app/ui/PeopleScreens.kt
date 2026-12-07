@@ -5,9 +5,11 @@ package com.biashara.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -20,6 +22,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.biashara.app.data.*
+import java.math.BigDecimal
+import kotlin.math.roundToLong
 
 @Composable
 fun CustomersScreen(store: DemoStore, onBack: () -> Unit) {
@@ -29,8 +33,17 @@ fun CustomersScreen(store: DemoStore, onBack: () -> Unit) {
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var balance by remember { mutableStateOf("") }
-    var selected by remember { mutableStateOf<Customer?>(null) }
+    var selectedName by remember { mutableStateOf<String?>(null) }
+    var payment by remember { mutableStateOf("") }
     val avatarColors = listOf(Mint, Sand, Lavender, BlueMist)
+    val backend = store.backend
+    val canManage = !store.real || backend?.role in listOf("Owner", "Manager", "Cashier")
+    val blocked = backend?.busy == true || backend?.hasPending == true
+    val liveCustomers = store.liveState.records("customers").associateBy { it.optString("name") }
+    fun balanceMinor(customer: Customer) =
+        liveCustomers[customer.name]?.let { (it.optDouble("balance", 0.0) * 100).roundToLong() }
+            ?: customer.balance * 100L
+    val openingBalance = runCatching { parseMinor(balance.ifBlank { "0" }) }.getOrNull()
     Page {
         PageTitle("Customers", onBack = onBack)
         SearchBox(query, { query = it }, "Search customers…")
@@ -40,8 +53,8 @@ fun CustomersScreen(store: DemoStore, onBack: () -> Unit) {
                 store.customers.filter {
                     it.name.contains(query, true) &&
                         when (filter) {
-                            "Owes you" -> it.balance > 0
-                            "All settled" -> it.balance == 0
+                            "Owes you" -> balanceMinor(it) > 0
+                            "All settled" -> balanceMinor(it) == 0L
                             else -> true
                         }
                 }
@@ -52,8 +65,12 @@ fun CustomersScreen(store: DemoStore, onBack: () -> Unit) {
                     Icons.Outlined.PeopleOutline,
                 )
             customers.forEach { c ->
+                val outstanding = balanceMinor(c)
                 Row(
-                    Modifier.fillMaxWidth().clickable { selected = c }.padding(vertical = 14.dp),
+                    Modifier.fillMaxWidth().clickable {
+                        selectedName = c.name
+                        payment = BigDecimal.valueOf(outstanding, 2).toPlainString()
+                    }.padding(vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
@@ -71,16 +88,16 @@ fun CustomersScreen(store: DemoStore, onBack: () -> Unit) {
                     Column(Modifier.weight(1f).padding(horizontal = 13.dp)) {
                         AppText(c.name, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         AppText(
-                            if (c.balance > 0) "Outstanding balance" else "All paid up",
+                            if (outstanding > 0) "Outstanding balance" else "All paid up",
                             fontSize = 10.sp,
                             color = Muted,
                             modifier = Modifier.padding(top = 4.dp),
                         )
                     }
                     AppText(
-                        if (c.balance == 0) "Settled ✓" else "${money(c.balance)}",
+                        if (outstanding == 0L) "Settled ✓" else minorMoney(outstanding),
                         fontSize = 12.sp,
-                        color = if (c.balance == 0) Green else Amber,
+                        color = if (outstanding == 0L) Green else Amber,
                         fontWeight = FontWeight.Bold,
                     )
                     AppIcon(
@@ -93,50 +110,76 @@ fun CustomersScreen(store: DemoStore, onBack: () -> Unit) {
                 HorizontalDivider(color = Line)
             }
         }
-        PrimaryButton("Add Customer", { adding = true }, icon = Icons.Outlined.PersonAddAlt)
+        if (canManage) PrimaryButton("Add Customer", { adding = true }, enabled = !blocked, icon = Icons.Outlined.PersonAddAlt)
     }
-    selected?.let { c ->
+    store.customers.firstOrNull { it.name == selectedName }?.let { c ->
+        val outstanding = balanceMinor(c)
+        val amount = runCatching { parseMinor(payment) }.getOrNull()
+        val liveRecord = liveCustomers[c.name]
+        val canRecord = outstanding > 0 && canManage && (!store.real || liveRecord != null)
         AlertDialog(
-            onDismissRequest = { selected = null },
+            onDismissRequest = { if (backend?.busy != true) selectedName = null },
             title = { AppText(c.name) },
             text = {
-                AppText(
-                    if (c.balance > 0)
-                        "KES ${money(c.balance)} outstanding.\n\nRecord payment only after you have received the money. The shared customer balance will update."
-                    else "No outstanding balance."
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppText(
+                        if (outstanding > 0) "${minorMoney(outstanding)} outstanding."
+                        else "No outstanding balance."
+                    )
+                    if (canRecord) AppText("Record payment after receiving the money.")
+                    if (canRecord && store.real) {
+                        OutlinedTextField(
+                            payment, { payment = it.take(12) },
+                            label = { AppText("Amount received (KES)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            enabled = !blocked,
+                            isError = payment.isNotBlank() && (amount == null || amount !in 1..outstanding),
+                        )
+                        if (payment.isNotBlank() && (amount == null || amount !in 1..outstanding)) {
+                            AppText("Enter an amount above zero and within the outstanding balance.", color = Coral)
+                        }
+                        backend?.error?.takeIf { it.isNotBlank() }?.let { AppText(it, color = Coral) }
+                    }
+                }
             },
             confirmButton = {
                 TextButton(
+                    enabled = !canRecord || (!blocked && (!store.real || (amount != null && amount in 1..outstanding))),
                     onClick = {
-                        if(store.real && c.balance>0) {
-                            val record=store.liveState.records("customers").firstOrNull{it.optString("name")==c.name}
-                            store.backend?.action {store.backend?.command(json("type" to "payBalance","id" to record?.optInt("id"),"amount" to record?.optDouble("balance")));selected=null}
+                        if (canRecord && store.real) {
+                            val id = liveRecord?.optInt("id") ?: return@TextButton
+                            val received = amount ?: return@TextButton
+                            backend?.action {
+                                backend.command(json("type" to "payBalance", "id" to id, "amount" to received / 100.0))
+                                selectedName = null
+                            }
                             return@TextButton
                         }
-                        if (c.balance > 0) {
+                        if (canRecord) {
                             val i = store.customers.indexOf(c)
                             if (i >= 0) store.customers[i] = c.copy(balance = 0)
                         }
-                        selected = null
+                        selectedName = null
                     }
                 ) {
-                    AppText(if (c.balance > 0) "Record full repayment" else "Done")
+                    AppText(if (!canRecord) "Done" else if (store.real) "Record repayment" else "Record full repayment")
                 }
             },
             dismissButton = {
-                if (c.balance > 0) TextButton(onClick = { selected = null }) { AppText("Close") }
+                if (canRecord) TextButton(enabled = backend?.busy != true, onClick = { selectedName = null }) { AppText("Close") }
             },
         )
     }
-    if (adding)
-        ModalBottomSheet(onDismissRequest = { adding = false }, containerColor = Canvas) {
+    if (adding && canManage)
+        ModalBottomSheet(onDismissRequest = { if (backend?.busy != true) adding = false }, containerColor = Canvas) {
             Column(
-                Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp).imePadding(),
+                Modifier.imePadding().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp).padding(bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Eyebrow("Customer details")
                 AppText("Add Customer", style = MaterialTheme.typography.headlineMedium)
+                backend?.error?.takeIf { it.isNotBlank() }?.let { AppText(it, color = Coral) }
                 OutlinedTextField(
                     name,
                     { name = it.take(60) },
@@ -145,21 +188,38 @@ fun CustomersScreen(store: DemoStore, onBack: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                 )
-                OutlinedTextField(email,{email=it},label={AppText("Customer email (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp))
+                if (store.real) OutlinedTextField(
+                    email, { email = it.take(254) }, label = { AppText("Customer email (optional)") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                )
                 OutlinedTextField(
                     balance,
-                    { balance = it.filter(Char::isDigit).take(7) },
+                    { balance = if (store.real) it.take(12) else it.filter(Char::isDigit).take(7) },
                     label = { AppText("Opening balance (KES, optional)") },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = if (store.real) KeyboardType.Decimal else KeyboardType.Number),
+                    isError = openingBalance == null,
+                    supportingText = if (openingBalance == null)
+                        ({ AppText("Enter a non-negative balance with up to two decimal places.") }) else null,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                 )
                 PrimaryButton(
                     "Add customer",
                     {
-                        if(store.real) {
-                            store.backend?.action {store.backend?.command(json("type" to "addCustomer","customer" to json("name" to name.trim(),"phone" to "","email" to email.trim(),"balance" to (balance.toDoubleOrNull()?:0.0),"purchases" to 0,"color" to "mint")));name="";balance="";adding=false}
+                        val amount = openingBalance ?: return@PrimaryButton
+                        if (store.real) {
+                            backend?.action {
+                                backend.command(json("type" to "addCustomer", "customer" to json(
+                                    "name" to name.trim(), "phone" to "", "email" to email.trim(),
+                                    "balance" to amount / 100.0, "purchases" to 0, "color" to "mint",
+                                )))
+                                name = ""
+                                email = ""
+                                balance = ""
+                                adding = false
+                            }
                             return@PrimaryButton
                         }
                         store.customers.add(
@@ -180,7 +240,7 @@ fun CustomersScreen(store: DemoStore, onBack: () -> Unit) {
                         balance = ""
                         adding = false
                     },
-                    enabled = name.isNotBlank(),
+                    enabled = !blocked && name.isNotBlank() && openingBalance != null,
                     icon = Icons.Outlined.Check,
                 )
             }

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { admin, ApiError, fail, identity, json, businessMembership } from "@/lib/backend/server";
 import { normalizeSectorRecord, sectorRecordTypes, summarizeSectorRecords } from "@/lib/sector-records";
 import { sectorRecordsCsv } from "@/lib/sector-records-csv";
+import { requireSubscriptionFeature } from "@/lib/backend/subscriptions";
 
 const id = z.uuid();
 const recordCommands = z.discriminatedUnion("action", [
@@ -78,6 +79,7 @@ export async function GET(request: Request) {
     if (!scope.isOwner) records = records.eq("owner_only", false);
     const ordered = records.order("created_at", { ascending: false }).order("id", { ascending: false });
     if (format === "csv") {
+      await requireSubscriptionFeature(scope.business, "csvExports");
       const result = await ordered.limit(exportLimit);
       if (result.error || result.count === null) throw new ApiError("Could not export work records.", 503);
       if (result.count > result.data.length) {

@@ -143,6 +143,87 @@ try{
   assert.equal(managerActivity.status,200);assert.equal(managerActivity.body.entries[0].reference,reference);
   assert.equal(invalidActivity.status,400);
  });
+ const directPath='/api/payments/direct';
+ const methods=[
+  {type:'mpesa_till',recipient:'Verification shop',number:'001234'},
+  {type:'mpesa_paybill',recipient:'Verification shop',number:'002345',account:'MYSHOP'},
+  {type:'bank_transfer',recipient:'Verification shop',bank:'Fixture bank',number:'0000012345'},
+ ];
+ assert.equal((await req(c,{methods},directPath)).status,403);
+ assert.equal((await req(a,{methods:[methods[0],methods[0]]},directPath)).status,400);
+ assert.equal((await req(a,{methods},directPath)).status,200);
+ assert.deepEqual((await req(a,null,directPath)).body.methods,methods);
+ assert.deepEqual((await req(b,null,directPath)).body.methods,[]);
+ assert.deepEqual((await req(b,null,'/api/portal/'+w.slug)).body.orders[0].directPaymentMethods,[]);
+ assert.equal((await admin.from('business_identity_verifications').update({status:'Approved'}).eq('business_id',w.businessId)).error,null);
+ const portalPath='/api/portal/'+w.slug;
+ const directOrderIds=[];
+ w=(await req(a)).body.workspace;
+ await save({type:'openRegister',amount:10000});
+ async function deliver(id,productId){
+  await save({type:'orderStatus',id,status:'Confirmed'});
+  await save({type:'orderStatus',id,status:'Packing'});
+  await save({type:'pack',id,productId});
+  await save({type:'orderStatus',id,status:'Dispatched'});
+  await save({type:'orderStatus',id,status:'Delivered'});
+ }
+ await deliver(retriedOrder.body.id,product.id);
+ for (let index=0; index<2; index++) {
+  const order=await req(b,{...customerOrder,requestId:randomUUID(),cart:{[second]:1}},'/api/shop/'+w.slug);
+  assert.equal(order.status,200,JSON.stringify(order.body));
+  directOrderIds.push(order.body.id);
+  w=(await req(a)).body.workspace;
+  assert.deepEqual((await req(b,null,portalPath)).body.orders.find(item=>item.id===order.body.id).directPaymentMethods,[]);
+  await deliver(order.body.id,second);
+ }
+ const directPortal=await req(b,null,portalPath);
+ const directOrder=directPortal.body.orders.find(order=>order.id===directOrderIds[0]);
+ assert.deepEqual(directOrder.directPaymentMethods,methods);
+ assert.equal(directOrder.onlinePayment,null);
+ assert.deepEqual(directPortal.body.orders.find(order=>order.id===retriedOrder.body.id).directPaymentMethods,[]);
+ assert.equal((await command(a,w,{type:'orderPaid',id:retriedOrder.body.id,method:'M-Pesa',reference:'PENDING001'})).status,409);
+ assert.ok(!(await req(null,null,'/api/shop/'+w.slug)).body.directPaymentMethods);
+ assert.ok(!(await req(c,null,portalPath)).body.orders.some(order=>directOrderIds.includes(order.id)));
+ const blockedProvider=await admin.from('customer_order_payments').insert({business_id:w.businessId,order_id:directOrder.id,user_id:b.id,reference:'biashara-'+randomUUID(),amount_minor:directOrder.total,subaccount_code:'ACCT_testprivate'});
+ assert.equal(blockedProvider.error?.code,'42501');
+ assert.equal((await command(a,w,{type:'orderPaid',id:directOrder.id,method:'M-Pesa'})).status,400);
+ const beforeCash=w.state.operations.registers[0].expected;
+ await save({type:'orderPaid',id:directOrder.id,method:'M-Pesa',reference:'abc123def'});
+ assert.equal((await command(a,w,{type:'orderPaid',id:directOrderIds[1],method:'M-Pesa',reference:'ABC123DEF'})).status,400);
+ await save({type:'orderPaid',id:directOrderIds[1],method:'Bank transfer',reference:'KE-15555'});
+ const paidPortal=await req(b,null,portalPath);
+ check('Direct payment destinations are owner-managed and order-scoped, with verified manual receipts',()=>{
+  assert.deepEqual(w.state.operations.receipts[1].payments,[{method:'M-Pesa',amount:directOrder.total,reference:'ABC123DEF'}]);
+  assert.equal(w.state.operations.receipts[0].payments[0].method,'Bank transfer');
+  assert.equal(w.state.operations.registers[0].expected,beforeCash);
+  assert.deepEqual(paidPortal.body.orders.find(order=>order.id===directOrder.id).directPaymentMethods,[]);
+  assert.equal(paidPortal.body.orders.find(order=>order.id===directOrder.id).paid,true);
+ });
+ check('Buyer order details expose purchase lines and payment updates without merchant internals',()=>{
+  for(const id of directOrderIds){
+   const paidOrder=paidPortal.body.orders.find(order=>order.id===id);
+   for(const field of ['address','branch','customer','events','packed']) assert.ok(!(field in paidOrder));
+   assert.deepEqual(Object.keys(paidOrder.lines[0]).sort(),['name','net','productId','quantity','unit']);
+   assert.ok(paidOrder.updates.some(update=>update.label==='Payment recorded'));
+   assert.ok(paidOrder.updates.every(update=>!('reference' in update)&&!update.label.includes('Receipt')));
+  }
+ });
+ const buyer=w.state.customers.find(customer=>customer.email===b.email);
+ const legacyOrder=await save({type:'placeOrder',customer:buyer.name,cart:{[second]:1},address:'Legacy delivery address'});
+ const unassignedPortal=await req(b,null,portalPath);
+ const accessArgs={target_business:w.businessId,buyer:c.id,legacy_orders:[legacyOrder.id]};
+ const clientAccess=await b.client.rpc('customer_portal_order_access',accessArgs);
+ const orderAccess=await admin.from('customer_order_access').insert({business_id:w.businessId,user_id:c.id,order_id:legacyOrder.id});
+ assert.equal(orderAccess.error,null);
+ const [formerPortal,assignedPortal]=await Promise.all([req(b,null,portalPath),req(c,null,portalPath)]);
+ check('Explicit buyer ownership takes precedence over legacy customer-name matching',()=>{
+  assert.equal(clientAccess.error?.code,'42501');
+  assert.ok(unassignedPortal.body.orders.some(order=>order.id===legacyOrder.id));
+  assert.ok(formerPortal.body.orders.every(order=>order.id!==legacyOrder.id));
+  assert.deepEqual(assignedPortal.body.orders.map(order=>order.id),[legacyOrder.id]);
+ });
+ assert.equal((await req(a,{methods:[]},directPath)).status,200);
+ assert.deepEqual((await req(a,null,directPath)).body.methods,[]);
  console.log(JSON.stringify({passed,failed:0,backend:new URL(url).hostname}));
 }finally{
  for(const id of businesses){await admin.from('business_commands').delete().eq('business_id',id);await admin.from('businesses').delete().eq('id',id)}

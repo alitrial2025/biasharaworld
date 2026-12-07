@@ -34,9 +34,13 @@ export function PublicCustomerActivity({
 }) {
   const [session, setSession] = useState<Session | null>();
   const [loaded, setLoaded] = useState<{ key: string; data: Data }>();
+  const [loadError, setLoadError] = useState("");
+  const [reload, setReload] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const account = useRef<string | null>(null);
+  const reservation = useRef<AbortController | null>(null);
   const pending = useRef<{ id: string; seat: string; price: number } | null>(
     null,
   );
@@ -52,20 +56,39 @@ export function PublicCustomerActivity({
     const auth = supabase().auth;
     const {
       data: { subscription },
-    } = auth.onAuthStateChange((_event, session) => setSession(session));
-    return () => subscription.unsubscribe();
+    } = auth.onAuthStateChange((_event, session) => {
+      const userId = session?.user.id ?? null;
+      if (userId !== account.current) {
+        account.current = userId;
+        pending.current = null;
+        reservation.current?.abort();
+        reservation.current = null;
+        setBusy(false);
+        setError("");
+        setLoadError("");
+        setNotice("");
+      }
+      setSession(session);
+    });
+    return () => {
+      subscription.unsubscribe();
+      reservation.current?.abort();
+    };
   }, []);
 
   const load = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal: AbortSignal) => {
       const response = await fetch(url, {
         cache: "no-store",
-        signal,
+        signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
         headers: access ? { Authorization: "Bearer " + access } : undefined,
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
-      if (!signal?.aborted) setLoaded({ key, data: result });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result) throw new Error(result?.error || "Could not load this page. Try again.");
+      if (!signal.aborted) {
+        setLoaded({ key, data: result });
+        setLoadError("");
+      }
     },
     [access, key, url],
   );
@@ -75,11 +98,17 @@ export function PublicCustomerActivity({
     const controller = new AbortController();
     void Promise.resolve()
       .then(() => load(controller.signal))
-      .catch((failure: Error) => {
-        if (!controller.signal.aborted) setError(failure.message);
+      .catch((failure: unknown) => {
+        if (!controller.signal.aborted) setLoadError(failure instanceof Error && !(failure instanceof DOMException) && !(failure instanceof TypeError)
+          ? failure.message : "Could not load this page. Try again.");
       });
     return () => controller.abort();
-  }, [access, flow, load, session]);
+  }, [access, flow, load, reload, session]);
+
+  function refresh() {
+    setLoadError("");
+    setReload((version) => version + 1);
+  }
 
   async function reserve(
     id: string,
@@ -87,7 +116,9 @@ export function PublicCustomerActivity({
     price: number,
     duration?: number,
   ) {
-    if (!access || busy) return;
+    if (!access || reservation.current) return;
+    const controller = new AbortController();
+    reservation.current = controller;
     setBusy(true);
     setError("");
     setNotice("");
@@ -108,9 +139,11 @@ export function PublicCustomerActivity({
             ? { slot: id, price, duration }
             : { seat: id, price, requestId: pending.current!.id },
         ),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
+      const result = await response.json().catch(() => null);
+      if (controller.signal.aborted) return;
+      if (!response.ok || !result) throw new Error(result?.error || "Could not confirm this request. Try again.");
       pending.current = null;
       setNotice(
         kind === "services"
@@ -119,15 +152,19 @@ export function PublicCustomerActivity({
             ? "Ticket issued. Find it under Your tickets."
             : "Seat held temporarily. Pay at the venue before the hold expires.",
       );
-      await load();
+      refresh();
     } catch (failure) {
+      if (controller.signal.aborted) return;
       setError(
-        failure instanceof Error
+        failure instanceof Error && !(failure instanceof DOMException) && !(failure instanceof TypeError)
           ? failure.message
-          : "Could not confirm this request.",
+          : "Could not confirm this request. Refresh your records before trying again.",
       );
     } finally {
-      setBusy(false);
+      if (reservation.current === controller) {
+        reservation.current = null;
+        if (!controller.signal.aborted) setBusy(false);
+      }
     }
   }
 
@@ -161,17 +198,15 @@ export function PublicCustomerActivity({
         </section>
       )}
       {notice && <p role="status">{notice}</p>}
-      {error && (
+      {(error || loadError) && (
         <div className="customer-activity-print-hidden">
-          <p role="alert">{error}</p>
+          <p role="alert">{error || loadError}</p>
           {session !== undefined && (flow !== "rent" || access) && (
             <Button
               variant="secondary"
               onClick={() => {
                 setError("");
-                void load().catch((failure: Error) =>
-                  setError(failure.message),
-                );
+                refresh();
               }}
             >
               Refresh
@@ -179,7 +214,7 @@ export function PublicCustomerActivity({
           )}
         </div>
       )}
-      {!data && !error && (flow !== "rent" || access) && (
+      {!data && !error && !loadError && (session === undefined || flow !== "rent" || access) && (
         <p role="status">Loading…</p>
       )}
       {flow === "services" && data && "slots" in data && (
@@ -306,9 +341,7 @@ export function PublicCustomerActivity({
                 disabled={busy}
                 onClick={() => {
                   setError("");
-                  void load().catch((failure: Error) =>
-                    setError(failure.message),
-                  );
+                  refresh();
                 }}
               >
                 Refresh tickets

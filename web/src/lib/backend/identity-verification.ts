@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { admin, ApiError, identity, loadBusiness } from "./server";
-import { appOrigin, diditConfig } from "./provider-config.mjs";
+import { appOrigin, diditConfig, matchesDiditSessionEnvironment } from "./provider-config.mjs";
 
 const statuses = z.enum([
   "Not Started", "In Progress", "Approved", "Declined", "In Review",
@@ -10,6 +10,7 @@ const providerSession = z.object({
   session_id: z.uuid(),
   workflow_id: z.uuid(),
   session_kind: z.enum(["user", "business"]),
+  environment: z.enum(["live", "sandbox"]).optional(),
   vendor_data: z.string(),
   status: z.union([statuses, z.literal("Awaiting User")]),
   url: z.string().optional(),
@@ -66,6 +67,7 @@ export async function requestDiditSession({ apiKey, workflowId, vendorData, kind
     throw new ApiError("Could not reach the verification service. Try again shortly.", 503);
   }
   if (session.session_kind !== kind || session.workflow_id !== workflowId || session.vendor_data !== vendorData ||
+      !matchesDiditSessionEnvironment(session.environment, Boolean(sessionId) || session.status === "Approved") ||
       (sessionId && session.session_id !== sessionId) || (kind === "user" && session.status === "Awaiting User")) {
     throw new ApiError("Could not confirm this verification session.", 503);
   }

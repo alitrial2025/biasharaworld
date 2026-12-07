@@ -1,37 +1,85 @@
-import {admin,identity,fail,json,ApiError} from '@/lib/backend/server';
-import {shopRecord} from '@/lib/backend/shop';
-import {merchantSettlementCode} from '@/lib/backend/payments/customer-orders';
-import {checkoutChannels,paystackConfig} from '@/lib/backend/payments/paystack';
-import {paymentMethods} from '@/lib/payment-methods';
-import {merchantVerificationStatus} from '@/lib/backend/merchant-verification';
-import {orderProgress} from '@/lib/order-progress';
-import {invoiceBalance} from '@/lib/operations';
-export const dynamic='force-dynamic';
-export async function GET(request:Request,{params}:{params:Promise<{slug:string}>}){
- try {
-  const user=await identity(request);if(!user.email_confirmed_at)throw new ApiError('Confirm your email to see your records.',403);
-  const {id,state}=await shopRecord((await params).slug,false);
-  const owned=await admin().from('customer_order_access').select('order_id').eq('business_id',id).eq('user_id',user.id);
-  if(owned.error)throw new ApiError('Could not load your orders.',503);
-  const [settlement, attempts] = await Promise.all([
-   paystackConfig() ? merchantVerificationStatus(id).then(status => status === 'verified' ? merchantSettlementCode(id) : null).catch(() => null) : null,
-   admin().from('customer_order_payments').select('order_id,paid_at').eq('business_id',id).eq('user_id',user.id),
-  ]);
-  const ownedOrders=new Set(owned.data.map(order=>order.order_id));
-  const pending=new Set((attempts.data??[]).filter(payment=>!payment.paid_at).map(payment=>payment.order_id));
-  const pendingOption=settlement?'pending':'suspended';
-  const newPaymentOption=settlement?'available':null;
-  const customer=state.customers.find(c=>c.email.toLowerCase()===(user.email||'').toLowerCase());
-  // IDs in the route never grant access. Only a verified email or recorded order ownership does.
-  const orders=state.operations.deliveries.filter(o=>ownedOrders.has(o.id)||(customer&&o.customer===customer.name)).map(order=>({
-   ...order, ...orderProgress(order), onlinePayment: !order.paid && ownedOrders.has(order.id) && order.status==='Delivered' && order.total>0
-      ? pending.has(order.id) ? pendingOption : newPaymentOption : null,
-  }));
-  const documents=customer?state.operations.documents.filter(d=>d.customer===customer.name&&d.status!=='Draft')
-   .map(doc=>({id:doc.id,kind:doc.kind,total:doc.total,status:doc.status,due:doc.due,outstanding:doc.kind==='Invoice'?invoiceBalance(doc):null})):[];
-  const preferences=customer||ownedOrders.size?await admin().from('customer_marketing_events').select('email_opt_in')
-   .eq('business_id',id).eq('customer_user',user.id).order('recorded_at',{ascending:false}).order('id',{ascending:false}).limit(1).maybeSingle():null;
-  const emailOptIn=preferences&&!preferences.error?(preferences.data?.email_opt_in??false):null;
-  return json({business:state.profile.business,customer:customer?.name||user.user_metadata?.name||'Customer',balance:customer?.balance||0,points:customer?state.operations.loyalty[customer.name]||0:0,orders,checkoutMethods:settlement?checkoutChannels().map(channel=>paymentMethods[channel]):[],documents,emailOptIn});
- }catch(e){return fail(e)}
+import { admin, ApiError, fail, identity, json } from "@/lib/backend/server";
+import { shopRecord } from "@/lib/backend/shop";
+import { merchantSettlementCode } from "@/lib/backend/payments/customer-orders";
+import { checkoutChannels, paystackConfig } from "@/lib/backend/payments/paystack";
+import { paymentMethods } from "@/lib/payment-methods";
+import { merchantVerificationStatus } from "@/lib/backend/merchant-verification";
+import { orderProgress } from "@/lib/order-progress";
+import { invoiceBalance } from "@/lib/operations";
+import type { DirectPaymentMethod } from "@/lib/direct-payments";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  try {
+    const user = await identity(request);
+    if (!user.email || !user.email_confirmed_at) {
+      throw new ApiError("Confirm your email to see your records.", 403);
+    }
+    const { id, state } = await shopRecord((await params).slug, false);
+    const db = admin();
+    const email = user.email.toLowerCase();
+    const customer = state.customers.find((record) => record.email.toLowerCase() === email);
+    const legacyCustomer = customer && !state.customers.some(
+      (record) => record.id !== customer.id && record.name === customer.name,
+    ) ? customer : undefined;
+    const deliveries = state.operations.deliveries;
+    const legacyOrders = new Set(legacyCustomer
+      ? deliveries.filter((order) => order.customer === legacyCustomer.name).map((order) => order.id)
+      : []);
+    // A verified legacy customer can see unassigned records. Recorded buyer ownership takes priority.
+    const access = await db.rpc("customer_portal_order_access", {
+      target_business: id, buyer: user.id, legacy_orders: [...legacyOrders],
+    });
+    if (access.error || !access.data) throw new ApiError("Could not load your orders.", 503);
+    const ownedOrders = new Set<number>(access.data.owned);
+    const assignedElsewhere = new Set<number>(access.data.assigned_elsewhere);
+    const eligibleOrders = new Set(deliveries.filter(
+      (order) => ownedOrders.has(order.id) && order.status === "Delivered" && !order.paid && order.total > 0,
+    ).map((order) => order.id));
+
+    const verified = eligibleOrders.size > 0 &&
+      await merchantVerificationStatus(id).then((status) => status === "verified").catch(() => false);
+    const pending = new Set<number>(access.data.pending_payments);
+    const methods: DirectPaymentMethod[] = verified ? access.data.direct_methods : [];
+    const settlement = verified && paystackConfig() && (!methods.length || pending.size)
+      ? await merchantSettlementCode(id).catch(() => null) : null;
+    const orders = deliveries.filter((order) =>
+      ownedOrders.has(order.id) || (legacyOrders.has(order.id) && !assignedElsewhere.has(order.id)),
+    ).map((order) => {
+      const eligible = eligibleOrders.has(order.id);
+      const paymentPending = pending.has(order.id);
+      return {
+        id: order.id,
+        status: order.status,
+        total: order.total,
+        paid: order.paid,
+        lines: order.lines.map(({ productId, name, quantity, unit, net }) => ({ productId, name, quantity, unit, net })),
+        ...orderProgress(order),
+        onlinePayment: eligible
+          ? paymentPending ? (settlement ? "pending" : "suspended") : (settlement && !methods.length ? "available" : null)
+          : null,
+        directPaymentMethods: eligible && !paymentPending ? methods : [],
+      };
+    });
+    const documents = legacyCustomer ? state.operations.documents
+      .filter((doc) => doc.customer === legacyCustomer.name && doc.status !== "Draft")
+      .map((doc) => ({
+        id: doc.id, kind: doc.kind, total: doc.total, status: doc.status, due: doc.due,
+        outstanding: doc.kind === "Invoice" ? invoiceBalance(doc) : null,
+      })) : [];
+    const preferences = customer || ownedOrders.size ? await db.from("customer_marketing_events").select("email_opt_in")
+      .eq("business_id", id).eq("customer_user", user.id).order("recorded_at", { ascending: false })
+      .order("id", { ascending: false }).limit(1).maybeSingle() : null;
+    return json({
+      business: state.profile.business,
+      customer: customer?.name || user.user_metadata?.name || "Customer",
+      balance: customer?.balance ?? 0,
+      points: legacyCustomer ? state.operations.loyalty[legacyCustomer.name] ?? 0 : 0,
+      orders,
+      checkoutMethods: settlement ? checkoutChannels().map((channel) => paymentMethods[channel]) : [],
+      documents,
+      emailOptIn: preferences && !preferences.error ? preferences.data?.email_opt_in ?? false : null,
+    });
+  } catch (error) { return fail(error); }
 }

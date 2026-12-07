@@ -1,6 +1,7 @@
 package com.biashara.app.ui
 
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,11 +27,14 @@ fun LivePaymentSettingsScreen(store: DemoStore, onBack: () -> Unit, onVerify: (c
     }
 
     Page {
-        PageTitle("Online payments", onBack = onBack)
-        AppText("Connect a Kenyan bank account for settlement from card and M-Pesa payments.")
+        PageTitle("Payment methods", onBack = onBack)
         if (backend == null || backend.role != "Owner") {
-            AppText("Ask the business owner to manage settlement.")
+            AppText("Ask the business owner to manage payment methods.")
         } else {
+            DirectPaymentSettings(backend)
+            AppText("Online checkout", style = MaterialTheme.typography.titleLarge)
+            AppText("Connect a Kenyan bank account for settlement from card and M-Pesa payments.")
+            AppText("Enabled direct methods take precedence for new payments.")
             val status = settlement?.optString("status")
             when (status) {
                 null -> if (backend.error.isBlank()) AppText("Checking settlement setup…")
@@ -59,7 +63,7 @@ fun LivePaymentSettingsScreen(store: DemoStore, onBack: () -> Unit, onVerify: (c
                 "pending", "connected" -> {
                     val current = settlement
                     AppText("${current?.optString("bankName")} · ending ${current?.optString("lastFour")}")
-                    AppText(if (status == "connected") "Customers can pay delivered orders by card or M-Pesa in My orders."
+                    AppText(if (status == "connected") "Your Paystack settlement account is verified."
                         else "Paystack must verify the account before customers can pay online.")
                 }
             }

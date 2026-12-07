@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, Field, PageHeading, SelectField } from "@/components/ui";
+import type { DirectPaymentMethod } from "@/lib/direct-payments";
 import { useDemo } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
+import { workspaceRequest } from "@/lib/workspace-request";
 
 type Settlement = {
   status: "unavailable" | "verification_required" | "unconnected" | "pending" | "connected";
@@ -24,6 +26,109 @@ async function settlementRequest(input?: { bankCode: string; accountNumber: stri
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || "Could not check settlement setup.");
   return result;
+}
+
+const directMethodTypes = [
+  { type: "mpesa_till", label: "M-Pesa Buy Goods", identifier: "Till number" },
+  { type: "mpesa_paybill", label: "M-Pesa Paybill", identifier: "Paybill number" },
+  { type: "bank_transfer", label: "Bank transfer", identifier: "Bank account number" },
+] as const;
+
+function DirectPaymentsPanel() {
+  const [methods, setMethods] = useState<DirectPaymentMethod[] | null>(null);
+  const [enabled, setEnabled] = useState<DirectPaymentMethod["type"][]>([]);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const pendingSave = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    workspaceRequest<{ methods: DirectPaymentMethod[] }>("/api/payments/direct", undefined, controller.signal)
+      .then(({ methods }) => {
+        if (controller.signal.aborted) return;
+        setEnabled(methods.map(({ type }) => type));
+        setMethods(methods);
+      })
+      .catch((failure: Error) => {
+        if (!controller.signal.aborted) setError(failure.message);
+      });
+    return () => controller.abort();
+  }, [loadAttempt]);
+  useEffect(() => () => pendingSave.current?.abort(), []);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pendingSave.current) return;
+    const fields = new FormData(event.currentTarget);
+    const field = (type: string, name: string) => String(fields.get(`${type}-${name}`) ?? "").trim();
+    const nextMethods: DirectPaymentMethod[] = enabled.map(type => {
+      const common = { recipient: field(type, "recipient"), number: field(type, "number") };
+      if (type === "mpesa_paybill") return { ...common, type, account: field(type, "account") };
+      if (type === "bank_transfer") return { ...common, type, bank: field(type, "bank") };
+      return { ...common, type };
+    });
+    setError("");
+    setSaved(false);
+    setSaving(true);
+    const controller = new AbortController();
+    pendingSave.current = controller;
+    try {
+      const result = await workspaceRequest<{ methods: DirectPaymentMethod[] }>("/api/payments/direct", { methods: nextMethods }, controller.signal);
+      if (!controller.signal.aborted) {
+        setMethods(result.methods);
+        setSaved(true);
+      }
+    } catch (failure) {
+      if (!controller.signal.aborted) {
+        setError(failure instanceof Error ? failure.message : "Could not save the payment methods.");
+      }
+    } finally {
+      pendingSave.current = null;
+      if (!controller.signal.aborted) setSaving(false);
+    }
+  }
+
+  return (
+    <section className="panel settings-panel" aria-labelledby="direct-payments-heading">
+      <h2 id="direct-payments-heading">Direct payments</h2>
+      <p>Choose where customers of your verified business can transfer payment for delivered orders. Check your account before recording a payment as received.</p>
+      {methods === null ? (
+        error ? <Button variant="secondary" onClick={() => { setError(""); setLoadAttempt(attempt => attempt + 1); }}>Retry</Button>
+          : <p role="status">Loading payment methods…</p>
+      ) : (
+        <form onSubmit={save}>
+          {directMethodTypes.map(({ type, label, identifier }) => {
+            const active = enabled.includes(type);
+            const method = methods.find(method => method.type === type);
+            return (
+              <div className="field" key={type}>
+                <label>
+                  <input type="checkbox" checked={active} disabled={saving} onChange={event => {
+                    const checked = event.currentTarget.checked;
+                    setEnabled(current => checked ? [...current, type] : current.filter(value => value !== type));
+                    setSaved(false);
+                  }} /> {label}
+                </label>
+                {active && (
+                  <div className="field" onChange={() => setSaved(false)}>
+                    <Field label={`${label} recipient name`} name={`${type}-recipient`} defaultValue={method?.recipient} autoComplete="off" maxLength={100} required disabled={saving} />
+                    {type === "bank_transfer" && <Field label="Bank name" name={`${type}-bank`} defaultValue={method?.type === type ? method.bank : ""} autoComplete="off" maxLength={100} required disabled={saving} />}
+                    <Field label={identifier} name={`${type}-number`} defaultValue={method?.number} inputMode="numeric" pattern={type === "bank_transfer" ? "[0-9]{6,24}" : "[0-9]{4,12}"} maxLength={type === "bank_transfer" ? 24 : 12} autoComplete="off" required disabled={saving} />
+                    {type === "mpesa_paybill" && <Field label="Paybill account reference" name={`${type}-account`} defaultValue={method?.type === type ? method.account : ""} autoComplete="off" maxLength={50} required disabled={saving} />}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          <Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save payment methods"}</Button>
+        </form>
+      )}
+      {saved && <p role="status">Direct payment methods saved.</p>}
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
 }
 
 export function PaymentSettingsPage() {
@@ -57,11 +162,13 @@ export function PaymentSettingsPage() {
 
   return (
     <>
-      <PageHeading title="Online payments" description="Connect a Kenyan bank account to receive settlement from card and M-Pesa payments.">
+      <PageHeading title="Receive payments" description="Set where customers pay for delivered orders.">
         {owner && <Button href="/dashboard/payment-activity" variant="secondary">Payment activity</Button>}
       </PageHeading>
+      {owner && <DirectPaymentsPanel key={businessId} />}
       <section className="panel settings-panel">
-        {!owner && <p>Ask the business owner to manage settlement.</p>}
+        <h2>Online checkout</h2>
+        {!owner && <p>Ask the business owner to manage payment methods and settlement.</p>}
         {owner && !settlement && !error && <p role="status">Checking settlement setup…</p>}
         {settlement?.status === "unavailable" && <p>Online payment setup is unavailable.</p>}
         {settlement?.status === "verification_required" && (
@@ -80,7 +187,7 @@ export function PaymentSettingsPage() {
         )}
         {settlement?.bankName && <p>{settlement.bankName} · ending {settlement.lastFour}</p>}
         {settlement?.status === "pending" && <p role="status">Paystack must verify the account before customers can pay online.</p>}
-        {settlement?.status === "connected" && <p role="status">Settlement account verified. Customers can pay delivered orders by card or M-Pesa.</p>}
+        {settlement?.status === "connected" && <p role="status">Settlement account verified. Card and M-Pesa checkout is offered for delivered orders when no direct payment methods are enabled.</p>}
         {owner && <Button variant="secondary" disabled={busy} onClick={() => void update()}>Check settlement status</Button>}
         {error && <p role="alert">{error}</p>}
       </section>
