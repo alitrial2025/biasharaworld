@@ -15,7 +15,7 @@ import {
   dailyActionPath,
   industryQueueMatcher,
 } from "@/lib/workspace-activity";
-import { Badge, Button, Field, SelectField } from "@/components/ui";
+import { Badge, Button, Field, PageHeading, SelectField } from "@/components/ui";
 import { BankCaseDecision } from "./bank-case-decision";
 import { TicketCamera } from "./ticket-camera";
 import {
@@ -324,16 +324,12 @@ function IndustryRecords({
 
   return (
     <div className="industry-page">
-      <div className="page-heading">
-        <div>
-          <h1>{industry.label}</h1>
-          {industry.id === "finance" && (
-            <p>
-              Managers submit cases. A different owner reviewer records the
-              decision with an authenticator code and a reason.
-            </p>
-          )}
-        </div>
+      <PageHeading
+        title={industry.label}
+        description={industry.id === "finance"
+          ? "Managers submit cases. A different owner reviewer records the decision with an authenticator code and a reason."
+          : undefined}
+      >
         <Button
           variant="secondary"
           onClick={() => {
@@ -344,7 +340,7 @@ function IndustryRecords({
         >
           Refresh
         </Button>
-      </div>
+      </PageHeading>
       {data?.manage &&
         ["entertainment", "real-estate"].includes(industry.id) && (
           <Link className="text-link" href="/dashboard/customer-access">
@@ -367,7 +363,7 @@ function IndustryRecords({
       {data?.scan &&
         (!data.manage || !moduleId || selectedModule.id === "tickets") && (
           <form
-            className="card industry-form"
+            className="panel industry-form workspace-stack"
             onSubmit={async (event) => {
               event.preventDefault();
               const form = event.currentTarget;
@@ -435,9 +431,9 @@ function IndustryRecords({
             ))}
           </nav>
           {selectedModule.id === "seats" && (
-            <details className="card industry-form">
+            <details className="panel industry-form">
               <summary>Add numbered seats</summary>
-              <form onSubmit={createSeats} className="industry-seat-form">
+              <form onSubmit={createSeats} className="industry-seat-form workspace-stack">
                 <p>Create up to 250 seats in one row, such as A-1 to A-50.</p>
                 <div className="industry-fields">
                   <SelectField
@@ -498,7 +494,7 @@ function IndustryRecords({
           )}
           {!matchQueue && !(industry.id === "finance" && role === "Owner") && (
             <form
-              className="card industry-form"
+              className="panel industry-form workspace-stack"
               key={selectedModule.id}
               onSubmit={create}
             >
@@ -592,7 +588,7 @@ function IndustryRecords({
           <div className="industry-records">
             {!matches.length && <p className="muted">No matching records.</p>}
             {matches.slice(0, limit).map((record) => (
-              <article className="card industry-record" key={record.id}>
+              <article className="panel industry-record workspace-stack" key={record.id}>
                 <header>
                   <h3>{record.name}</h3>
                   <Badge tone="gray">
@@ -750,7 +746,7 @@ function IndustryRecords({
                 ) : (
                   next?.record.id === record.id && (
                     <form
-                      className="industry-form"
+                      className="workspace-stack"
                       onSubmit={async (event) => {
                         event.preventDefault();
                         const reference = String(

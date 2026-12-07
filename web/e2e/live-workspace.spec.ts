@@ -100,6 +100,36 @@ test('owners can reach the supplier, import and reconciliation workflows', async
  await expect(page.getByRole('heading', { name: 'Settlement reconciliation' })).toBeVisible();
  await expect(page.getByText('No statement matches in this view.')).toBeVisible();
 });
+test('workspace actions and CSV import fit a narrow phone', async ({ page }) => {
+ await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: storageKey, value: JSON.stringify(session) });
+ await page.setViewportSize({ width: 320, height: 844 });
+ const noHorizontalOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+ for (const [section, action] of [['customers', 'Add customer'], ['reports', 'Financial overview']] as const) {
+  await page.goto('/dashboard/' + section);
+  const control = page.locator('.heading-actions').getByRole(section === 'reports' ? 'link' : 'button', { name: action });
+  await expect(control).toBeInViewport();
+  expect(await noHorizontalOverflow()).toBe(true);
+ }
+
+ await page.goto('/dashboard/imports');
+ const csvText = page.getByLabel('CSV text', { exact: true });
+ await expect(csvText).toBeVisible();
+ expect(await noHorizontalOverflow()).toBe(true);
+ const download = page.waitForEvent('download');
+ await page.getByRole('button', { name: 'Download CSV template' }).click();
+ expect((await download).suggestedFilename()).toBe('import-products.csv');
+ const csv = 'name,sku,category,unit,price_kes,cost_kes,opening_stock,reorder_level\nPhone layout stock,LAYOUT-STOCK,Groceries,Pack,10,7,3,1';
+ await page.getByLabel('CSV file', { exact: true }).setInputFiles({
+  name: 'opening-stock.csv',
+  mimeType: 'text/csv',
+  buffer: Buffer.from(csv),
+ });
+ await expect(csvText).toHaveValue(csv);
+ await page.getByRole('button', { name: 'Import records', exact: true }).click();
+ await expect(page.getByRole('status').filter({ hasText: /Imported 1/ })).toBeVisible();
+ await expect(csvText).toHaveValue('');
+});
 test('owners can save a service and find customer support notes', async ({ page }) => {
  await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: storageKey, value: JSON.stringify(session) });
  await page.goto('/dashboard/settings');

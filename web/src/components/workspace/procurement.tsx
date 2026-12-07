@@ -24,6 +24,7 @@ import {
   PageHeading,
   ProductArt,
   SearchField,
+  SelectField,
   StatCard,
   Tabs,
   useToast,
@@ -60,10 +61,10 @@ export function SuppliersPage() {
         >
           <T>Your purchase orders</T>
         </Button>
+        {canManage && <Button href="/dashboard/supplier-network" variant="secondary">Supplier network</Button>}
+        {canManage && <Button onClick={() => { setError(""); setAdding(true); }}>Add supplier</Button>}
       </PageHeading>
-      {canManage && <Button href="/dashboard/supplier-network" variant="secondary">Supplier network</Button>}
-      {canManage && <Button onClick={() => { setError(""); setAdding(true); }}>Add supplier</Button>}
-      {canManage && adding && <section className="panel"><h2>Your supplier</h2>{error && <p role="alert">{error}</p>}<form onSubmit={async (event) => {
+      {canManage && adding && <section className="panel settings-panel supplier-editor"><h2>Your supplier</h2>{error && <p role="alert">{error}</p>}<form className="workspace-stack" onSubmit={async (event) => {
         event.preventDefault();
         setError("");
         const form = new FormData(event.currentTarget);
@@ -82,14 +83,18 @@ export function SuppliersPage() {
           setError(error instanceof Error ? error.message : "Could not save supplier.");
         }
       }}>
-        <Field label="Supplier name" name="name" required />
-        <Field label="Category" name="category" defaultValue="Groceries" required />
-        <Field label="Notes" name="description" />
-        <Field label="Delivery terms" name="delivery" />
-        <Field label="Minimum order (KES)" name="minimum" type="number" min={0} step="0.01" defaultValue={0} required />
-        <Field label="Delivery fee (KES)" name="deliveryFee" type="number" min={0} step="0.01" defaultValue={0} required />
-        <Button type="submit" disabled={store.busy}>Save supplier</Button>
-        <Button variant="secondary" onClick={() => setAdding(false)}>Cancel</Button>
+        <div className="form-grid">
+          <Field label="Supplier name" name="name" required />
+          <Field label="Category" name="category" defaultValue="Groceries" required />
+          <Field label="Notes" name="description" />
+          <Field label="Delivery terms" name="delivery" />
+          <Field label="Minimum order (KES)" name="minimum" type="number" min={0} step="0.01" defaultValue={0} required />
+          <Field label="Delivery fee (KES)" name="deliveryFee" type="number" min={0} step="0.01" defaultValue={0} required />
+        </div>
+        <div className="button-row">
+          <Button type="submit" disabled={store.busy}>Save supplier</Button>
+          <Button variant="secondary" onClick={() => setAdding(false)}>Cancel</Button>
+        </div>
       </form></section>}
       <div className="supplier-intro">
         <div>
@@ -241,7 +246,6 @@ export function SupplierDetailPage({ id }: { id: string }) {
         <ArrowLeft size={15} />
         <T>Back to suppliers</T>
       </Link>
-      {canManage && <section className="panel"><h2>Record a supplier quote</h2><form onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await store.saveRecord({type:'supplierQuote',id,productId:Number(f.get('product')),cost:Number(f.get('cost'))});toast('Quote saved.')}catch(e){toast(e instanceof Error?e.message:'Quote could not be saved.','info')}}}><label>Product<select name="product" required>{stockItems.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><Field label="Quoted unit cost (KES)" name="cost" type="number" min={0} step="0.01" required/><Button type="submit" disabled={!stockItems.length || store.busy}>Save quote</Button></form><p>Orders use the recorded product cost where you have no supplier quote.</p></section>}
       <div className="supplier-detail-hero">
         <Avatar name={supplier.initial} color={supplier.color} />
         <div>
@@ -259,6 +263,37 @@ export function SupplierDetailPage({ id }: { id: string }) {
           <T>Review order ·</T> <T>{lines.length}</T>
         </Button>}
       </div>
+      {canManage && (
+        <section className="panel settings-panel supplier-editor">
+          <h2>Record a supplier quote</h2>
+          <p>Orders use the recorded product cost where you have no supplier quote.</p>
+          <form className="workspace-stack" onSubmit={async (event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            try {
+              await store.saveRecord({
+                type: "supplierQuote",
+                id,
+                productId: Number(form.get("product")),
+                cost: Number(form.get("cost")),
+              });
+              toast("Quote saved.");
+            } catch (failure) {
+              toast(failure instanceof Error ? failure.message : "Quote could not be saved.", "info");
+            }
+          }}>
+            <div className="form-grid">
+              <SelectField label="Product" name="product" required disabled={!stockItems.length}>
+                {stockItems.map((product) => (
+                  <option key={product.id} value={product.id}>{product.name}</option>
+                ))}
+              </SelectField>
+              <Field label="Quoted unit cost (KES)" name="cost" type="number" min={0} step="0.01" required />
+            </div>
+            <Button type="submit" disabled={!stockItems.length || store.busy}>Save quote</Button>
+          </form>
+        </section>
+      )}
       <div className="procurement-layout">
         <section className="panel">
           <div className="panel-heading">

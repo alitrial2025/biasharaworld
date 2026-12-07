@@ -75,12 +75,13 @@ export function ServiceBookingsPage({
       <PageHeading
         title="Services and bookings"
         description="Set your service prices and durations, schedule a team member, and track work to completion."
-      />
-      {industryFor(state.profile.type).id === "services" && (
-        <Link className="text-link" href="/dashboard/customer-access">
-          Public appointments
-        </Link>
-      )}
+      >
+        {industryFor(state.profile.type).id === "services" && (
+          <Button href="/dashboard/customer-access" variant="secondary">
+            Public appointments
+          </Button>
+        )}
+      </PageHeading>
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
       <section className="panel settings-panel">
@@ -278,7 +279,7 @@ export function ServiceBookingsPage({
           <p>{todayOnly ? "No open bookings today." : "No bookings yet."}</p>
         )}
         {bookings.slice(0, limit).map((item) => (
-          <article className="panel" key={item.id}>
+          <article className="panel workspace-stack booking-record" key={item.id}>
             <h3>{item.serviceName}</h3>
             <p>
               {kenya.format(new Date(item.startsAt))} · {item.duration} min ·{" "}

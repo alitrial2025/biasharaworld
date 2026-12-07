@@ -95,24 +95,37 @@ internal fun LiveIndustryHome(
     val summary = rememberIndustrySummary(store.backend, industry.id, role, actions?.any { it.queue != null } == true, retry)
     val uri = LocalUriHandler.current
     Page {
-        Eyebrow(industry.label)
-        PageTitle("Hi ${store.ownerName.substringBefore(' ')}", store.businessName)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Eyebrow(industry.label)
+            PageTitle("Hi ${store.ownerName.substringBefore(' ')}", store.businessName)
+        }
         if (actions != null) {
-            AppText("Daily work", style = MaterialTheme.typography.titleLarge)
-            AppText(if (industry.modules.isNotEmpty() || industry.id == "services") "All branches"
-                else store.operations.branchName, color = Muted)
-            actions.forEach { action ->
-                OutlinedButton(
-                    onClick = { open(action.destination, action.module) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    shape = MaterialTheme.shapes.medium,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        AppText(action.label, modifier = Modifier.weight(1f))
-                        val count = action.queue?.let { summary.count(it.module) }
-                            ?: action.metric?.let { store.activityCount(it) }
-                        count?.let { AppText(it.toString()) }
-                        AppIcon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(17.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    AppText("Daily work", style = MaterialTheme.typography.titleLarge)
+                    AppText(
+                        if (industry.modules.isNotEmpty() || industry.id == "services") "All branches"
+                        else store.operations.branchName,
+                        color = Muted,
+                    )
+                }
+                actions.forEach { action ->
+                    OutlinedButton(
+                        onClick = { open(action.destination, action.module) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        shape = MaterialTheme.shapes.medium,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            AppText(action.label, modifier = Modifier.weight(1f))
+                            val count = action.queue?.let { summary.count(it.module) }
+                                ?: action.metric?.let { store.activityCount(it) }
+                            count?.let { AppText(it.toString()) }
+                            AppIcon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(17.dp))
+                        }
                     }
                 }
             }

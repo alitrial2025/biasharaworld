@@ -3107,8 +3107,8 @@ body {
 .sector-picker {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
-  gap: 10px;
-  margin-bottom: 20px;
+  gap: var(--workspace-field-gap);
+  margin-block-end: var(--workspace-section-gap);
 }
 .sector-option {
   display: flex;
@@ -3118,6 +3118,7 @@ body {
   padding: 12px 15px;
   text-align: start;
   font-weight: 650;
+  overflow-wrap: anywhere;
 }
 .sector-option svg {
   flex: 0 0 auto;
@@ -3130,9 +3131,10 @@ body {
 .sector-form,
 .sector-list {
   display: grid;
-  gap: 16px;
-  padding: clamp(16px, 3vw, 26px);
-  margin-bottom: 20px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--workspace-field-gap);
+  padding: var(--workspace-panel-inset);
+  margin-block-end: var(--workspace-section-gap);
 }
 .sector-form h2,
 .sector-list h2 {
@@ -3150,7 +3152,15 @@ body {
 .sector-form-fields {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: 12px;
+  gap: var(--workspace-field-gap);
+}
+.sector-form-fields > .field,
+.sector-record-fields > .field,
+.sector-item-actions > .field {
+  margin-block-end: 0;
+}
+.sector-form form > .button-row {
+  margin-block-start: var(--workspace-field-gap);
 }
 .sector-form-fields .input {
   min-width: 0;
@@ -3179,6 +3189,18 @@ body {
   color: var(--muted);
 }
 @media (max-width: 540px) {
+  .sector-picker {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .sector-option {
+    gap: 8px;
+    min-block-size: 52px;
+    padding: 8px 10px;
+  }
+  .sector-option svg {
+    inline-size: 18px;
+  }
   .sector-form-fields,
   .sector-items li {
     grid-template-columns: minmax(0, 1fr);

@@ -91,20 +91,20 @@ function DirectPaymentsPanel() {
   }
 
   return (
-    <section className="panel settings-panel" aria-labelledby="direct-payments-heading">
+    <section className="panel settings-panel workspace-stack" aria-labelledby="direct-payments-heading">
       <h2 id="direct-payments-heading">Direct payments</h2>
       <p>Choose where customers of your verified business can transfer payment for delivered orders. Check your account before recording a payment as received.</p>
       {methods === null ? (
         error ? <Button variant="secondary" onClick={() => { setError(""); setLoadAttempt(attempt => attempt + 1); }}>Retry</Button>
           : <p role="status">Loading payment methods…</p>
       ) : (
-        <form onSubmit={save}>
+        <form className="workspace-stack" onSubmit={save}>
           {directMethodTypes.map(({ type, label, identifier }) => {
             const active = enabled.includes(type);
             const method = methods.find(method => method.type === type);
             return (
-              <div className="field" key={type}>
-                <label>
+              <div className="payment-method-fields workspace-stack" key={type}>
+                <label className="payment-method-toggle">
                   <input type="checkbox" checked={active} disabled={saving} onChange={event => {
                     const checked = event.currentTarget.checked;
                     setEnabled(current => checked ? [...current, type] : current.filter(value => value !== type));
@@ -112,7 +112,7 @@ function DirectPaymentsPanel() {
                   }} /> {label}
                 </label>
                 {active && (
-                  <div className="field" onChange={() => setSaved(false)}>
+                  <div className="workspace-stack" onChange={() => setSaved(false)}>
                     <Field label={`${label} recipient name`} name={`${type}-recipient`} defaultValue={method?.recipient} autoComplete="off" maxLength={100} required disabled={saving} />
                     {type === "bank_transfer" && <Field label="Bank name" name={`${type}-bank`} defaultValue={method?.type === type ? method.bank : ""} autoComplete="off" maxLength={100} required disabled={saving} />}
                     <Field label={identifier} name={`${type}-number`} defaultValue={method?.number} inputMode="numeric" pattern={type === "bank_transfer" ? "[0-9]{6,24}" : "[0-9]{4,12}"} maxLength={type === "bank_transfer" ? 24 : 12} autoComplete="off" required disabled={saving} />

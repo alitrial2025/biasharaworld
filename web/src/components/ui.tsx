@@ -205,6 +205,7 @@ export function SelectField({
   label,
   name,
   required,
+  disabled,
   children,
   defaultValue,
   value,
@@ -213,6 +214,7 @@ export function SelectField({
   label: string;
   name?: string;
   required?: boolean;
+  disabled?: boolean;
   children: ReactNode;
   defaultValue?: string;
   value?: string;
@@ -230,6 +232,7 @@ export function SelectField({
           id={id}
           name={name}
           required={required}
+          disabled={disabled}
           defaultValue={defaultValue}
           value={value}
           onChange={(e) => onChange?.(e.target.value)}
