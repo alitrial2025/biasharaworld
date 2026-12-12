@@ -72,9 +72,8 @@ export function ExpensesPage() {
   return (
     <>
       <PageHeading
-        eyebrow="THE LITTLE THINGS ADD UP"
-        title="Keep your spending in sight."
-        description="From transport to electricity. Give every business expense a place."
+        title="Expenses"
+        description="Record business costs and review spending by category."
       >
         <Button
           variant="secondary"
@@ -116,7 +115,7 @@ export function ExpensesPage() {
       <section className="panel">
         <div className="table-toolbar">
           <h2>
-            <T>Every little outlay.</T>
+            <T>Expense history</T>
           </h2>
           <SearchField
             value={query}
@@ -205,7 +204,7 @@ export function ExpensesPage() {
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title="Give that expense a place."
+        title="Add expense"
         description="Add a business cost to your records."
       >
         <form onSubmit={add}>
@@ -274,7 +273,7 @@ export function ExpensesPage() {
         open={remove !== null}
         onClose={() => setRemove(null)}
         title="Remove this expense?"
-        description="The sample expense total will update."
+        description="Your expense total will update."
       >
         <div className="modal-actions">
           <Button variant="secondary" onClick={() => setRemove(null)}>
@@ -340,9 +339,8 @@ export function ReportsPage() {
   return (
     <>
       <PageHeading
-        eyebrow="SEE THE BIGGER PICTURE"
-        title="A clearer view. A smarter next step."
-        description="Make a little space to look back, so you can move forward."
+        title="Business reports"
+        description="Review sales, costs and profit for a selected period."
       >
         <Button
           variant="secondary"
@@ -667,9 +665,8 @@ export function FinancingPage() {
   return (
     <>
       <PageHeading
-        eyebrow="MAKE ROOM FOR YOUR NEXT BIG THING"
-        title="Small steps. Bigger possibilities."
-        description="Explore what business funding could look like, when the time is right."
+        title="Business financing"
+        description="Preview funding options. Applications are not open yet."
       />
       <section className="financing-panel panel">
         <div className="financing-art">
@@ -685,15 +682,11 @@ export function FinancingPage() {
             <T>PLANNED FEATURE</T>
           </Badge>
           <h2>
-            <T>A little support for</T>
-            <br />
-            <T>your next chapter.</T>
+            <T>Funding based on your trading history</T>
           </h2>
           <p>
             <T>
-              More stock. A fresh sign. Your next branch. We’re exploring a
-              simpler way for businesses to discover funding options based on
-              their trading history.
+              We’re exploring options for businesses that need to buy stock or expand to another location.
             </T>
           </p>
           <CheckList
@@ -745,7 +738,7 @@ export function FinancingPage() {
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title="A possibility we’re still growing."
+        title="Funding is coming soon"
         description="Funding is a planned feature. This preview does not assess eligibility, collect financial documents, or submit a loan application."
       >
         <div className="success-state">
@@ -755,7 +748,7 @@ export function FinancingPage() {
           </h3>
           <p>
             <T>
-              Your reports are a useful place to explore sales, expenses
+              Your reports show sales, expenses
               and stock before planning your next step.
             </T>
           </p>
@@ -793,9 +786,8 @@ export function SettingsPage() {
   return (
     <>
       <PageHeading
-        eyebrow="MAKE YOURSELF AT HOME"
-        title="Your business. Your way."
-        description="The details, preferences and little things that make it yours."
+        title="Settings"
+        description="Manage your business profile and workspace preferences."
       />
       <div className="settings-extra-links">
         {store.workspace && ["Owner", "Manager"].includes(store.workspace.role) && (
@@ -851,13 +843,13 @@ export function SettingsPage() {
                 <div className="panel-heading">
                   <div>
                     <h2>
-                      <T>A little about your business.</T>
+                      <T>Business profile</T>
                     </h2>
                     <p>
                       <T>These details are saved to your business.</T>
                     </p>
                   </div>
-                  <Avatar name={state.profile.name} photo />
+                  <Avatar name={state.profile.name} />
                 </div>
                 <form onSubmit={save} key={state.profile.email}>
                   <div className="form-grid">
@@ -922,7 +914,7 @@ export function SettingsPage() {
                 <div className="panel-heading">
                   <div>
                     <h2>
-                      <T>A little nudge, at the right time.</T>
+                      <T>Notification preferences</T>
                     </h2>
                     <p>
                       <T>
@@ -953,7 +945,7 @@ export function SettingsPage() {
                     [
                       "weeklyReport",
                       "Weekly business report",
-                      "Make a little time for the bigger picture.",
+                      "Review sales and expenses.",
                     ],
                   ].map(([key, title, desc]) => (
                     <div className="notification-setting" key={key}>

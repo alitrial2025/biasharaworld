@@ -2,8 +2,11 @@
 import { LiveSync } from "@/components/live-sync";
 import { T } from "@/components/locale";
 import Link from "next/link";
-import { PageHeading, Badge, Button } from "@/components/ui";
-import { features, ToolsHub } from "./common";
+import { Button, PageHeading } from "@/components/ui";
+import { features } from "./common";
+import { WorkspaceLinks } from "@/components/workspace/shell";
+import { industryFor } from "@/lib/industries";
+import { useDemo } from "@/lib/store";
 import {
   AdvancedCheckout,
   ScannerTool,
@@ -52,6 +55,23 @@ const screens: Record<string, React.ComponentType> = {
   preferences: PreferencesTool,
 };
 export const toolSlugs = ["tools", ...Object.keys(screens)];
+function ToolsHub() {
+  const { state, store } = useDemo();
+  const industry = industryFor(state.profile.type);
+  return (
+    <>
+      <PageHeading title="Workspace tools" eyebrow={industry.label}>
+        {["Owner", "Manager"].includes(store.workspace?.role ?? "") && (
+          <Button href="/dashboard/industries" variant="secondary">
+            <T>Industry workflows</T>
+          </Button>
+        )}
+      </PageHeading>
+      <WorkspaceLinks includeIndustry />
+    </>
+  );
+}
+
 export function ToolPage({ slug }: { slug: string }) {
   if (slug === "tools") return <ToolsHub />;
   const feature = features.find((f) => f.slug === slug)!;
@@ -59,20 +79,9 @@ export function ToolPage({ slug }: { slug: string }) {
   return (
     <>
       <Link className="back-link" href="/dashboard/tools">
-        <T>← All business tools</T>
+        <T>← Workspace tools</T>
       </Link>
-      <PageHeading
-        eyebrow={`${feature.group.toUpperCase()} · A LITTLE MORE POSSIBLE`}
-        title={feature.title}
-        description={feature.description}
-      >
-        <Badge tone={feature.tone}>
-          <T>Feature</T> <T>{String(feature.id).padStart(2, "0")}</T>
-        </Badge>
-        <Button href="/dashboard/tools" variant="secondary">
-          <T>Explore all tools</T>
-        </Button>
-      </PageHeading>
+      <PageHeading title={feature.title} description={feature.description} />
       <View />
     </>
   );

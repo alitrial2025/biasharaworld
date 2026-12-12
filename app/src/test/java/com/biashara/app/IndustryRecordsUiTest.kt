@@ -1,6 +1,11 @@
 package com.biashara.app
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.mutableStateOf
+import com.biashara.app.data.DemoStore
+import com.biashara.app.ui.BiasharaTheme
+import com.biashara.app.ui.LiveIndustryHome
+import com.biashara.app.ui.rememberIndustryCatalog
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
@@ -24,6 +29,31 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], qualifiers = "w393dp-h852dp-xhdpi")
 class IndustryRecordsUiTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun homeShowsDailyWorkForTheCurrentIndustryAndRole() {
+        val store = DemoStore(real = true)
+        val industry = mutableStateOf("retail")
+        val role = mutableStateOf("Cashier")
+        compose.setContent {
+            BiasharaTheme {
+                val catalog = rememberIndustryCatalog()
+                LiveIndustryHome(store, catalog, catalog.industry(industry.value), role.value) { _, _ -> }
+            }
+        }
+        compose.onNodeWithText("Record a sale").assertIsDisplayed()
+        compose.onNodeWithText("Cash register").assertIsDisplayed()
+        compose.onNodeWithText("Shop builder").assertDoesNotExist()
+        compose.runOnIdle {
+            industry.value = "online"
+            role.value = "Viewer"
+        }
+        compose.onNodeWithText("Orders in fulfilment").assertIsDisplayed()
+        compose.onNodeWithText("Cash register").assertDoesNotExist()
+        compose.onNodeWithText("Shop builder").assertDoesNotExist()
+        compose.runOnIdle { role.value = "Owner" }
+        compose.onNodeWithText("Shop builder").assertIsDisplayed()
+    }
 
     @Test
     fun managerSeesWorkSummaryAndCanLoadMoreRecords() {

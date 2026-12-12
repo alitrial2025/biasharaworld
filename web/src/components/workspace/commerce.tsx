@@ -57,9 +57,8 @@ export function SalesPage() {
   return (
     <>
       <PageHeading
-        eyebrow="EVERY SALE IS A STEP FORWARD"
         title="Your sales"
-        description="From the first customer to the last receipt. All in one place."
+        description="Find receipts by customer or payment method."
       >
         <Button
           variant="secondary"
@@ -366,14 +365,7 @@ export function NewSalePage() {
         <ArrowLeft size={15} />
         <T>Back to sales</T>
       </Link>
-      <PageHeading
-        title="A good day starts with a sale."
-        description="Quick checkout. Clear records. One less thing to juggle."
-      >
-        <Badge>
-          <T>Record a sale</T>
-        </Badge>
-      </PageHeading>
+      <PageHeading title="New sale" description="Select products or scan a barcode to start a sale." />
       <div className="pos-layout">
         <section className="panel pos-catalog">
           <div className="pos-search">
@@ -487,8 +479,8 @@ export function NewSalePage() {
               {!lines.length ? (
                 <EmptyState
                   icon={ShoppingBag}
-                  title="A little room for good things."
-                  description="Choose products on the left to start your sale."
+                  title="Your basket is empty"
+                  description="Select a product to add it here."
                 />
               ) : (
                 lines.map((p) => (
@@ -586,7 +578,7 @@ export function NewSalePage() {
             <T>Record received payment</T>
           </Button>
           <p className="quiet-note centered">
-            <T>No payment request is sent. Sample stock will update.</T>
+            <T>Recording a sale updates stock. No payment request is sent.</T>
           </p>
         </aside>
       </div>
@@ -654,9 +646,8 @@ export function InventoryPage({
   return (
     <>
       <PageHeading
-        eyebrow="A PLACE FOR EVERYTHING"
-        title="Know your shelves."
-        description="The right products. The right quantities. A little more peace of mind."
+        title="Inventory"
+        description="Track stock levels, prices and reorder points."
       >
         <Button
           variant="secondary"
@@ -702,18 +693,18 @@ export function InventoryPage({
       </PageHeading>
       <div className="stats-grid three-stats">
         <StatCard
-          label="Products on your shelves"
+          label="Products"
           value={String(state.products.length)}
           icon={Package}
         />
         <StatCard
-          label="Stock value · at cost"
+          label="Stock at cost"
           value={`KES ${money(value)}`}
           tone="blue"
           icon={Wallet}
         />
         <StatCard
-          label="Need a little attention"
+          label="Low stock"
           value={String(
             state.products.filter((p) => p.stock <= p.reorder).length,
           )}
@@ -834,7 +825,7 @@ export function InventoryPage({
           {!rows.length && (
             <EmptyState
               icon={Package}
-              title="A clear shelf, for now."
+              title="No products found"
               description="Try another search or add your next product."
             />
           )}

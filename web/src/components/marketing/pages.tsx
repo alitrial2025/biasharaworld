@@ -79,9 +79,9 @@ export function FeaturesPage() {
   return (
     <>
       <PageIntro
-        eyebrow="THE EVERYDAY, CONNECTED"
-        title="A little less juggling. A lot more clarity."
-        text="The tools you need to run your business, with room for everything it can become."
+        eyebrow="FEATURES"
+        title="From the till to the stockroom"
+        text="See how checkout, stock counts and daily reports work together."
       >
         <Button href="/dashboard" arrow>
           <T>Explore the workspace</T>
@@ -103,22 +103,22 @@ export function FeaturesPage() {
           {
             id: "sales",
             eyebrow: "SELL WITH CONFIDENCE",
-            title: "Keep the line moving.\nKeep the details clear.",
-            text: "Find a product, build a basket and review a payment method in a few simple steps. Recorded sales update stock and appear in your sales history.",
+            title: "Record a sale at the till",
+            text: "Find a product, build a basket and review a payment method in a few simple steps. Every completed sale updates stock and appears in your sales history.",
             checks: [
-              "Cash, card and M-Pesa checkout previews",
+              "Cash, card and M-Pesa payment records",
               "Searchable transactions and clear receipts",
               "Downloadable CSV sales exports",
             ],
-            image: "app-dashboard",
+            image: "app-sale",
             icon: ShoppingBag,
             tone: "mint",
           },
           {
             id: "stock",
             eyebrow: "A WELL-STOCKED BUSINESS",
-            title: "Know what you have.\nSee what you need.",
-            text: "Move from guesswork to a clear catalogue. Track quantities, selling prices, costs and reorder points, all in one place.",
+            title: "Check stock before you reorder",
+            text: "Search your catalogue for quantities, selling prices, costs and reorder points.",
             checks: [
               "Search, filter and organise your catalogue",
               "Low-stock and out-of-stock views",
@@ -131,36 +131,36 @@ export function FeaturesPage() {
           {
             id: "money",
             eyebrow: "EVERY SHILLING COUNTS",
-            title: "See where your\nmoney is going.",
-            text: "The small expenses matter, too. Keep transport, utilities and supplies beside the bigger picture of your sales and customer balances.",
+            title: "Track costs and profit",
+            text: "See how transport, utilities and supplies affect your profit. Compare expenses with sales over time.",
             checks: [
               "A simple expense ledger with categories",
               "Customer credit and repayments",
               "Sales, profit and expense report previews",
             ],
-            image: "app-dashboard",
+            image: "app-reports",
             icon: Wallet,
             tone: "sand",
           },
           {
             id: "people",
             eyebrow: "BETTER BUSINESS, TOGETHER",
-            title: "Make room for\nyour people.",
+            title: "Manage contacts and balances",
             text: "Keep your customers, suppliers and team organised. Prepare restock orders and give everyone a clearer view of the work ahead.",
             checks: [
               "Customer profiles and outstanding balances",
               "Supplier listings and purchase orders",
               "Web staff directory and role previews",
             ],
-            image: "app-inventory",
+            image: "app-customers",
             icon: Users,
             tone: "rose",
           },
           {
             id: "insights",
             eyebrow: "YOUR NEXT SMART MOVE",
-            title: "Turn good questions\ninto a clearer picture.",
-            text: "Explore sample trends and ask BiasharaAI about stock, sales or balances. A friendly starting point for understanding your business.",
+            title: "Ask about your business",
+            text: "Explore sample trends and ask BiasharaAI about stock, sales or balances.",
             checks: [
               "Readable sales and product performance charts",
               "A conversational assistant interface",
@@ -235,9 +235,9 @@ export const solutionData: Record<
   }
 > = {
   retail: {
-    title: "Small shop. Big possibilities.",
+    title: "Keep your counter moving",
     eyebrow: "FOR RETAIL SHOPS & DUKAS",
-    text: "Your shop is part of the neighbourhood. Keep everyday sales, familiar faces and well-stocked shelves in one simple workspace.",
+    text: "Record a sale, check a customer’s balance and see which products to restock before you close.",
     icon: Store,
     benefits: [
       "A quick checkout for your everyday products",
@@ -248,7 +248,7 @@ export const solutionData: Record<
     color: "mint",
   },
   minimarkets: {
-    title: "Busy shelves. A clearer day.",
+    title: "Keep track of every shelf",
     eyebrow: "FOR MINI MARKETS",
     text: "More products shouldn’t mean more guesswork. Keep a growing catalogue organised and your next move in sight.",
     icon: ShoppingBag,
@@ -261,25 +261,25 @@ export const solutionData: Record<
     color: "blue",
   },
   wholesale: {
-    title: "Bigger orders. Better organised.",
+    title: "Manage bulk orders",
     eyebrow: "FOR WHOLESALERS",
     text: "Bring stock, customers and purchasing into the same picture. Make room for bigger baskets and longer-term relationships.",
     icon: Truck,
     benefits: [
-      "Clear customer balances and sample repayments",
-      "Purchase order drafts and receiving previews",
+      "Customer balances and repayments",
+      "Purchase orders and goods receipts",
       "Inventory quantities and cost visibility",
       "Reports and exports on a larger screen",
     ],
     color: "sand",
   },
   services: {
-    title: "Your people. Your progress.",
+    title: "Keep bookings organised",
     eyebrow: "FOR SERVICE BUSINESSES",
-    text: "A good business starts with good relationships. Keep your customers, expenses and daily progress together.",
+    text: "List services, manage bookings and keep notes on each customer’s requests.",
     icon: HeartHandshake,
     benefits: [
-      "A simple customer directory",
+      "Service bookings and customer notes",
       "Expenses organised by category",
       "A shared view of your team and roles",
       "Sales and money reports in one workspace",
@@ -291,9 +291,9 @@ export function SolutionsPage() {
   return (
     <>
       <PageIntro
-        eyebrow="YOUR KIND OF BUSINESS"
-        title="There’s room for you here."
-        text="Different shops. Different days. The same ambition to build something that lasts."
+        eyebrow="SOLUTIONS"
+        title="What do you run?"
+        text="Choose a business type to see the tools you’ll use most."
       />
       <div className="container solutions-grid">
         <T>
@@ -311,7 +311,7 @@ export function SolutionsPage() {
                 <T>{s.text}</T>
               </p>
               <span className="text-link">
-                <T>Explore your fit</T>
+                <T>See how it works</T>
                 <ArrowRight size={16} />
               </span>
             </Link>
@@ -339,7 +339,7 @@ export function SolutionPage({ slug }: { slug: string }) {
           </p>
           <div className="button-row">
             <Button href="/signup" arrow>
-              <T>Make it yours</T>
+              <T>Get started</T>
             </Button>
             <Button href="/features" variant="secondary">
               <T>See features</T>
@@ -354,12 +354,12 @@ export function SolutionPage({ slug }: { slug: string }) {
       <section className="section container solution-benefits">
         <div>
           <span className="eyebrow">
-            <T>BUILT AROUND YOUR DAY</T>
+            <T>FEATURES</T>
           </span>
           <h2>
-            <T>A little more organised.</T>
+            <T>Tools for your</T>
             <br />
-            <T>A lot more possible.</T>
+            <T>daily routine</T>
           </h2>
           <p>
             <T>
@@ -420,9 +420,9 @@ export function PricingPage() {
   return (
     <>
       <PageIntro
-        eyebrow="ROOM TO START. ROOM TO GROW."
-        title="Simple plans. Bigger possibilities."
-        text="Choose a plan based on your team size, branches and reporting needs. The same plans apply to every business type."
+        eyebrow="PRICING"
+        title="Compare plans"
+        text="Compare monthly and annual costs in Kenyan shillings."
       >
         <div className="billing-toggle">
           <LocalButton
@@ -590,9 +590,9 @@ export function AboutPage() {
   return (
     <>
       <PageIntro
-        eyebrow="EVERYDAY ENTREPRENEURS. EXTRAORDINARY AMBITION."
-        title="Behind every business, a bigger story."
-        text="We’re building BiasharaOS for the people who open early, know their customers by name, and turn small steps into something that lasts."
+        eyebrow="ABOUT BIASHARAOS"
+        title="Built for local trade"
+        text="BiasharaOS brings sales, stock and customer accounts together for shop owners in Kenya."
       />
       <div className="container about-photo">
         <Image
@@ -602,23 +602,9 @@ export function AboutPage() {
           height={1536}
           priority
         />
-        <div>
-          <span className="eyebrow">
-            <T>YOUR WORK MATTERS.</T>
-          </span>
-          <h2>
-            <T>Your tools</T>
-            <br />
-            <T>should show it.</T>
-          </h2>
-        </div>
       </div>
       <section className="section container about-story">
-        <h2>
-          <T>A little less friction.</T>
-          <br />
-          <T>A lot more possibility.</T>
-        </h2>
+        <h2><T>Why we built BiasharaOS</T></h2>
         <div>
           <p>
             <T>
@@ -694,9 +680,9 @@ export function ContactPage() {
   return (
     <>
       <PageIntro
-        eyebrow="LET’S TALK BUSINESS"
-        title="Big questions. Little questions. We’re listening."
-        text="Tell us what you’re building, what you need, or what would make your working day a little easier."
+        eyebrow="CONTACT"
+        title="Talk to our team"
+        text="Tell us about your business or ask for help with your account."
       />
       <section className="container contact-grid">
         <div>
@@ -839,9 +825,9 @@ export function HelpPage() {
   return (
     <>
       <PageIntro
-        eyebrow="A LITTLE HELP GOES A LONG WAY"
-        title="Let’s find your answer."
-        text="Find answers about setting up your business and using your workspace."
+        eyebrow="HELP CENTRE"
+        title="How can we help?"
+        text="Search for answers about your workspace, sales and payments."
       >
         <SearchField
           value={query}
@@ -888,11 +874,11 @@ export function HelpPage() {
         <div className="section-heading">
           <h2>
             <T>
-              {query ? `Answers for “${query}”` : "A few things worth knowing."}
+              {query ? `Answers for “${query}”` : "Common questions"}
             </T>
           </h2>
           <p>
-            <T>{filtered.length}</T> <T>useful answers</T>
+            <T>{filtered.length}</T> <T>answers</T>
           </p>
         </div>
 
@@ -937,7 +923,7 @@ export function ResourcesPage() {
     <>
       <PageIntro
         eyebrow="THE BUSINESS NOTEBOOK"
-        title="Good ideas for your everyday business."
+        title="Guides for shop owners"
         text="Practical thoughts on stock, sales, money and the small decisions that make a difference."
       />
       <section className="container articles-grid">
@@ -949,9 +935,6 @@ export function ResourcesPage() {
               key={a.slug}
             >
               <div className={`article-art bg-${a.color}`}>
-                <span className="article-number">
-                  <T>0</T> <T>{i + 1}</T>
-                </span>
                 <IconBox
                   icon={i === 0 ? BarChart3 : i === 1 ? Package : Users}
                 />
@@ -1024,12 +1007,11 @@ export function ArticlePage({ slug }: { slug: string }) {
           <Sparkles size={23} />
           <div>
             <h3>
-              <T>A little practice goes a long way.</T>
+              <T>Apply this in your shop</T>
             </h3>
             <p>
               <T>
-                Explore these ideas with sample products and customer balances
-                in your BiasharaOS workspace.
+                Open your workspace to review your products and customer balances.
               </T>
             </p>
             <Button href="/dashboard" size="small" arrow>
@@ -1047,8 +1029,8 @@ export function DownloadPage({ androidDownloadUrl }: { androidDownloadUrl?: stri
   return (
     <>
       <PageIntro
-        eyebrow="YOUR DESK. YOUR POCKET."
-        title="Your business goes where you go."
+        eyebrow="WEB & ANDROID"
+        title="Choose your device"
         text="Use the web workspace on any screen, or explore the matching Android app."
       />
       <section className="container download-grid">

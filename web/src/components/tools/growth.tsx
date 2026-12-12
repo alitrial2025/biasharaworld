@@ -596,7 +596,7 @@ export function LoyaltyTool() {
     <>
       <OperationError message={error} />
       <div className="tool-two-columns">
-        <ToolPanel title="A little thank-you, every visit.">
+        <ToolPanel title="Customer rewards">
           <SelectField label="Customer" value={customer} onChange={setCustomer}>
             <T>
               {state.customers.map((c) => (
@@ -689,7 +689,7 @@ export function LoyaltyTool() {
             {!op.rewards.some((r) => r.customer === customer) && (
               <EmptyState
                 icon={Gift}
-                title="A little history, still to come."
+                title="No activity yet"
                 description="This customer’s earned, redeemed and adjusted points will appear here."
               />
             )}
@@ -899,7 +899,7 @@ export function OnlineShopTool() {
               required
             />
             <Field
-              label="A little about your shop"
+              label="Shop description"
               name="description"
               defaultValue={op.shop.description}
               required
@@ -999,7 +999,7 @@ export function PortalTool() {
   const c = state.customers.find((c) => c.id === +customer);
   return (
     <div className="tool-two-columns">
-      <ToolPanel title="A little clarity, from their side.">
+      <ToolPanel title="Customer view">
         <SelectField
           label="Customer record"
           value={customer}

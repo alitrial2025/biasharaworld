@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import { ToastProvider } from "@/components/ui";
 import "./globals.css";
 import "./tools.css";
+import "./design.css";
 import "./workspace-polish.css";
 import "./storefront.css";
 import { DemoProvider } from "@/lib/store";
@@ -20,6 +21,12 @@ const manrope = localFont({
   src: "../../public/fonts/manrope.ttf",
   variable: "--font-manrope",
   weight: "200 800",
+  display: "swap",
+});
+const editorial = localFont({
+  src: "../../public/fonts/instrument-serif.woff2",
+  variable: "--font-editorial",
+  style: "italic",
   display: "swap",
 });
 export const metadata: Metadata = {
@@ -41,7 +48,7 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
 };
 export const viewport: Viewport = {
-  themeColor: "#00815d",
+  themeColor: "#123f31",
   width: "device-width",
   initialScale: 1,
 };
@@ -49,7 +56,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${manrope.variable}`}>
+    <html lang="en" className={`${inter.variable} ${manrope.variable} ${editorial.variable}`}>
       <body>
         <a href="#main-content" className="skip-link">
           Skip to content

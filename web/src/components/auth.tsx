@@ -73,7 +73,7 @@ export function AuthPage({
       } else {
         const {data:result,error}=await client.auth.signInWithPassword({email,password});
         if(error)throw error;store.session(result.user.id);await store.hydrate();
-        toast('Welcome back.');router.push(destination||(store.workspace?'/dashboard':'/onboarding'));
+        toast('Welcome back');router.push(destination||(store.workspace?'/dashboard':'/onboarding'));
       }
     } catch(e) {setError(e instanceof Error?e.message:'Please try again.');}
     finally{submitting.current=false;setBusy(false);}
@@ -92,27 +92,8 @@ export function AuthPage({
         <div className="auth-scrim" />
         <Brand light />
         <div className="auth-story">
-          <span className="auth-eyebrow">
-            <T>FOR YOUR NEXT BIG THING</T>
-          </span>
-          <h2>
-            <T>Small shop.</T>
-            <br />
-            <T>Big possibilities.</T>
-          </h2>
-          <p>
-            <T>A little less juggling.</T>
-            <br />
-            <T>A lot more growing.</T>
-          </p>
-          <div className="auth-story-badge">
-            <CheckCircle2 size={17} />
-            <T>Your business. All together.</T>
-          </div>
+          <h2><T>Your business,</T><br/><em><T>all together.</T></em></h2>
         </div>
-        <span className="auth-photo-caption">
-          <T>Wanjiku General Shop · Our sample business</T>
-        </span>
       </aside>
       <section className="auth-form-area">
         <div className="auth-mobile-brand">
@@ -168,25 +149,18 @@ export function AuthPage({
               </>
             ) : (
               <>
-                <span className="eyebrow">
-                  <T>
-                    {mode === "signup"
-                      ? "A SIMPLE START"
-                      : "YOUR BUSINESS IS WAITING"}
-                  </T>
-                </span>
                 <h1>
                   <T>
                     {mode === "signup"
-                      ? "Your next chapter\nstarts here."
-                      : "Welcome back."}
+                      ? "Create your account"
+                      : "Welcome back"}
                   </T>
                 </h1>
                 <p>
                   <T>
                     {mode === "signup"
-                      ? "Make room for a more organised day."
-                      : "A clearer view of your business is one step away."}
+                      ? "Use your email to create an account."
+                      : "Log in to BiasharaOS."}
                   </T>
                 </p>
 
@@ -324,14 +298,14 @@ export function AuthPage({
             )}
           </T>
 
-          <div className="auth-demo-note">
+          {mode === "signup" && <div className="auth-demo-note">
             <ShieldCheck size={15} />
             <p>
               <T>
                 Keep your business private. Confirm your email to get started.
               </T>
             </p>
-          </div>
+          </div>}
         </div>
         <div className="auth-bottom">
           <span>

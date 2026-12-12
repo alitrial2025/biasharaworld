@@ -214,11 +214,7 @@ internal fun AssistantScreen(
     }
     Column(
         Modifier.fillMaxSize()
-            .background(
-                androidx.compose.ui.graphics.Brush.verticalGradient(
-                    listOf(Canvas, BlueMist)
-                )
-            )
+            .background(Canvas)
             .padding(horizontal = 18.dp)
             .padding(top = 12.dp)
             .imePadding()
@@ -228,25 +224,14 @@ internal fun AssistantScreen(
                 AppIcon(Icons.Outlined.ChevronLeft, "Go back")
             }
             Box(
-                Modifier.size(37.dp)
-                    .background(
-                        androidx.compose.ui.graphics.Brush.sweepGradient(
-                            listOf(
-                                Color(0xFF35D8EE),
-                                Color(0xFF4567F8),
-                                Color(0xFF9146FF),
-                                Color(0xFF35D8EE),
-                            )
-                        ),
-                        CircleShape,
-                    ),
+                Modifier.size(40.dp).background(Forest, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 AppIcon(
                     Icons.Outlined.AutoAwesome,
                     null,
                     Modifier.size(18.dp),
-                    tint = Color.White.copy(alpha = .7f),
+                    tint = Spring,
                 )
             }
             Column(Modifier.weight(1f).padding(start = 11.dp)) {
@@ -277,7 +262,7 @@ internal fun AssistantScreen(
                     Column(
                         Modifier.widthIn(max = if (m.user) 265.dp else 355.dp)
                             .background(
-                                if (m.user) Color(0xFF266CDE) else Surface,
+                                if (m.user) Forest else Surface,
                                 RoundedCornerShape(
                                     topStart = 16.dp,
                                     topEnd = 16.dp,
@@ -307,7 +292,7 @@ internal fun AssistantScreen(
                             Spacer(Modifier.height(15.dp))
                             listOf(
                                     Triple("Total sales", "KES 12,450", Mint),
-                                    Triple("Profit", "KES 3,890", BlueMist),
+                                    Triple("Profit", "KES 3,890", Mint),
                                     Triple("Expenses", "KES 2,300", Sand),
                                 )
                                 .forEachIndexed { i, (label, value, bg) ->
@@ -375,7 +360,7 @@ internal fun AssistantScreen(
             questions.forEach { q ->
                     Row(
                         Modifier.fillMaxWidth()
-                            .background(BlueMist, RoundedCornerShape(20.dp))
+                            .background(Mint, RoundedCornerShape(20.dp))
                             .clickable(enabled = summary.counts != null || summary.failed || actions.none { it.queue != null && it.question == q }) { ask(q) }
                             .padding(horizontal = 13.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,

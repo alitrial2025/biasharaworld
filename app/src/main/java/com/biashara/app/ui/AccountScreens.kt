@@ -21,7 +21,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -121,7 +120,7 @@ fun AccountScreen(backend: LiveBackend) {
             Modifier.widthIn(max = 520.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(26.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            AppText("BiasharaOS", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Green)
+            BrandName()
             AppText(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
             when {
                 restoring -> AppText("Reconnect to load your existing business.", color = Muted)

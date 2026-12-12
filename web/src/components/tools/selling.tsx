@@ -376,7 +376,7 @@ export function AdvancedCheckout({
               {!price.lines.length ? (
                 <EmptyState
                   icon={ShoppingBag}
-                  title="A little room for good things."
+                  title="Your basket is empty"
                   description="Choose a product to start your sale."
                 />
               ) : (
@@ -553,7 +553,7 @@ export function AdvancedCheckout({
       <Modal
         open={discountOpen}
         onClose={() => setDiscountOpen(false)}
-        title="A little thank-you at checkout."
+        title="Checkout discounts"
         description="Review a discount, promotion or customer reward."
       >
         <form
@@ -635,7 +635,7 @@ export function AdvancedCheckout({
       <Modal
         open={holdOpen}
         onClose={() => setHoldOpen(false)}
-        title="Save a little space for later."
+        title="Hold basket"
       >
         <form
           onSubmit={async (e) => {
@@ -665,7 +665,7 @@ export function AdvancedCheckout({
       <Modal
         open={scanOpen}
         onClose={() => setScanOpen(false)}
-        title="Find it in a little flash."
+        title="Find a product"
         description="Sample scanner UI. Camera decoding is not connected."
       >
         <div className="scanner-window">
@@ -948,7 +948,7 @@ export function BasketsTool() {
           <ToolPanel>
             <EmptyState
               icon={Pause}
-              title="A little room for later."
+              title="No held baskets"
               description="Hold a basket at checkout and it will be waiting here."
             >
               <Button href="/dashboard/sales/new" arrow>
@@ -981,7 +981,7 @@ export function PromotionsTool() {
     <>
       <OperationError message={error} />
       <div className="tool-two-columns">
-        <ToolPanel title="A little offer, thoughtfully made.">
+        <ToolPanel title="Create promotion">
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -1247,7 +1247,7 @@ export function ReturnsTool() {
               <EmptyState
                 icon={RotateCcw}
                 title="A fresh page for returns."
-                description="Recorded demo returns will appear here with their original receipt."
+                description="Returns will appear here with their original receipts."
               />
             )}
           </T>
@@ -1265,7 +1265,7 @@ export function DocumentsTool() {
     <>
       <OperationError message={error} />
       <ToolPanel
-        title="Every agreement, a little clearer."
+        title="Document details"
         action={
           <Button href="/dashboard/sales/new" icon={Plus}>
             <T>Create from a basket</T>
@@ -1487,7 +1487,7 @@ export function RegisterTool() {
           title={
             current
               ? "Your register is open."
-              : "A clear beginning for the day."
+              : "Opening float"
           }
         >
           <T>

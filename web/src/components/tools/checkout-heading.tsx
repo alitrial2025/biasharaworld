@@ -1,7 +1,7 @@
 "use client";
 import { T } from "@/components/locale";
 import Link from "next/link";
-import { PageHeading, Badge } from "@/components/ui";
+import { PageHeading } from "@/components/ui";
 export function CheckoutHeading() {
   return (
     <>
@@ -9,13 +9,9 @@ export function CheckoutHeading() {
         <T>← Back to sales</T>
       </Link>
       <PageHeading
-        title="A good day starts with a sale."
-        description="Quick checkout. Clear records. One less thing to juggle."
-      >
-        <Badge>
-          <T>Record a sale</T>
-        </Badge>
-      </PageHeading>
+        title="New sale"
+        description="Select products or scan a barcode to start a sale."
+      />
     </>
   );
 }

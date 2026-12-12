@@ -9,20 +9,17 @@ export function ExpandedTools() {
         <div className="section-title-row">
           <div>
             <p className="eyebrow">
-              <T>ROOM FOR YOUR NEXT STEP</T>
+              <T>TOOL DIRECTORY</T>
             </p>
             <h2>
-              <T>Twenty more ways to move forward.</T>
+              <T>Business tools</T>
             </h2>
             <p>
-              <T>
-                From your next sale to your next branch. Explore every tool with
-                your business records.
-              </T>
+              <T>Sign in to use these tools with your business records.</T>
             </p>
           </div>
-          <Button href="/dashboard/tools" arrow>
-            <T>Explore all tools</T>
+          <Button href="/dashboard" arrow>
+            <T>Open workspace</T>
           </Button>
         </div>
         <div className="expanded-public-grid">

@@ -3,11 +3,11 @@
     <style name="Theme.Biashara.Base" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:statusBarColor">#F8FAFC</item>
-        <item name="android:navigationBarColor">#F8FAFC</item>
+        <item name="android:statusBarColor">#F5F7F4</item>
+        <item name="android:navigationBarColor">#F5F7F4</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:colorAccent">#00815D</item>
-        <item name="android:windowBackground">#F8FAFC</item>
+        <item name="android:colorAccent">#076E4A</item>
+        <item name="android:windowBackground">#F5F7F4</item>
     </style>
     <style name="Theme.Biashara" parent="Theme.Biashara.Base" />
 </resources>

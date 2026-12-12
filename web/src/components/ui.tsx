@@ -39,21 +39,8 @@ export function Brand({
       className={`brand ${light ? "brand-light" : ""}`}
       aria-label="BiasharaOS home"
     >
-      <span className="brand-symbol">
-        <T>b</T>
-        <span />
-      </span>
-
-      <T>
-        {!compact && (
-          <span>
-            <T>Biashara</T>
-            <span className="brand-os">
-              <T>OS</T>
-            </span>
-          </span>
-        )}
-      </T>
+      <span className="brand-mark" aria-hidden="true"><i/><i/><i/></span>
+      {!compact && <span>BiasharaOS</span>}
     </Link>
   );
 }
@@ -582,7 +569,7 @@ export function SalesChart({
         : [20, 33, 27, 49, 39, 58, 43, 65, 56, 78, 72, 94, 85];
   const id = useId().replaceAll(":", "");
   const points = values
-    .map((v, i) => `${28 + i * 42},${190 - v * 1.65}`)
+    .map((v, i) => `${28 + (i * 504) / Math.max(1, values.length - 1)},${190 - v * 1.65}`)
     .join(" ");
   return (
     <div
@@ -597,8 +584,8 @@ export function SalesChart({
             <stop offset="100%" stopColor="#00815d" stopOpacity="0" />
           </linearGradient>
           <linearGradient id={`bar${id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#20aa80" />
-            <stop offset="100%" stopColor="#c4ebdb" />
+            <stop offset="0%" stopColor="#30a676" />
+            <stop offset="100%" stopColor="#94dab9" />
           </linearGradient>
         </defs>
         <T>
@@ -619,12 +606,12 @@ export function SalesChart({
             values.map((v, i) => (
               <rect
                 key={i}
-                x={23 + i * 41}
+                x={28 + (i * 504) / Math.max(1, values.length - 1) - 11.5}
                 y={190 - v * 1.65}
                 width="23"
                 height={v * 1.65}
                 rx="5"
-                fill={i === 8 ? "#00815d" : `url(#bar${id})`}
+                fill={i === values.length - 1 ? "#087c52" : `url(#bar${id})`}
               />
             ))
           ) : (
@@ -660,8 +647,8 @@ export function SalesChart({
             : period === "Month"
               ? ["1 Oct", "7 Oct", "14 Oct", "21 Oct", "31 Oct"]
               : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-          ).map((t) => (
-            <span key={t}>
+          ).map((t, index) => (
+            <span key={index}>
               <T>{t}</T>
             </span>
           ))}

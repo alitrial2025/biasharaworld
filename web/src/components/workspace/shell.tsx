@@ -1,30 +1,49 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   ArrowRight,
   BarChart3,
+  BedDouble,
+  Boxes,
   Building2,
-  CalendarDays,
   CalendarClock,
-  CircleHelp,
+  CalendarDays,
+  ChartNoAxesColumn,
+  ChefHat,
   ChevronDown,
+  CircleHelp,
   ClipboardList,
   Command,
+  FileCheck,
+  FileSearch,
   FileText,
-  ScanLine,
-  Sparkles,
+  GraduationCap,
+  Hammer,
+  HandHeart,
+  Landmark,
   LayoutDashboard,
   Menu,
   Package,
+  Receipt,
+  Route,
+  ScanLine,
   Search,
   Settings,
+  ShieldCheck,
   ShoppingBag,
+  Sparkles,
+  Sprout,
+  Ticket,
   Truck,
+  UserPlus,
   Users,
+  Utensils,
   Wallet,
+  Wheat,
+  Wrench,
   X,
 } from "lucide-react";
 import { T, LocalButton, LocalSelect } from "@/components/locale";
@@ -64,6 +83,40 @@ const icons: Record<string, typeof Package> = {
   "online-shop": ShoppingBag,
   "supplier-network": Users,
   register: Wallet,
+  claims: ClipboardList,
+  premiums: Wallet,
+  policies: ShieldCheck,
+  rent: Wallet,
+  maintenance: Wrench,
+  leases: FileText,
+  showtimes: CalendarClock,
+  tickets: Ticket,
+  events: CalendarDays,
+  kitchen: ChefHat,
+  seatings: Utensils,
+  stays: CalendarDays,
+  rooms: BedDouble,
+  batches: Boxes,
+  dispatch: Truck,
+  jobs: Hammer,
+  projects: Building2,
+  growing: Sprout,
+  classes: GraduationCap,
+  attendance: Users,
+  appointments: CalendarClock,
+  programmes: ClipboardList,
+  donations: HandHeart,
+  "account-requests": UserPlus,
+  "deposit-requests": Landmark,
+  "loan-reviews": FileSearch,
+  "batch-yields": ChartNoAxesColumn,
+  "dispatch-assignments": Route,
+  "progress-claims": FileCheck,
+  "harvest-lots": Wheat,
+  "school-fees": Wallet,
+  "admin-handoffs": ClipboardList,
+  "clinic-bills": Receipt,
+  "fund-spend": Wallet,
 };
 
 export function IndustryHome() {
@@ -84,7 +137,7 @@ export function IndustryHome() {
   );
   return (
     <>
-      <div className="page-heading">
+      <div className="page-heading industry-welcome">
         <div>
           <p className="eyebrow">{industry.label}</p>
           <h1>
@@ -109,7 +162,7 @@ export function IndustryHome() {
           </div>
           <div className="industry-links">
             {actions.map((action) => {
-              const Icon = icons[action.slug] ?? LayoutDashboard;
+              const Icon = icons[action.queue?.module ?? action.slug] ?? ClipboardList;
               const path = dailyActionPath(action);
               const count = action.queue
                 ? summary.counts?.[action.queue.module]
@@ -176,38 +229,80 @@ export function IndustryHome() {
             <h2>
               <T>Workspace tools</T>
             </h2>
-            <div className="industry-links">
-              {workspaceTools(industry)
-                .filter(
-                  (slug) =>
-                    workspaceCanUse(slug, industry, role) &&
-                    (slug !== "industry" || role === "Cashier"),
-                )
-                .map((slug) => {
-                  const Icon = icons[slug] ?? LayoutDashboard;
-                  return (
-                    <Link
-                      className="card industry-link"
-                      href={`/dashboard/${slug}`}
-                      key={slug}
-                    >
-                      <Icon size={20} />
-                      <strong>
-                        <T>
-                          {slug === "industry"
-                            ? "Ticket admission"
-                            : workspaceLabel(slug)}
-                        </T>
-                      </strong>
-                      <ArrowRight size={16} />
-                    </Link>
-                  );
-                })}
-            </div>
+            <WorkspaceLinks />
           </section>
         </>
       )}
     </>
+  );
+}
+
+export function WorkspaceLinks({
+  includeIndustry = false,
+}: {
+  includeIndustry?: boolean;
+}) {
+  const { state, store } = useDemo();
+  const industry = industryFor(state.profile.type);
+  const role = store.workspace?.role ?? "";
+  return (
+    <div className="industry-links">
+      {workspaceTools(industry)
+        .filter(
+          (slug) =>
+            workspaceCanUse(slug, industry, role) &&
+            (slug !== "industry" || role === "Cashier" || includeIndustry),
+        )
+        .map((slug) => {
+          const Icon = icons[slug] ?? LayoutDashboard;
+          return (
+            <Link
+              className="card industry-link"
+              href={`/dashboard/${slug}`}
+              key={slug}
+            >
+              <Icon size={20} />
+              <strong>
+                <T>
+                  {slug === "industry" && role === "Cashier"
+                    ? "Ticket admission"
+                    : workspaceLabel(slug)}
+                </T>
+              </strong>
+              <ArrowRight size={16} />
+            </Link>
+          );
+        })}
+    </div>
+  );
+}
+
+function NavigationItem({
+  item,
+  close,
+}: {
+  item: { slug: string; moduleId?: string; path: string; label: string };
+  close: () => void;
+}) {
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const { slug, moduleId, path, label } = item;
+  const active =
+    pathname === `/dashboard/${slug}` &&
+    (!moduleId || moduleId === params.get("module"));
+  const Icon = icons[moduleId ?? slug] ?? LayoutDashboard;
+  return (
+    <Link
+      href={`/dashboard/${path}`}
+      className={active ? "active" : ""}
+      aria-current={active ? "page" : undefined}
+      onClick={close}
+    >
+      <Icon size={19} aria-hidden="true" />
+      <span>
+        <T>{label}</T>
+      </span>
+    </Link>
   );
 }
 
@@ -261,6 +356,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const links =
     curated?.map((action) => ({
       slug: action.slug,
+      moduleId: action.queue?.module,
       path: dailyActionPath(action),
       label: action.queue
         ? (industry.modules.find((module) => module.id === action.queue?.module)
@@ -337,6 +433,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
           <Link
             href="/dashboard"
             className={pathname === "/dashboard" ? "active" : ""}
+            aria-current={pathname === "/dashboard" ? "page" : undefined}
             onClick={() => setMobile(false)}
           >
             <LayoutDashboard size={19} />
@@ -344,23 +441,13 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
               <T>Overview</T>
             </span>
           </Link>
-          {links.map(({ slug, path, label }) => {
-            const href = `/dashboard/${path}`;
-            const Icon = icons[slug] ?? LayoutDashboard;
-            return (
-              <Link
-                key={path}
-                href={href}
-                className={pathname === href ? "active" : ""}
-                onClick={() => setMobile(false)}
-              >
-                <Icon size={19} />
-                <span>
-                  <T>{label}</T>
-                </span>
-              </Link>
-            );
-          })}
+          {links.map((item) => (
+            <NavigationItem
+              key={item.path}
+              item={item}
+              close={() => setMobile(false)}
+            />
+          ))}
         </nav>
         <div className="sidebar-bottom">
           <nav>

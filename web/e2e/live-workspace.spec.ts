@@ -346,11 +346,16 @@ test('onboarding shows sector tools and keeps other tools searchable', async ({ 
   await dialog.getByPlaceholder('Search tools, products or customers…').fill('inventory');
   await dialog.getByRole('button', { name: 'Inventory', exact: true }).click();
   await expect(page).toHaveURL(/dashboard\/inventory$/);
+  await page.goto('/dashboard/tools');
+  const tools = page.locator('.workspace-main');
+  await expect(tools.getByRole('link', { name: 'Industry operations' })).toBeVisible();
+  await expect(tools.getByRole('link', { name: /inventory|cash register|shop builder/i })).toHaveCount(0);
   await page.goto('/dashboard');
   const daily = page.getByRole('region', { name: 'Daily work' });
   await expect(daily.getByRole('link', { name: 'Claims awaiting review 0', exact: true })).toBeVisible();
   await daily.getByRole('link', { name: 'Policies ending within 30 days or expired 0', exact: true }).click();
   await expect(page).toHaveURL(/module=policies&view=attention$/);
+  await expect(page.locator('#workspace-navigation nav [aria-current="page"]')).toHaveAttribute('href', /module=policies/);
   await expect(page.getByLabel('Policy number')).toHaveCount(0);
   await page.getByRole('link', { name: 'All records', exact: true }).click();
   await page.getByLabel('Policy number').fill('POL-UI-1');

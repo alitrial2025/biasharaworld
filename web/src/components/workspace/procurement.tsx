@@ -1,7 +1,6 @@
 "use client";
 import { T, LocalButton } from "@/components/locale";
 import Link from "next/link";
-import Image from "next/image";
 import { useState } from "react";
 import {
   ArrowDownToLine,
@@ -50,9 +49,8 @@ export function SuppliersPage() {
   return (
     <>
       <PageHeading
-        eyebrow="GOOD BUSINESS STARTS WITH GOOD CONNECTIONS"
-        title="Your next shelf, sorted."
-        description="Keep your supplier contacts and recorded quotes together. Use the supplier network to exchange orders with verified businesses."
+        title="Suppliers"
+        description="Manage contacts, compare quotes and prepare purchase orders."
       >
         <Button
           href="/dashboard/orders"
@@ -96,27 +94,6 @@ export function SuppliersPage() {
           <Button variant="secondary" onClick={() => setAdding(false)}>Cancel</Button>
         </div>
       </form></section>}
-      <div className="supplier-intro">
-        <div>
-          <Badge>
-            <T>FIND YOUR NEXT SUPPLY PARTNER</T>
-          </Badge>
-          <h2>
-            <T>Familiar essentials.</T>
-            <br />
-            <T>Fresh possibilities.</T>
-          </h2>
-          <p>
-            <T>Discover a simpler way to keep your business stocked.</T>
-          </p>
-        </div>
-        <Image
-          src="/images/features.webp"
-          alt="Everyday retail products and business tools"
-          width={1024}
-          height={1024}
-        />
-      </div>
       <div className="table-toolbar standalone-toolbar">
         <SearchField
           value={query}
@@ -498,9 +475,8 @@ export function OrdersPage() {
   return (
     <>
       <PageHeading
-        eyebrow="YOUR NEXT SHELF STARTS HERE"
         title="Purchase orders"
-        description="A little planning today. A well-stocked shop tomorrow."
+        description="Track orders and receive stock from your suppliers."
       >
         <Button
           variant="secondary"

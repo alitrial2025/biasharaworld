@@ -28,20 +28,20 @@ const menus = {
     {
       href: "/features",
       icon: ShoppingBag,
-      title: "One connected workspace",
+      title: "Product overview",
       text: "Sales, stock, money and more",
     },
     {
       href: "/features#insights",
       icon: Sparkles,
-      title: "Insights that make sense",
-      text: "Find your next smart move",
+      title: "Business insights",
+      text: "Sales trends and reports",
     },
     {
       href: "/download",
       icon: Smartphone,
       title: "Web + Android",
-      text: "Your business, wherever you are",
+      text: "Compare your options",
     },
   ],
   Solutions: [
@@ -49,7 +49,7 @@ const menus = {
       href: "/solutions/retail",
       icon: Store,
       title: "Retail shops & dukas",
-      text: "Everyday tools for everyday trade",
+      text: "Checkout and customer balances",
     },
     {
       href: "/solutions/minimarkets",
@@ -61,13 +61,13 @@ const menus = {
       href: "/solutions/wholesale",
       icon: Package,
       title: "Wholesalers",
-      text: "Bigger orders, a clearer picture",
+      text: "Purchase orders and bulk sales",
     },
     {
       href: "/solutions/services",
       icon: Users,
       title: "Service businesses",
-      text: "People, payments and progress",
+      text: "Services and bookings",
     },
   ],
   Resources: [
@@ -81,13 +81,13 @@ const menus = {
       href: "/help",
       icon: CircleHelp,
       title: "Help centre",
-      text: "Find your feet and your answers",
+      text: "Guides and common questions",
     },
     {
       href: "/about",
       icon: HeartHandshake,
       title: "Why BiasharaOS",
-      text: "Built around your ambition",
+      text: "Our story",
     },
     {
       href: "/contact",
@@ -263,14 +263,10 @@ export function SiteFooter() {
           <div className="footer-brand">
             <Brand />
             <p>
-              <T>For the people who keep</T>
+              <T>Sales, stock and accounts</T>
               <br />
-              <T>our neighbourhoods moving.</T>
+              <T>for Kenyan businesses.</T>
             </p>
-            <span className="location-note">
-              <span className="status-dot" />
-              <T>Made for everyday entrepreneurs.</T>
-            </span>
           </div>
 
           <T>
@@ -315,8 +311,7 @@ export function SiteFooter() {
         </div>
         <div className="footer-bottom">
           <span>
-            <T>©</T> <T>{new Date().getFullYear()}</T>{" "}
-            <T>BiasharaOS. Everyday progress.</T>
+            <T>©</T> <T>{new Date().getFullYear()}</T> <T>BiasharaOS</T>
           </span>
           <div>
             <Link href="/privacy">
@@ -333,8 +328,8 @@ export function SiteFooter() {
 }
 
 export function CTABanner({
-  title = "Here’s to your next chapter.",
-  text = "A little less juggling. A lot more growing. Make room for what’s next.",
+  title = "Set up your business",
+  text = "Create an account, add your products and record your first sale.",
 }: {
   title?: string;
   text?: string;
@@ -343,9 +338,6 @@ export function CTABanner({
     <section className="cta-section container">
       <div className="cta-banner">
         <div>
-          <span className="eyebrow">
-            <T>YOUR BUSINESS, GROWING</T>
-          </span>
           <h2>
             <T>{title}</T>
           </h2>
@@ -354,14 +346,12 @@ export function CTABanner({
           </p>
         </div>
         <div>
-          <WorkspaceCTA variant="white" size="large" signedOutLabel="Let’s get started" arrow />
+          <WorkspaceCTA variant="white" size="large" arrow />
           <Link href="/features">
             <T>Explore features</T>
             <ArrowRight size={14} />
           </Link>
         </div>
-        <span className="cta-orbit orbit-one" />
-        <span className="cta-orbit orbit-two" />
       </div>
     </section>
   );

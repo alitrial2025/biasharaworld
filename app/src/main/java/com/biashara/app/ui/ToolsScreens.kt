@@ -60,7 +60,7 @@ internal val businessFeatures =
             1,
             "scanner",
             "Barcode scanner",
-            "A quicker way to find your products.",
+            "Find products by barcode and print shelf labels.",
             "Selling",
             Icons.Outlined.QrCodeScanner,
         ),
@@ -68,7 +68,7 @@ internal val businessFeatures =
             2,
             "baskets",
             "Held baskets",
-            "A little pause. Nothing lost.",
+            "Save a basket and resume checkout later.",
             "Selling",
             Icons.Outlined.PauseCircle,
         ),
@@ -76,7 +76,7 @@ internal val businessFeatures =
             3,
             "promotions",
             "Offers & discounts",
-            "Good reasons to come back.",
+            "Set discount amounts and dates.",
             "Selling",
             Icons.Outlined.LocalOffer,
         ),
@@ -84,7 +84,7 @@ internal val businessFeatures =
             4,
             "split-payments",
             "Split payments",
-            "One basket. Your way to pay.",
+            "Record one sale with multiple payment methods.",
             "Selling",
             Icons.Outlined.CreditCard,
         ),
@@ -92,7 +92,7 @@ internal val businessFeatures =
             5,
             "returns",
             "Returns & refunds",
-            "A fair return. A clear record.",
+            "Find a receipt and record returned items.",
             "Selling",
             Icons.Outlined.AssignmentReturn,
         ),
@@ -100,7 +100,7 @@ internal val businessFeatures =
             6,
             "documents",
             "Quotes & invoices",
-            "Give every agreement a place.",
+            "Prepare quotes and track unpaid invoices.",
             "Selling",
             Icons.Outlined.Description,
         ),
@@ -108,7 +108,7 @@ internal val businessFeatures =
             7,
             "register",
             "Daily cash register",
-            "Close the day with clarity.",
+            "Set the opening float and reconcile cash at closing.",
             "Selling",
             Icons.Outlined.Payments,
         ),
@@ -116,7 +116,7 @@ internal val businessFeatures =
             8,
             "stocktakes",
             "Stocktaking",
-            "Every shelf. Every little difference.",
+            "Compare physical counts with recorded stock.",
             "Stock",
             Icons.Outlined.FactCheck,
         ),
@@ -124,7 +124,7 @@ internal val businessFeatures =
             9,
             "expiry",
             "Batches & expiry",
-            "Fresh stock. Fewer surprises.",
+            "Track batch quantities and expiry dates.",
             "Stock",
             Icons.Outlined.EventAvailable,
         ),
@@ -132,7 +132,7 @@ internal val businessFeatures =
             10,
             "variants",
             "Variants & bundles",
-            "Every size. Every useful combination.",
+            "Group product options or sell items together.",
             "Stock",
             Icons.Outlined.Layers,
         ),
@@ -140,7 +140,7 @@ internal val businessFeatures =
             11,
             "movements",
             "Stock movements",
-            "The story behind your shelves.",
+            "Review stock changes by product and branch.",
             "Stock",
             Icons.Outlined.SwapVert,
         ),
@@ -148,7 +148,7 @@ internal val businessFeatures =
             12,
             "transfers",
             "Branch transfers",
-            "The right stock, in the right shop.",
+            "Send and receive stock between branches.",
             "Stock",
             Icons.Outlined.LocalShipping,
         ),
@@ -156,7 +156,7 @@ internal val businessFeatures =
             13,
             "compare",
             "Compare suppliers",
-            "A little comparison goes a long way.",
+            "Compare quotes, minimum orders and delivery fees.",
             "Growth",
             Icons.Outlined.CompareArrows,
         ),
@@ -164,7 +164,7 @@ internal val businessFeatures =
             14,
             "deliveries",
             "Customer deliveries",
-            "From your shelf to their doorstep.",
+            "Track orders from packing to delivery.",
             "Growth",
             Icons.Outlined.DeliveryDining,
         ),
@@ -172,7 +172,7 @@ internal val businessFeatures =
             15,
             "loyalty",
             "Customer loyalty",
-            "Good customers. Little thank-yous.",
+            "Set rewards and review customer points.",
             "Growth",
             Icons.Outlined.CardGiftcard,
         ),
@@ -180,7 +180,7 @@ internal val businessFeatures =
             16,
             "branches",
             "Your branches",
-            "More places to grow.",
+            "Switch locations and review branch totals.",
             "Growth",
             Icons.Outlined.Storefront,
         ),
@@ -188,7 +188,7 @@ internal val businessFeatures =
             17,
             "online-shop",
             "Your online shop",
-            "Your neighbourhood shop, online.",
+            "Choose which products customers can order online.",
             "Growth",
             Icons.Outlined.ShoppingBag,
         ),
@@ -196,7 +196,7 @@ internal val businessFeatures =
             18,
             "customer-portal",
             "Customer portal",
-            "A clearer view from their side.",
+            "Review orders, invoices and balances by customer.",
             "Growth",
             Icons.Outlined.AccountCircle,
         ),
@@ -204,7 +204,7 @@ internal val businessFeatures =
             19,
             "sync",
             "Connection & saved work",
-            "A little reassurance, wherever you work.",
+            "Check connection status and review pending changes.",
             "Your space",
             Icons.Outlined.Sync,
         ),
@@ -212,7 +212,7 @@ internal val businessFeatures =
             20,
             "preferences",
             "Language & appearance",
-            "Your language. Your light. Your pace.",
+            "Change the language, theme and text size.",
             "Your space",
             Icons.Outlined.Tune,
         ),
@@ -227,8 +227,7 @@ fun ToolsHubScreen(
 ) {
     var group by rememberSaveable { mutableStateOf("All tools") }
     Page {
-        PageTitle("Business tools", onBack = onBack)
-        SurfaceCard(color = Mint) {
+        PageTitle("Business tools", onBack = onBack) {
             TextButton(onClick = { onOpen("branches") }) {
                 AppText(store.operations.branchName, color = Green)
                 AppIcon(Icons.Outlined.ExpandMore, null, Modifier.size(18.dp), tint = Green)
@@ -250,8 +249,7 @@ fun ToolsHubScreen(
                         IconTile(
                             f.icon,
                             Green,
-                            if (f.group == "Selling") Mint
-                            else if (f.group == "Stock") BlueMist else Lavender,
+                            Mint,
                         )
                         Column(Modifier.weight(1f).padding(start = 13.dp)) {
                             AppText(f.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -262,7 +260,7 @@ fun ToolsHubScreen(
                                 modifier = Modifier.padding(top = 5.dp),
                             )
                         }
-                        AppText(f.id.toString().padStart(2, '0'), fontSize = 11.sp, color = Muted)
+                        AppIcon(Icons.Outlined.ChevronRight, null, Modifier.size(18.dp), tint = Muted)
                     }
                 }
             }
@@ -698,7 +696,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
             }
             "baskets" -> {
                 RecordCard(
-                    "A little space for later.",
+                    "Current basket",
                     "Holding a sale saves its customer, quantities and offers without changing stock.",
                     Mint,
                 ) {
@@ -712,7 +710,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                         {
                             ask(
                                 "hold",
-                                "Save a little space for later.",
+                                "Hold basket",
                                 listOf(ToolField("name", "Basket name", "A sale for later")),
                                 confirm = "Hold basket",
                             )
@@ -726,7 +724,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                     o.records("held").filter { it.optString("branch", ops.branch) == ops.branch }
                 if (held.isEmpty())
                     EmptyState(
-                        "A little room for later.",
+                        "No held baskets",
                         "Parked baskets will be waiting here.",
                         Icons.Outlined.PauseCircle,
                     )
@@ -762,7 +760,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                     {
                         ask(
                             "promotion",
-                            "A little offer, thoughtfully made.",
+                            "Create promotion",
                             listOf(
                                 ToolField("name", "Offer name"),
                                 ToolField("percent", "Percentage off", "5", numeric = true),
@@ -792,7 +790,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                         {
                             ask(
                                 "basket",
-                                "A little thank-you at checkout.",
+                                "Checkout discounts",
                                 listOf(
                                     ToolField(
                                         "customer",
@@ -894,11 +892,11 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                         }
                     }
                     PrimaryButton(
-                        "Split & record demo sale",
+                        if (store.real) "Record split payment" else "Split & record demo sale",
                         {
                             form =
                                 ToolForm(
-                                    "Every little portion, accounted for.",
+                                    "Payment breakdown",
                                     "Portions must equal ${minorMoney(price.optLong("total"))}. No money is collected.",
                                     listOf(
                                         ToolField(
@@ -938,7 +936,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
             "returns" -> {
                 RecordCard(
                     "Start with the original receipt.",
-                    "Legacy receipts without line details remain in Sales. Detailed demo receipts support item-level returns.",
+                    "Select a receipt with item details to record a return.",
                 )
                 o.records("receipts")
                     .filter { it.optString("branch") == ops.branch }
@@ -985,7 +983,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                                             ),
                                         ),
                                         mapOf("id" to r.optInt("id").toString()),
-                                        "Record demo refund",
+                                        if (store.real) "Record refund" else "Record demo refund",
                                         "Original net prices and payment portions are used. No money is sent.",
                                     )
                                 },
@@ -1152,7 +1150,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                     }
                 if (current == null)
                     RecordCard(
-                        "A clear beginning for the day.",
+                        "Opening float",
                         "Set the opening float for this branch.",
                         Mint,
                     ) {
@@ -1270,7 +1268,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                     {
                         form =
                             ToolForm(
-                                "A little time with your shelves.",
+                                "Stock counts",
                                 fields = listOf(ToolField("name", "Count name", "Shelf count")),
                                 confirm = "Start count",
                             ) { values ->
@@ -1475,7 +1473,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                         {
                             form =
                                 ToolForm(
-                                    "A useful little combination.",
+                                    "Create bundle",
                                     "Choose at least two individual products.",
                                     listOf(
                                         ToolField("name", "Bundle name"),
@@ -1925,7 +1923,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                 ToolSelect("Customer", name, namedCustomers) {
                     run("basket", mapOf("customer" to it, "redeem" to "0"))
                 }
-                RecordCard("A little thank-you, every visit.", name, Mint) {
+                RecordCard("Customer rewards", name, Mint) {
                     AppIcon(Icons.Outlined.CardGiftcard, null, Modifier.size(35.dp), tint = Green)
                     AppText(
                         "${o.objectAt("loyalty").optInt(name)} points",
@@ -1945,7 +1943,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                         {
                             ask(
                                 "rewardRate",
-                                "Clear rules for little rewards.",
+                                "Reward rules",
                                 listOf(
                                     ToolField(
                                         "amount",
@@ -2058,7 +2056,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                                         ToolField("name", "Shop name", shop.optString("name")),
                                         ToolField(
                                             "description",
-                                            "A little about your shop",
+                                            "Shop description",
                                             shop.optString("description"),
                                         ),
                                         ToolField(
@@ -2307,7 +2305,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                 }
             }
         }
-        AppText(
+        if (!store.real) AppText(
             "UI preview · no live payments, messages or supplier requests.",
             fontSize = 10.sp,
             color = Muted,

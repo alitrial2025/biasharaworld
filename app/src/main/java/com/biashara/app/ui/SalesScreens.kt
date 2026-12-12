@@ -20,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -179,7 +180,7 @@ fun NewSaleScreen(
                                     "Add ${p.name}",
                                     Modifier.size(15.dp),
                                     tint =
-                                        if (qty < store.operations.available(p.id)) Forest
+                                        if (qty < store.operations.available(p.id)) Green
                                         else Muted,
                                 )
                             }
@@ -409,19 +410,19 @@ fun SalesScreen(store: DemoStore, navigate: (Screen) -> Unit) {
     ) {
         item { PageTitle("Sales", store.operations.branchName) }
         item {
-            SurfaceCard(color = Mint) {
-                Eyebrow(if (store.real) "Net sales today" else "Demo sales", Green)
+            SurfaceCard(color = Forest) {
+                Eyebrow(if (store.real) "Net sales today" else "Demo sales", Color.White)
                 AppText(
                     minorMoney(todayReport?.sales ?: store.branchSalesMinor),
                     fontFamily = AppFont,
                     style = MaterialTheme.typography.headlineLarge,
-                    color = Ink,
-                    modifier = Modifier.padding(top = 12.dp),
+                    color = Spring,
+                    modifier = Modifier.padding(top = 4.dp),
                 )
                 AppText(
                     "${todayReport?.receipts?.size ?: branchSales.size} sales",
-                    fontSize = 11.sp,
-                    color = Muted,
+                    fontSize = 12.sp,
+                    color = Color(0xFFD0E7D9),
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }

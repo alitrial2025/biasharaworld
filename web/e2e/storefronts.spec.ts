@@ -286,7 +286,11 @@ test("an owner designs and publishes a shop through the dashboard", async ({
         await expect(
           mobile.getByRole("link", { name: "My orders" }),
         ).toBeVisible();
-        await mobile.getByLabel("Quantity for Handmade gift").fill("1");
+        await mobile.getByLabel("Quantity for Handmade gift").fill("2");
+        await expect(mobile.locator("#order .order-line")).toContainText("2 × Handmade gift");
+        await expect(mobile.locator("#order .order-line strong")).toHaveText("KES 250");
+        await mobile.getByLabel("Remove one Handmade gift").click();
+        await expect(mobile.locator("#order .order-total strong")).toHaveText("KES 125");
         await expect(
           mobile.getByRole("link", { name: "Basket (1)" }),
         ).toBeVisible();

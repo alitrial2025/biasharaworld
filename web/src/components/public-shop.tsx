@@ -537,6 +537,7 @@ export function PublicShop({
 
   function edit(id: number, count: number) {
     if (busy || pending) return;
+    setMessage("");
     const changed = { ...validCart, [id]: count };
     setCart(changed);
     browserStorage(key, JSON.stringify(changed));
@@ -636,12 +637,19 @@ export function PublicShop({
         {shop.products.length > 0 && (
           <form id="order" onSubmit={order} className="storefront-order">
             <h2>Your order</h2>
+            {shop.products.filter(item => validCart[item.id] > 0).map(item => (
+              <div key={item.id} className="order-line">
+                <span>{validCart[item.id]} × {item.name}</span>
+                <strong>{cash(Math.round(item.price * 100) * validCart[item.id])}</strong>
+              </div>
+            ))}
             <p>
               {design.fulfillment === "pickup"
                 ? `Pickup at ${design.pickup}`
                 : `Delivery fee ${cash(shop.fee)}`}
             </p>
-            <p>
+            <p className="order-total" aria-live="polite">
+              <span>Total</span>
               <strong>
                 {cash(
                   shop.products.reduce(
@@ -1014,8 +1022,11 @@ export function PublicPortal({ slug }: { slug: string }) {
     .slice(0, 5);
 
   return (
-    <main id="main-content" className="container section">
-      <Brand />
+    <main id="main-content" className="container customer-area orders-area">
+      <header>
+        <Brand />
+        <Link href={`/shop/${slug}`}>Visit shop</Link>
+      </header>
       <h1>{data ? `Hello, ${data.customer}` : "Your customer account"}</h1>
       {!data && !loadError && <p role="status">Loading your orders…</p>}
       {loadError && <p role="alert">{loadError.message}</p>}
@@ -1030,7 +1041,7 @@ export function PublicPortal({ slug }: { slug: string }) {
       {data && (
         <>
           <p>{data.business}</p>
-          <div className="stats-grid">
+          <div className="account-totals">
             <article className="panel">
               <h2>Outstanding balance</h2>
               {cash(Math.round(data.balance * 100))}

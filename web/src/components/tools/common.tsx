@@ -1,8 +1,7 @@
 "use client";
-import { T, LocalButton } from "@/components/locale";
+import { T } from "@/components/locale";
 import { useState, type ReactNode } from "react";
 import {
-  ArrowRight,
   Barcode,
   BookOpen,
   Boxes,
@@ -24,8 +23,7 @@ import {
   Warehouse,
   type LucideIcon,
 } from "lucide-react";
-import Link from "next/link";
-import { Badge, Button, PageHeading, useToast } from "@/components/ui";
+import { useToast } from "@/components/ui";
 import { useDemo } from "@/lib/store";
 import type { Action } from "@/lib/operations";
 
@@ -41,9 +39,8 @@ export const features: {
   {
     id: 1,
     slug: "scanner",
-    title: "A quicker way to find it.",
-    description:
-      "Look up a product by barcode or prepare labels for your shelves.",
+    title: "Barcode scanner",
+    description: "Find products by barcode and print shelf labels.",
     icon: Barcode,
     group: "Selling",
     tone: "green",
@@ -51,9 +48,8 @@ export const features: {
   {
     id: 2,
     slug: "baskets",
-    title: "A little pause. Nothing lost.",
-    description:
-      "Park a basket, serve the next customer and pick up where you left off.",
+    title: "Held baskets",
+    description: "Save a basket and resume checkout later.",
     icon: Pause,
     group: "Selling",
     tone: "amber",
@@ -61,9 +57,8 @@ export const features: {
   {
     id: 3,
     slug: "promotions",
-    title: "A good reason to come back.",
-    description:
-      "Simple offers for your neighbours, with clear dates and prices.",
+    title: "Offers & discounts",
+    description: "Set discount amounts and dates.",
     icon: Percent,
     group: "Selling",
     tone: "red",
@@ -71,9 +66,8 @@ export const features: {
   {
     id: 4,
     slug: "split-payments",
-    title: "One basket. Your way to pay.",
-    description:
-      "Record a sale across cash, M-Pesa and card.",
+    title: "Split payments",
+    description: "Record one sale with multiple payment methods.",
     icon: CreditCard,
     group: "Selling",
     tone: "blue",
@@ -81,9 +75,8 @@ export const features: {
   {
     id: 5,
     slug: "returns",
-    title: "A fair return. A clear record.",
-    description:
-      "Review the original receipt and record a local return without losing the details.",
+    title: "Returns & refunds",
+    description: "Find a receipt and record returned items.",
     icon: RotateCcw,
     group: "Selling",
     tone: "red",
@@ -91,9 +84,8 @@ export const features: {
   {
     id: 6,
     slug: "documents",
-    title: "From a good quote to a clear invoice.",
-    description:
-      "Turn a quote into an invoice and record its payments.",
+    title: "Quotes & invoices",
+    description: "Prepare quotes and track unpaid invoices.",
     icon: BookOpen,
     group: "Selling",
     tone: "blue",
@@ -101,9 +93,8 @@ export const features: {
   {
     id: 7,
     slug: "register",
-    title: "Close the day with clarity.",
-    description:
-      "Opening float, cash movements and the final count, brought together.",
+    title: "Daily cash register",
+    description: "Set the opening float and reconcile cash at closing.",
     icon: Wallet,
     group: "Selling",
     tone: "amber",
@@ -111,9 +102,8 @@ export const features: {
   {
     id: 8,
     slug: "stocktakes",
-    title: "Every shelf. Every little difference.",
-    description:
-      "Count at your pace, review what changed and bring your records up to date.",
+    title: "Stocktaking",
+    description: "Compare physical counts with recorded stock.",
     icon: ClipboardCheck,
     group: "Stock",
     tone: "green",
@@ -121,9 +111,8 @@ export const features: {
   {
     id: 9,
     slug: "expiry",
-    title: "Fresh stock. Fewer surprises.",
-    description:
-      "Keep batch dates in sight and make room for the products that should move first.",
+    title: "Batches & expiry",
+    description: "Track batch quantities and expiry dates.",
     icon: PackageSearch,
     group: "Stock",
     tone: "amber",
@@ -131,9 +120,8 @@ export const features: {
   {
     id: 10,
     slug: "variants",
-    title: "Every size. Every useful combination.",
-    description:
-      "Organise your product variants and build bundles from your existing stock.",
+    title: "Variants & bundles",
+    description: "Group product options or sell items together.",
     icon: Layers,
     group: "Stock",
     tone: "purple",
@@ -141,9 +129,8 @@ export const features: {
   {
     id: 11,
     slug: "movements",
-    title: "The story behind your stock.",
-    description:
-      "A clear timeline of what came in, went out and moved between shelves.",
+    title: "Stock movements",
+    description: "Review stock changes by product and branch.",
     icon: RefreshCw,
     group: "Stock",
     tone: "blue",
@@ -151,9 +138,8 @@ export const features: {
   {
     id: 12,
     slug: "transfers",
-    title: "The right stock, in the right shop.",
-    description:
-      "Prepare, dispatch and receive branch transfers with one shared local record.",
+    title: "Branch transfers",
+    description: "Send and receive stock between branches.",
     icon: Warehouse,
     group: "Stock",
     tone: "green",
@@ -161,9 +147,8 @@ export const features: {
   {
     id: 13,
     slug: "compare",
-    title: "A little comparison goes a long way.",
-    description:
-      "Compare the same goods, delivery fees and minimums before your next order.",
+    title: "Compare suppliers",
+    description: "Compare quotes, minimum orders and delivery fees.",
     icon: Boxes,
     group: "Growth",
     tone: "amber",
@@ -171,9 +156,8 @@ export const features: {
   {
     id: 14,
     slug: "deliveries",
-    title: "From your shelf to their doorstep.",
-    description:
-      "Pack carefully, keep the customer order in sight and follow every next step.",
+    title: "Customer deliveries",
+    description: "Track orders from packing to delivery.",
     icon: Truck,
     group: "Growth",
     tone: "green",
@@ -181,9 +165,8 @@ export const features: {
   {
     id: 15,
     slug: "loyalty",
-    title: "Good customers. Little thank-yous.",
-    description:
-      "Reward familiar faces and keep points as clear as your sales records.",
+    title: "Customer loyalty",
+    description: "Set rewards and review customer points.",
     icon: Gift,
     group: "Growth",
     tone: "purple",
@@ -191,9 +174,8 @@ export const features: {
   {
     id: 16,
     slug: "branches",
-    title: "One business. More places to grow.",
-    description:
-      "Switch branches, compare your shops and keep each shelf in its own place.",
+    title: "Your branches",
+    description: "Switch locations and review branch totals.",
     icon: MapPin,
     group: "Growth",
     tone: "blue",
@@ -201,9 +183,8 @@ export const features: {
   {
     id: 17,
     slug: "online-shop",
-    title: "Your neighbourhood shop, online.",
-    description:
-      "Choose your products, shape your shopfront and preview a new way to order.",
+    title: "Your online shop",
+    description: "Choose which products customers can order online.",
     icon: ShoppingBag,
     group: "Growth",
     tone: "green",
@@ -211,9 +192,8 @@ export const features: {
   {
     id: 18,
     slug: "customer-portal",
-    title: "A clearer picture for your customers.",
-    description:
-      "Preview orders, invoices, balances and little rewards from the other side of the counter.",
+    title: "Customer portal",
+    description: "Review orders, invoices and balances by customer.",
     icon: Globe,
     group: "Growth",
     tone: "blue",
@@ -221,9 +201,8 @@ export const features: {
   {
     id: 19,
     slug: "sync",
-    title: "A little reassurance, wherever you work.",
-    description:
-      "See what is saved on this device and explore connection and retry states.",
+    title: "Connection & saved work",
+    description: "Check connection status and review pending changes.",
     icon: RefreshCw,
     group: "Your space",
     tone: "amber",
@@ -231,9 +210,8 @@ export const features: {
   {
     id: 20,
     slug: "preferences",
-    title: "Make a little room for your preferences.",
-    description:
-      "Choose your language, theme and reading size. Feel at home on every screen.",
+    title: "Language & appearance",
+    description: "Change the language, theme and text size.",
     icon: Settings2,
     group: "Your space",
     tone: "purple",
@@ -311,76 +289,5 @@ export function ToolPanel({
         <T>{children}</T>
       </div>
     </section>
-  );
-}
-export function ToolsHub() {
-  const { store } = useDemo();
-  const [group, setGroup] = useState("All tools");
-  return (
-    <>
-      <PageHeading
-        eyebrow="A LITTLE MORE POSSIBLE"
-        title="Room for your next step."
-        description="Twenty useful ways to make your business day a little clearer."
-      >
-        {["Owner", "Manager"].includes(store.workspace?.role ?? "") && (
-          <Button href="/dashboard/industries" variant="secondary">
-            <T>Industry workflows</T>
-          </Button>
-        )}
-        <Button href="/dashboard/sales/new" arrow>
-          <T>Make a sale</T>
-        </Button>
-      </PageHeading>
-      <div className="tools-category-tabs">
-        <T>
-          {["All tools", "Selling", "Stock", "Growth", "Your space"].map(
-            (g) => (
-              <LocalButton
-                className={g === group ? "active" : ""}
-                aria-pressed={g === group}
-                key={g}
-                onClick={() => setGroup(g)}
-              >
-                <T>{g}</T>
-              </LocalButton>
-            ),
-          )}
-        </T>
-      </div>
-      <div className="tools-grid">
-        <T>
-          {features
-            .filter((f) => group === "All tools" || f.group === group)
-            .map((f) => (
-              <Link
-                href={`/dashboard/${f.slug}`}
-                key={f.slug}
-                className="panel tool-card"
-              >
-                <div>
-                  <span className={`icon-box tone-${f.tone}`}>
-                    <f.icon size={22} />
-                  </span>
-                  <Badge tone="gray">
-                    <T>{String(f.id).padStart(2, "0")}</T> <T>·</T>{" "}
-                    <T>{f.group}</T>
-                  </Badge>
-                </div>
-                <h2>
-                  <T>{f.title}</T>
-                </h2>
-                <p>
-                  <T>{f.description}</T>
-                </p>
-                <span className="text-link">
-                  <T>Take a look</T>
-                  <ArrowRight size={15} />
-                </span>
-              </Link>
-            ))}
-        </T>
-      </div>
-    </>
   );
 }

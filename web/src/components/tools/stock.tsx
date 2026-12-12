@@ -43,7 +43,7 @@ export function StocktakesTool() {
     <>
       <OperationError message={error} />
       <div className="tool-two-columns count-layout">
-        <ToolPanel title="A little time with your shelves.">
+        <ToolPanel title="Stock counts">
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -633,7 +633,7 @@ export function VariantsTool() {
           {tab === "Bundles" && !state.products.some((p) => p.components) && (
             <EmptyState
               icon={Layers}
-              title="A little combination can go a long way."
+              title="No bundles yet"
               description="Bundle two or more individual products. Availability follows their component stock."
             />
           )}
@@ -645,7 +645,7 @@ export function VariantsTool() {
         title={
           tab === "Variants"
             ? "Make room for another size."
-            : "A useful little combination."
+            : "Create bundle"
         }
         wide
       >
@@ -889,7 +889,7 @@ export function TransfersTool() {
     <>
       <OperationError message={error} />
       <ToolPanel
-        title="A little movement. A better-stocked business."
+        title="Transfer details"
         action={
           <Button icon={Plus} onClick={() => setOpen(true)}>
             <T>Prepare transfer</T>
@@ -1023,7 +1023,7 @@ export function TransfersTool() {
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title="Send a little stock where it’s needed."
+        title="New stock transfer"
       >
         <form
           onSubmit={async (e) => {

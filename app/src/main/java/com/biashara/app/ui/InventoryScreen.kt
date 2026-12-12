@@ -84,20 +84,19 @@ fun InventoryScreen(store: DemoStore) {
                 ) {
                     ProductArt(p.art)
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                        AppText(p.name, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        AppText(p.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         AppText(
-                            if (p.stock == 0) "0 in stock" else "${p.stock} in stock",
-                            fontSize = 11.sp,
-                            color = if (p.stock == 0 || lowStock(p)) Coral else Green,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                        AppText(
-                            minorMoney(p.priceMinor),
-                            fontSize = 11.sp,
-                            color = Ink,
+                            if (lowStock(p)) "${p.stock} in stock · ${tr("Low stock")}" else "${p.stock} in stock",
+                            fontSize = 12.sp,
+                            color = when {
+                                p.stock == 0 -> Coral
+                                lowStock(p) -> Amber
+                                else -> Green
+                            },
                             modifier = Modifier.padding(top = 4.dp),
                         )
                     }
+                    AppText(minorMoney(p.priceMinor), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     AppIcon(Icons.Outlined.ChevronRight, null, Modifier.size(18.dp), tint = Muted)
                 }
                 HorizontalDivider(color = Line)

@@ -320,7 +320,7 @@ private fun BottomBar(screen: Screen, navigate: (Screen) -> Unit, live: Boolean)
         }
     Column(Modifier.fillMaxWidth().background(Surface).navigationBarsPadding()) {
         HorizontalDivider(color = Line)
-        Row(Modifier.fillMaxWidth().heightIn(min = 62.dp).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
             val tabs = if (live) listOf(
                 Triple("Home", Icons.Outlined.Home, Screen.HOME),
                 Triple("Search", Icons.Outlined.Search, Screen.SEARCH),
@@ -340,21 +340,21 @@ private fun BottomBar(screen: Screen, navigate: (Screen) -> Unit, live: Boolean)
                 ) {
                     if (target == Screen.NEW_SALE)
                         Box(
-                            Modifier.size(43.dp).background(Forest, CircleShape),
+                            Modifier.size(48.dp).background(Spring, CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
-                            AppIcon(icon, label, Modifier.size(23.dp), tint = Color.White)
+                            AppIcon(icon, label, Modifier.size(26.dp), tint = Forest)
                         }
                     else {
                         AppIcon(
                             icon,
                             null,
-                            Modifier.size(20.dp),
+                            Modifier.size(23.dp),
                             tint = if (target == active) Green else Muted,
                         )
                         AppText(
                             label,
-                            fontSize = 9.sp,
+                            fontSize = 11.sp,
                             color = if (target == active) Green else Muted,
                             fontWeight =
                                 if (target == active) FontWeight.SemiBold else FontWeight.Normal,

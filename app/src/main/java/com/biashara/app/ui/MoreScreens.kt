@@ -57,25 +57,17 @@ fun MoreScreen(store: DemoStore, navigate: (Screen) -> Unit) {
     var team by remember { mutableStateOf(false) }
     if(team){LiveTeamScreen(store,{team=false});return}
     Page {
-        Column(
-            Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+        Row(
+            Modifier.fillMaxWidth().background(Forest, RoundedCornerShape(16.dp)).padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            ProfilePhoto(Modifier.size(76.dp).clip(CircleShape))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AppText(store.ownerName, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                AppText(
-                    if(store.real)store.backend?.role?:"ACCOUNT" else "DEMO",
-                    fontSize = 8.sp,
-                    color = Color.White,
-                    modifier =
-                        Modifier.padding(start = 5.dp)
-                            .background(Color(0xFF6259E9), RoundedCornerShape(4.dp))
-                            .padding(horizontal = 4.dp, vertical = 2.dp),
-                )
+            OwnerAvatar(store.ownerName)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Eyebrow(if (store.real) store.backend?.role ?: "Account" else "Demo", Spring)
+                AppText(store.ownerName, fontSize = 19.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                AppText(store.businessName, fontSize = 13.sp, color = Color(0xFFD0E7D9))
             }
-            AppText(store.businessName, fontSize = 11.sp, color = Muted)
         }
         PrimaryButton(
             "Explore all 20 business tools",
@@ -280,67 +272,21 @@ fun SetupScreen(store: DemoStore, done: () -> Unit) {
                 Modifier.fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color.Black.copy(alpha = .25f), Color.Transparent)
+                            listOf(Forest.copy(alpha = .92f), Color.Transparent)
                         )
                     )
             )
-            Column(Modifier.padding(horizontal = 26.dp).padding(top = 72.dp)) {
-                Row {
-                    AppText(
-                        "Biashara",
-                        fontSize = 36.sp,
-                        fontFamily = HeadingFont,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-1).sp,
-                    )
-                    AppText(
-                        "OS",
-                        fontSize = 36.sp,
-                        fontFamily = HeadingFont,
-                        color = Color(0xFFEF603A),
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-1).sp,
-                    )
-                }
+            Column(Modifier.padding(horizontal = 26.dp).padding(top = 40.dp)) {
+                BrandName(inverse = true)
                 AppText(
-                    "Your business.\nSmarter. Bigger. Anywhere.",
-                    fontSize = 15.sp,
-                    lineHeight = 21.sp,
+                    "Your business,\nall together.",
+                    fontSize = 38.sp,
+                    lineHeight = 42.sp,
+                    letterSpacing = (-1.6).sp,
+                    fontWeight = FontWeight.Bold,
                     color = Color.White,
-                    modifier = Modifier.padding(top = 9.dp),
+                    modifier = Modifier.padding(top = 32.dp),
                 )
-            }
-            Column(
-                Modifier.align(Alignment.CenterEnd).padding(end = 18.dp, top = 90.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                listOf(
-                        Icons.Outlined.BarChart to "Sales",
-                        Icons.Outlined.Inventory2 to "Inventory",
-                        Icons.Outlined.LocalShipping to "Suppliers",
-                        Icons.Outlined.PeopleOutline to "Customers",
-                        Icons.AutoMirrored.Outlined.TrendingUp to "Growth",
-                    )
-                    .forEach { (icon, text) ->
-                        Row(
-                            Modifier.width(128.dp)
-                                .background(
-                                    Color.White.copy(alpha = .93f),
-                                    RoundedCornerShape(15.dp),
-                                )
-                                .padding(horizontal = 13.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            AppIcon(icon, null, Modifier.size(17.dp), tint = Green)
-                            AppText(
-                                text,
-                                fontSize = 12.sp,
-                                color = Ink,
-                                modifier = Modifier.padding(start = 10.dp),
-                            )
-                        }
-                    }
             }
             Column(
                 Modifier.align(Alignment.BottomCenter)
@@ -353,7 +299,7 @@ fun SetupScreen(store: DemoStore, done: () -> Unit) {
                     .navigationBarsPadding()
             ) {
                 AppText(
-                    "Join thousands of African\nbusinesses growing with AI.",
+                    "Track sales, manage stock and see what your customers owe.",
                     fontSize = 14.sp,
                     lineHeight = 21.sp,
                 )

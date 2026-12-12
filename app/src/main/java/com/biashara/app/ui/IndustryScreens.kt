@@ -95,9 +95,15 @@ internal fun LiveIndustryHome(
     val summary = rememberIndustrySummary(store.backend, industry.id, role, actions?.any { it.queue != null } == true, retry)
     val uri = LocalUriHandler.current
     Page {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Eyebrow(industry.label)
-            PageTitle("Hi ${store.ownerName.substringBefore(' ')}", store.businessName)
+        SurfaceCard(color = Forest) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Eyebrow(industry.label, Spring)
+                    AppText("Hi ${store.ownerName.substringBefore(' ')}", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+                    AppText(store.businessName, color = Color(0xFFD0E7D9))
+                }
+                OwnerAvatar(store.ownerName)
+            }
         }
         if (actions != null) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -114,6 +120,8 @@ internal fun LiveIndustryHome(
                         onClick = { open(action.destination, action.module) },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                         shape = MaterialTheme.shapes.medium,
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = Surface, contentColor = Ink),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Line),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                     ) {
                         Row(
@@ -123,7 +131,10 @@ internal fun LiveIndustryHome(
                             AppText(action.label, modifier = Modifier.weight(1f))
                             val count = action.queue?.let { summary.count(it.module) }
                                 ?: action.metric?.let { store.activityCount(it) }
-                            count?.let { AppText(it.toString()) }
+                            count?.let {
+                                AppText(it.toString(), Modifier.background(Mint, MaterialTheme.shapes.small)
+                                    .padding(horizontal = 12.dp, vertical = 5.dp), color = Green)
+                            }
                             AppIcon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(17.dp))
                         }
                     }
