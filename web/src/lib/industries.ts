@@ -44,15 +44,22 @@ export type IndustryRecord = {
 };
 export const industries: Industry[] = catalog as unknown as Industry[];
 
-export function industryFor(value: string) {
+export function industryFor(value: string, savedKind?: Industry["siteKind"]) {
   const key = value.trim().toLowerCase();
-  return (
+  const industry =
     industries.find((industry) =>
       [industry.id, industry.label, ...industry.aliases].some(
         (label) => label.toLowerCase() === key,
       ),
-    ) ?? industries.find((industry) => industry.id === "general")!
-  );
+    ) ?? industries.find((industry) => industry.id === "general")!;
+  if (!savedKind || savedKind === industry.siteKind) return industry;
+  return {
+    ...industry,
+    siteKind: savedKind,
+    tools: industry.tools.map((tool) =>
+      tool === "online-shop" && savedKind === "website" ? "website" : tool,
+    ),
+  };
 }
 
 export function workspaceTools(industry: Industry) {
@@ -73,11 +80,25 @@ export function workspaceCanUse(
   role: string,
 ) {
   if (slug === "website" || slug === "online-shop")
-    return role === "Owner" && (slug === "website") === (industry.siteKind === "website");
+    return (
+      role === "Owner" &&
+      (slug === "website") === (industry.siteKind === "website")
+    );
   if (["payments", "verification", "company-verification"].includes(slug))
     return role === "Owner";
-  if (["bookings", "customer-service", "industries", "financial-overview", "supplier-network",
-       "payment-activity", "settlements", "imports", "team"].includes(slug))
+  if (
+    [
+      "bookings",
+      "customer-service",
+      "industries",
+      "financial-overview",
+      "supplier-network",
+      "payment-activity",
+      "settlements",
+      "imports",
+      "team",
+    ].includes(slug)
+  )
     return ["Owner", "Manager"].includes(role);
   if (slug === "customer-access")
     return (
@@ -111,7 +132,7 @@ export function searchWorkspace(
   const term = query.trim().toLowerCase();
   const primary = workspaceTools(industry);
   if (!term) {
-    const daily = dailyActions(industry.id, role);
+    const daily = dailyActions(industry.id, role, industry.siteKind);
     if (daily)
       return daily.map((action) => ({
         slug: dailyActionPath(action),
@@ -134,7 +155,9 @@ export function searchWorkspace(
             label: module.label,
           }))
       : [];
-  const priority = (dailyActions(industry.id, role) ?? []).flatMap((action) =>
+  const priority = (
+    dailyActions(industry.id, role, industry.siteKind) ?? []
+  ).flatMap((action) =>
     (action.slug === "industry" || action.view) &&
     action.label.toLowerCase().includes(term)
       ? [{ slug: dailyActionPath(action), label: action.label }]

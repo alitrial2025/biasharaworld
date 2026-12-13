@@ -10060,24 +10060,10 @@ input[type="number"] {
 /* Shop builder. */
 .shop-builder-status, .shop-builder-steps { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
 .shop-builder-status strong { overflow-wrap: anywhere; }
-.shop-builder-steps button { display: inline-flex; align-items: center; gap: 4px; background: transparent; color: inherit; border: 1px solid #dce4dd; border-radius: 8px; padding: 8px 11px; cursor: pointer; }
-.shop-builder-steps button[aria-current=step] { background: var(--mint); color: var(--ink); font-weight: 700; }
-.shop-builder-steps button:disabled { opacity: .55; cursor: default; }
 .shop-builder-panel { padding: clamp(14px,3vw,28px); }
 .shop-builder-panel > .button-row { margin-top: 15px; }
 .shop-builder-fields, .shop-template-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(200px,100%),1fr)); gap: 12px; }
 .shop-builder-full { grid-column: 1/-1; }
-.shop-template-list { margin: 0 0 18px; padding: 0; border: 0; }
-.shop-template-list legend { margin-bottom: 8px; }
-.shop-template-list label { display: grid; gap: 6px; padding: 12px; border: 1px solid #dce4dd; border-radius: 12px; cursor: pointer; }
-.shop-template-list label:has(input:checked) { border: 2px solid #24704d; padding: 11px; }
-.shop-template-example { position: relative; display: grid; grid-template: 35% 1fr / repeat(3,1fr); gap: 5px; height: 75px; padding: 7px; background: #eff4ef; border-radius: 6px; }
-.shop-template-example i { background: #fff; border-radius: 3px; }
-.shop-template-example i:first-child { grid-column: 1/-1; background: #9abca6; }
-.shop-template-studio { grid-template: 1fr 1fr / 52% 1fr; background: #f6eee3; }
-.shop-template-studio i:first-child { grid-area: 1/1/3/2; background: #d5ad88; }
-.shop-template-directory { grid-template: repeat(4,1fr) / 1fr; background: #e7eef5; }
-.shop-template-directory i:first-child { background: #6a91b5; }
 .shop-builder-catalogue { max-height: 360px; overflow: auto; margin: 12px 0; }
 .shop-builder-catalogue label { display: grid; grid-template-columns: auto 1fr auto; gap: 11px; align-items: center; padding: 8px; border-bottom: 1px solid #e2e8e2; }
 .unavailable-page {

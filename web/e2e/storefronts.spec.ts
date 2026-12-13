@@ -53,7 +53,8 @@ async function publishPage(
   test.setTimeout(base.startsWith("https:") ? 120_000 : 60_000);
   const email = `shop-browser-${randomUUID()}@biashara-test.invalid`;
   const password = randomUUID() + "Aa9!";
-  const username = `shop-browser-${randomUUID().slice(0, 8)}`;
+  const prefix = industry === "services" ? "amani-atelier" : "shop-browser";
+  const username = `${prefix}-${randomUUID().slice(0, 8)}`;
   const account = await admin.auth.admin.createUser({
     email,
     password,
@@ -140,6 +141,27 @@ async function publishPage(
         .getByRole("button", { name: "Save username and continue" })
         .click();
       await page.getByRole("radio", { name: /Studio/ }).check();
+      const clay = page.getByRole("button", { name: "Clay", exact: true });
+      await clay.click();
+      await expect(clay).toHaveAttribute("aria-pressed", "true");
+      await page.getByRole("button", { name: "Forest", exact: true }).click();
+      await page.setViewportSize({ width: 1280, height: 1060 });
+      await page.evaluate(() =>
+        window.scrollTo({ top: 0, behavior: "instant" }),
+      );
+      await page.screenshot({
+        path: test.info().outputPath("website-design.png"),
+        fullPage: true,
+      });
+      await page.setViewportSize({ width: 320, height: 740 });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(320);
+      await page.screenshot({
+        path: test.info().outputPath("website-design-mobile.png"),
+        fullPage: true,
+      });
+      await page.setViewportSize({ width: 1280, height: 900 });
       const next = page.getByRole("button", { name: "Save and continue" });
       await next.click();
       await page
@@ -238,6 +260,49 @@ async function publishPage(
       await expect(page).toHaveURL(
         base + "/portal/" + workspace.slug + "/services",
       );
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.goto("/dashboard/website");
+      await page.getByRole("button", { name: "Address", exact: true }).click();
+      await page.getByLabel("Public page type").selectOption("shop");
+      await page
+        .getByRole("button", { name: "Save username and continue" })
+        .click();
+      await expect(
+        page.getByRole("link", { name: "Shops", exact: true }),
+      ).toBeVisible();
+      await expect(page).toHaveURL(base + "/dashboard/online-shop");
+      await page.reload();
+      await expect(
+        page.getByRole("heading", { name: "Shop builder", exact: true }),
+      ).toBeVisible();
+      await page.getByRole("button", { name: "Publish updates" }).click();
+      await expect(
+        page.getByText("Replace the website with a shop?"),
+      ).toBeVisible();
+      await page.getByRole("button", { name: "Keep editing" }).click();
+      expect(
+        (await (await page.request.get("/api/shops?saved=" + username)).json())
+          .shops,
+      ).toEqual([]);
+      await page
+        .getByRole("button", { name: "Restore last published" })
+        .click();
+      await page
+        .getByRole("button", { name: "Restore draft", exact: true })
+        .click();
+      await expect(
+        page.getByRole("link", { name: "Website builder", exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Website builder", exact: true }),
+      ).toBeVisible();
+      await expect(page).toHaveURL(base + "/dashboard/website");
+      await expect(
+        page.getByRole("button", { name: "Restore last published" }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("link", { name: "View live website" }),
+      ).toHaveAttribute("href", "/" + username);
       return;
     }
 

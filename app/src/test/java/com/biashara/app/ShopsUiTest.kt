@@ -67,6 +67,7 @@ class ShopsUiTest {
         val setup = JSONObject("""{"username":"kito","draft":{"kind":"website","template":"studio",
             "location":"Nairobi","actionLabel":"Apply","actionUrl":"https://example.org/apply"}}""")
         val profile = shopProfile(setup)
+        var colour = ""
         compose.setContent {
             val catalog = rememberIndustryCatalog()
             val services = catalog.industry("Professional services")
@@ -74,9 +75,17 @@ class ShopsUiTest {
             check(services.allows("website", "Owner") && !services.allows("online-shop", "Owner"))
             check(!services.allows("website", "Manager"))
             check(catalog.industry("Retail shop").siteKind == "shop")
-            BiasharaTheme { Page { ShopProfileFields(profile, false, false, JSONArray()) { _, _ -> } } }
+            val online = catalog.industry("online", "website")
+            check(online.shortcuts("Owner").contains("website"))
+            check(catalog.dailyActions(online, "Owner")!!.any { it.slug == "website" })
+            check(catalog.search(online, "Owner", "builder").single().slug == "website")
+            check(catalog.search(online, "Viewer", "builder").isEmpty())
+            check(catalog.search(catalog.industry("services", "shop"), "Owner", "builder").single().slug == "online-shop")
+            BiasharaTheme { Page { ShopProfileFields(profile, false, false, JSONArray()) { key, value -> if (key == "palette") colour = value } } }
         }
         compose.onNodeWithText("Website username").assertExists()
+        compose.onNodeWithText("Ocean").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals("ocean", colour) }
         compose.onNodeWithText("Button link (HTTPS)").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Delivery fee (KES)").assertDoesNotExist()
         val draft = editedShopDraft(setup, profile, "all", setOf(7))

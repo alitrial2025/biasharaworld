@@ -220,6 +220,10 @@ export function storefrontPublication(
     publicPath,
     verified,
     issues: storefrontIssues(input.draft),
+    hasDraftChanges:
+      !!input.live &&
+      JSON.stringify(storefrontDraft.parse(input.live)) !==
+        JSON.stringify(input.draft),
   };
 }
 

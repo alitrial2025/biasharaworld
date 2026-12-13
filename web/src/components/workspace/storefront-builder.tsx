@@ -1,9 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { Copy, ArrowRight, ExternalLink, Globe, Check } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Badge, Button, Field, SelectField } from "@/components/ui";
+import {
+  RotateCcw,
+  Copy,
+  ArrowRight,
+  ExternalLink,
+  Globe,
+  Check,
+} from "lucide-react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+} from "react";
+import { Badge, Button, Field, Modal, SelectField } from "@/components/ui";
 import {
   BusinessWebsite,
   websiteTemplates,
@@ -15,7 +28,6 @@ import { supabase } from "@/lib/supabase";
 import { useDemo } from "@/lib/store";
 import {
   storefrontDraft,
-  storefrontIssues,
   storefrontPublication,
   storefrontMediaPath,
   storefrontPalettes,
@@ -26,6 +38,8 @@ import {
   type StorefrontRecord,
 } from "@/lib/storefront";
 import { workspaceRequest } from "@/lib/workspace-request";
+
+import "./storefront-builder.css";
 
 type Setup = StorefrontRecord & {
   published: boolean;
@@ -48,8 +62,10 @@ export function StorefrontBuilder() {
   const [draft, setDraft] = useState<StorefrontDraft>();
   const website =
     (draft?.kind ??
-      (draft ? "shop" : industryFor(state.profile.type).siteKind)) ===
-    "website";
+      (draft
+        ? "shop"
+        : industryFor(state.profile.type, store.workspace?.siteKind)
+            .siteKind)) === "website";
   const steps = website
     ? [
         "Address",
@@ -65,8 +81,13 @@ export function StorefrontBuilder() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState<"restore" | "replace" | null>(null);
   const [availability, setAvailability] = useState("");
   const [catalogueQuery, setCatalogueQuery] = useState("");
+  const previousCatalogue = useRef<Pick<
+    StorefrontDraft,
+    "catalog" | "products"
+  > | null>(null);
   const [detailsId, setDetailsId] = useState("");
   const processing = useRef(false);
   const publication = useRef<{ signature: string; requestId: string } | null>(
@@ -75,6 +96,7 @@ export function StorefrontBuilder() {
 
   function accept(result: Setup) {
     const normalized = storefrontDraft.parse(result.draft);
+    previousCatalogue.current = null;
     setSetup({ ...result, draft: normalized });
     setDraft(normalized);
     setName(result.username);
@@ -107,6 +129,27 @@ export function StorefrontBuilder() {
     return () => controller.abort();
   }, [owner]);
 
+  // Both routes share this editor. Preserve the current step and any local edits.
+  useEffect(() => {
+    if (!setup) return;
+    const site = setup.draft.kind === "website";
+    const path = site ? "/dashboard/website" : "/dashboard/online-shop";
+    if (window.location.pathname !== path) {
+      window.history.replaceState(
+        null,
+        "",
+        path + window.location.search + window.location.hash,
+      );
+      document.title =
+        (site ? "Website builder" : "Shop builder") + " | BiasharaOS";
+    }
+  }, [setup]);
+
+  const panel = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (window.scrollY > 0) panel.current?.scrollIntoView({ block: "start" });
+  }, [step]);
+
   function update<K extends keyof StorefrontDraft>(
     key: K,
     value: StorefrontDraft[K],
@@ -124,7 +167,7 @@ export function StorefrontBuilder() {
       await action();
     } catch (issue) {
       setError(
-        issue instanceof Error ? issue.message : "Could not save your shop.",
+        issue instanceof Error ? issue.message : "Could not save your page.",
       );
     } finally {
       processing.current = false;
@@ -175,7 +218,7 @@ export function StorefrontBuilder() {
   }
 
   async function save() {
-    if (!setup || !draft) throw new Error("Load your shop first.");
+    if (!setup || !draft) throw new Error("Load the saved setup first.");
     const username = storefrontUsername.safeParse(name);
     if (!username.success)
       throw new Error(
@@ -184,7 +227,7 @@ export function StorefrontBuilder() {
     const normalized = storefrontDraft.safeParse(draft);
     if (!normalized.success)
       throw new Error(
-        `Check the ${String(normalized.error.issues[0].path[0] || "shop")} field.`,
+        `Check the ${String(normalized.error.issues[0].path[0] || "page")} field.`,
       );
     if (
       setup.revision &&
@@ -203,6 +246,8 @@ export function StorefrontBuilder() {
     });
     const saved = { ...setup, ...result };
     accept(saved);
+    if ((saved.draft.kind ?? "shop") !== (setup.draft.kind ?? "shop"))
+      await store.hydrate();
     return saved;
   }
 
@@ -214,6 +259,22 @@ export function StorefrontBuilder() {
       await save();
       setStep(next);
       setNotice("Draft saved.");
+    });
+  }
+
+  function restore() {
+    if (!setup?.live) return;
+    void execute(async () => {
+      const result = await workspaceRequest<
+        Omit<Setup, "verification" | "legacySlug">
+      >("/api/storefront", {
+        action: "restore",
+        revision: setup.revision,
+      });
+      accept({ ...setup, ...result });
+      setStep(5);
+      setNotice("Restored the last published version to your draft.");
+      await store.hydrate();
     });
   }
 
@@ -238,7 +299,7 @@ export function StorefrontBuilder() {
           ? website
             ? "Your website is live."
             : "Your shop is live."
-          : website
+          : setup?.live?.kind === "website"
             ? "Your website is hidden. Your draft is saved."
             : "Your shop is hidden. Your draft and orders are saved.",
       );
@@ -246,18 +307,17 @@ export function StorefrontBuilder() {
     });
   }
 
-  const publicationState = setup ? storefrontPublication(setup) : null;
+  const publicationState =
+    setup && draft ? storefrontPublication({ ...setup, draft }) : null;
   const publicPath = publicationState?.publicPath;
   const live = Boolean(setup?.live && publicPath);
   const draftPath = setup?.username ? `/${setup.username}` : "";
-  const draftIssues = draft ? storefrontIssues(draft) : [];
+  const draftIssues = publicationState?.issues ?? [];
   const previewReady = !!draft?.template && !!draft?.name?.trim();
-  const pendingChanges = Boolean(
-    setup?.live &&
-      draft &&
-      JSON.stringify(storefrontDraft.parse(setup.live)) !==
-        JSON.stringify(draft),
-  );
+  const replacing =
+    (setup?.live || setup?.published) &&
+    (setup.live?.kind ?? "shop") !== (draft?.kind ?? "shop");
+  const pendingChanges = publicationState?.hasDraftChanges;
   const selectedProducts = draft
     ? state.products.filter(
         (product) =>
@@ -295,6 +355,9 @@ export function StorefrontBuilder() {
       : [],
   };
 
+  const colours =
+    storefrontPalettes.find(({ id }) => id === draft?.palette) ??
+    storefrontPalettes[0];
   return (
     <div className="shop-builder">
       <div className="page-heading">
@@ -335,13 +398,48 @@ export function StorefrontBuilder() {
         </div>
       )}
       {notice && (
-        <p role="status" className="connection-banner">
-          {notice}
+        <p role="status" className="builder-notice">
+          <Check size={16} aria-hidden /> {notice}
         </p>
       )}
       {owner && !draft && !error && <p role="status">Loading setup…</p>}
       {owner && setup && draft && (
         <>
+          <Modal
+            open={confirm !== null}
+            onClose={() => setConfirm(null)}
+            title={
+              confirm === "restore"
+                ? "Restore the last published version?"
+                : website
+                  ? "Replace the shop with a website?"
+                  : "Replace the website with a shop?"
+            }
+            description={
+              confirm === "restore"
+                ? "This replaces your draft and unsaved edits. Your public page and its visibility stay the same."
+                : website
+                  ? "The same public address will open your website. Checkout will close and the shop will leave the directory. Existing orders are kept."
+                  : "The same public address will open your shop. It will appear in Shops with the catalogue you selected."
+            }
+          >
+            <div className="button-row">
+              <Button variant="secondary" onClick={() => setConfirm(null)}>
+                Keep editing
+              </Button>
+              <Button
+                onClick={() => {
+                  setConfirm(null);
+                  if (confirm === "restore") restore();
+                  else publish("publish");
+                }}
+              >
+                {confirm === "restore"
+                  ? "Restore draft"
+                  : "Replace and publish"}
+              </Button>
+            </div>
+          </Modal>
           <div className="shop-builder-status">
             <Badge tone={publicPath ? "green" : "gray"}>
               {publicationState?.status ?? "Draft"}
@@ -353,6 +451,16 @@ export function StorefrontBuilder() {
               </span>
             )}
             {pendingChanges && <Badge tone="amber">Unpublished edits</Badge>}
+            {pendingChanges && (
+              <Button
+                variant="ghost"
+                icon={RotateCcw}
+                disabled={busy}
+                onClick={() => setConfirm("restore")}
+              >
+                Restore last published
+              </Button>
+            )}
             {publicPath && (
               <Button
                 variant="ghost"
@@ -410,12 +518,15 @@ export function StorefrontBuilder() {
                   })
                 }
               >
-                {step > index ? <Check size={14} /> : null}
+                <span aria-hidden="true">
+                  {step > index ? <Check size={13} /> : index + 1}
+                </span>
                 {label}
               </button>
             ))}
           </nav>
           <form
+            ref={panel}
             className="panel shop-builder-panel"
             onSubmit={(event) => go(event, Math.min(step + 1, 5))}
           >
@@ -425,14 +536,26 @@ export function StorefrontBuilder() {
                 <SelectField
                   label="Public page type"
                   value={website ? "website" : "shop"}
-                  onChange={(kind) =>
-                    setDraft({
-                      ...draft,
-                      kind: kind === "website" ? "website" : "shop",
-                      catalog: "off",
-                      products: [],
-                    })
-                  }
+                  onChange={(kind) => {
+                    if (kind === "website") {
+                      previousCatalogue.current = {
+                        catalog: draft.catalog,
+                        products: draft.products,
+                      };
+                      setDraft({
+                        ...draft,
+                        kind,
+                        catalog: "off",
+                        products: [],
+                      });
+                    } else {
+                      setDraft({
+                        ...draft,
+                        kind: "shop",
+                        ...previousCatalogue.current,
+                      });
+                    }
+                  }}
                 >
                   <option value="website">Business website</option>
                   <option value="shop">Online shop</option>
@@ -508,13 +631,37 @@ export function StorefrontBuilder() {
                           onChange={() => update("template", template.id)}
                         />
                         <span
-                          className={`shop-template-example shop-template-${template.id}`}
                           aria-hidden="true"
+                          className={"layout-sample layout-" + template.id}
+                          style={
+                            {
+                              "--sample-ink": colours.ink,
+                              "--sample-wash": colours.wash,
+                            } as CSSProperties
+                          }
                         >
-                          <i />
-                          <i />
-                          <i />
-                          <i />
+                          <span className="sample-masthead">
+                            {draft.name || name}
+                          </span>
+                          <span className="sample-hero">
+                            {/* Owner-uploaded covers can come from external hosts. */}
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              alt=""
+                              src={
+                                draft.cover ||
+                                (website
+                                  ? "/images/textiles.webp"
+                                  : "/images/shop.webp")
+                              }
+                            />
+                            <span>{draft.headline || draft.name || name}</span>
+                          </span>
+                          <span className="sample-sections">
+                            <i />
+                            <i />
+                            <i />
+                          </span>
                         </span>
                         <strong>{template.label}</strong>
                         <small>{template.description}</small>
@@ -522,19 +669,30 @@ export function StorefrontBuilder() {
                     ),
                   )}
                 </fieldset>
-                <SelectField
-                  label="Colour palette"
-                  value={draft.palette}
-                  onChange={(value) =>
-                    update("palette", value as StorefrontDraft["palette"])
-                  }
-                >
+                <fieldset className="builder-colours">
+                  <legend>Colour palette</legend>
                   {storefrontPalettes.map((palette) => (
-                    <option key={palette.id} value={palette.id}>
+                    <button
+                      type="button"
+                      key={palette.id}
+                      aria-pressed={palette.id === draft.palette}
+                      onClick={() => update("palette", palette.id)}
+                    >
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          background:
+                            "linear-gradient(115deg," +
+                            palette.ink +
+                            " 55%," +
+                            palette.wash +
+                            " 55%)",
+                        }}
+                      />
                       {palette.label}
-                    </option>
+                    </button>
                   ))}
-                </SelectField>
+                </fieldset>
               </>
             )}
             {step === 2 && (
@@ -592,7 +750,8 @@ export function StorefrontBuilder() {
                   Add an optional button for bookings, enquiries, applications
                   or another public page.{" "}
                   {["services", "entertainment"].includes(
-                    industryFor(state.profile.type).id,
+                    industryFor(state.profile.type, store.workspace?.siteKind)
+                      .id,
                   ) ? (
                     <>
                       Leave both fields empty to show a booking or ticket button
@@ -991,7 +1150,9 @@ export function StorefrontBuilder() {
                       setup.verification !== "verified" ||
                       !!draftIssues.length
                     }
-                    onClick={() => publish("publish")}
+                    onClick={() =>
+                      replacing ? setConfirm("replace") : publish("publish")
+                    }
                   >
                     {live
                       ? "Publish updates"

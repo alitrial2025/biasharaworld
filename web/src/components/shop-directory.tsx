@@ -346,7 +346,7 @@ export function ShopDirectory({
       />
       {(!store.workspace ||
         (store.workspace.role === "Owner" &&
-          industryFor(state.profile.type).siteKind === "shop")) && (
+          industryFor(state.profile.type, store.workspace?.siteKind).siteKind === "shop")) && (
         <aside className="directory-sell">
           <div>
             <h2>

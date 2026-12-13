@@ -71,6 +71,7 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
     var revision by mutableLongStateOf(0); private set
     var slug by mutableStateOf(""); private set
     var role by mutableStateOf(""); private set
+    var siteKind by mutableStateOf<String?>(null); private set
     private var pending:JSONObject?=null
     val hasPending: Boolean get()=pending!=null
     val accountName: String get() = session?.optJSONObject("user")?.optJSONObject("user_metadata")
@@ -214,6 +215,7 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
         revision = 0
         slug = ""
         role = ""
+        siteKind = null
     }
     fun start() {
         scope.launch {
@@ -406,6 +408,7 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
             slug = nextSlug
             role = nextRole
         }
+        siteKind = workspace?.optString("siteKind")?.takeIf { it == "shop" || it == "website" }
         hasBusiness = workspace != null
         workspaceLoaded = true
     }

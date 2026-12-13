@@ -28,6 +28,9 @@ import {
 
 const input = z.discriminatedUnion("action", [
   z
+    .object({ action: z.literal("restore"), revision: z.number().int().min(1) })
+    .strict(),
+  z
     .object({
       action: z.literal("save"),
       revision: z.number().int().min(0),
@@ -48,7 +51,7 @@ async function owner(request: Request) {
   const user = await identity(request);
   const workspace = await loadBusiness(user);
   if (!workspace || workspace.role !== "Owner")
-    throw new ApiError("Only the business owner can manage the shop.", 403);
+    throw new ApiError("Only the business owner can manage this page.", 403);
   return { user, workspace };
 }
 
@@ -100,8 +103,23 @@ export async function POST(request: Request) {
     const { user, workspace } = await owner(request);
     const raw = await request.text();
     if (raw.length > 150_000)
-      throw new ApiError("The shop configuration is too large.", 413);
-    const action = input.parse(JSON.parse(raw));
+      throw new ApiError("This page is too large to save.", 413);
+    const command = input.parse(JSON.parse(raw));
+    const saved = await businessStorefront(workspace.businessId);
+    // Restore through the normal revision-checked save, without touching live visibility.
+    const action =
+      command.action === "restore"
+        ? (() => {
+            if (!saved?.live)
+              throw new ApiError("No published version is available.", 409);
+            return {
+              action: "save" as const,
+              revision: command.revision,
+              username: saved.username,
+              draft: storefrontDraft.parse(saved.live),
+            };
+          })()
+        : command;
     if (action.action === "save") {
       const { logo, cover, productDetails } = action.draft;
       const imagePaths = [
@@ -118,9 +136,8 @@ export async function POST(request: Request) {
       )
         throw new ApiError("Choose images uploaded for this business.", 403);
     }
-    const saved = await businessStorefront(workspace.businessId);
     const draft = action.action === "save" ? action.draft : saved?.draft;
-    if (!draft) throw new ApiError("Save your shop setup first.", 409);
+    if (!draft) throw new ApiError("Save a draft first.", 409);
     const changes =
       draft.kind === "website"
         ? { ...draft, catalog: "off" as const, products: [], fee: 0 }
@@ -209,7 +226,7 @@ export async function POST(request: Request) {
       );
     if (response.error && ["40001", "PT409"].includes(response.error.code))
       throw new ApiError(
-        "Shop details changed. Reload and review your draft.",
+        "Page details changed. Reload and review your draft.",
         409,
       );
     if (response.error?.code === "42501")
@@ -218,7 +235,7 @@ export async function POST(request: Request) {
         403,
       );
     if (response.error || !response.data)
-      throw new ApiError("Could not save your shop. Please try again.", 503);
+      throw new ApiError("Could not save this page. Please try again.", 503);
     const { username, revision, draft: savedDraft, live } = response.data;
     return json({
       username,

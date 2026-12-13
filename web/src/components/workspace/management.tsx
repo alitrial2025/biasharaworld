@@ -501,9 +501,9 @@ export function AssistantPage() {
   const { state, store } = useDemo();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
-  const industry = industryFor(state.profile.type);
+  const industry = industryFor(state.profile.type, store.workspace?.siteKind);
   const role = store.workspace?.role ?? "";
-  const actions = dailyActions(industry.id, role) ?? [];
+  const actions = dailyActions(industry.id, role, industry.siteKind) ?? [];
   const summary = useIndustrySummary(store.workspace?.businessId, industry.id, role, actions.some((action) => action.queue));
   const questions = [...actions.flatMap((action) => action.question ? [action.question] : []), ...generalQuestions].slice(0, 4);
   const branch = state.operations.branches.find(({ id }) => id === state.operations.activeBranch)?.name ?? "Active branch";
@@ -812,7 +812,7 @@ export function SettingsPage({ billing, preferred }: { billing?: boolean; prefer
           <Link className="text-link" href="/dashboard/payments">Online payments</Link>
         )}
         {store.workspace?.role === "Owner" && (
-          industryFor(state.profile.type).siteKind === "website" ?
+          industryFor(state.profile.type, store.workspace?.siteKind).siteKind === "website" ?
             <Link className="text-link" href="/dashboard/website"><T>Website builder</T></Link> :
             <Link className="text-link" href="/dashboard/online-shop"><T>Shop builder</T></Link>
         )}
@@ -896,11 +896,11 @@ export function SettingsPage({ billing, preferred }: { billing?: boolean; prefer
                       required
                     />
                     {store.workspace?.role === "Owner" ? (
-                      <SelectField label="Business type" name="type" key={state.profile.type} defaultValue={industryFor(state.profile.type).id}>
+                      <SelectField label="Business type" name="type" key={state.profile.type} defaultValue={industryFor(state.profile.type, store.workspace?.siteKind).id}>
                         {industries.map(industry => <option key={industry.id} value={industry.id}>{industry.label}</option>)}
                       </SelectField>
                     ) : (
-                      <div className="settings-fixed-value"><span>Business type</span><strong>{industryFor(state.profile.type).label}</strong></div>
+                      <div className="settings-fixed-value"><span>Business type</span><strong>{industryFor(state.profile.type, store.workspace?.siteKind).label}</strong></div>
                     )}
                   </div>
                   <div className="settings-fixed-value">

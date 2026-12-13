@@ -22,17 +22,23 @@ export async function businessMembership(user: User, db = admin()) {
  if(error) throw new ApiError('Business records are unavailable. Please retry.',503);
  return members?.[0] ?? null;
 }
-export async function loadBusiness(user:User) {
+export async function loadBusiness(user:User, withPageKind = false) {
  const membership = await businessMembership(user);
  if (!membership) return null;
  const db = admin();
- const [record,workspace,business]=await Promise.all([
+ const [record,workspace,business,page]=await Promise.all([
   db.from('business_records').select('state,revision,updated_at').eq('business_id',membership.business_id).single(),
   db.from('user_workspaces').select('state').eq('business_id',membership.business_id).eq('user_id',user.id).maybeSingle(),
-  db.from('businesses').select('slug').eq('id',membership.business_id).single()
+  db.from('businesses').select('slug').eq('id',membership.business_id).single(),
+  // The owner needs only the saved format to route the editor, never the full draft here.
+  withPageKind && membership.role === 'Owner'
+    ? db.from('business_storefronts').select('kind:draft->>kind').eq('business_id',membership.business_id).maybeSingle()
+    : null
  ]);
- if(record.error||workspace.error||business.error) throw new ApiError('Could not load business records. Please retry.',503);
- return {businessId:membership.business_id,role:membership.role,slug:business.data.slug,revision:record.data.revision,updatedAt:record.data.updated_at,state:mergeState(record.data.state as DemoState,workspace.data?.state ?? {})};
+ if(record.error||workspace.error||business.error||page?.error) throw new ApiError('Could not load business records. Please retry.',503);
+ // Older storefronts predate the kind field and always represent shops.
+ const siteKind = page?.data ? (page.data.kind === 'website' ? 'website' : 'shop') : undefined;
+ return {siteKind,businessId:membership.business_id,role:membership.role,slug:business.data.slug,revision:record.data.revision,updatedAt:record.data.updated_at,state:mergeState(record.data.state as DemoState,workspace.data?.state ?? {})};
 }
 export async function ensureBusiness(user:User,profile:Record<string,string>) {
  const state=emptyBusiness({...profile,email:user.email||'',name:profile.name||user.user_metadata?.name||''});

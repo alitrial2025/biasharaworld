@@ -4,6 +4,14 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -106,6 +114,9 @@ internal fun LiveShopSetupScreen(store: DemoStore, back: () -> Unit, defaultKind
                     backend.storefront(json("action" to "save", "username" to profile.getValue("username"),
                         "revision" to setup.getLong("revision"), "draft" to draft))
                     notice = if (website) "Website draft saved." else "Shop draft saved."
+                } else if (action == "restore" && setup != null) {
+                    backend.storefront(json("action" to "restore", "revision" to setup.getLong("revision")))
+                    notice = "Restored the last published version to your draft."
                 } else if (action != null && setup != null) {
                     val revision = setup.getLong("revision")
                     val signature = action to revision
@@ -118,11 +129,12 @@ internal fun LiveShopSetupScreen(store: DemoStore, back: () -> Unit, defaultKind
                     } else if (liveWebsite) "Website hidden." else "Shop hidden."
                 }
                 load()
-                if (action == "publish" || action == "unpublish") backend.load()
+                if (action == "publish" || action == "unpublish" || action == "restore" ||
+                    (action == "save" && profile["kind"] != defaultKind)) backend.load()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                error = failure.message ?: "Could not update the shop."
+                error = failure.message ?: "Could not update this page."
             } finally {
                 busy = false
             }
@@ -144,6 +156,27 @@ internal fun LiveShopSetupScreen(store: DemoStore, back: () -> Unit, defaultKind
     val username = profile["username"].orEmpty()
     val validName = username.length in 3..40 && username.matches(Regex("[a-z0-9]+(-[a-z0-9]+)*"))
 
+    var confirm by remember { mutableStateOf<String?>(null) }
+    confirm?.let { action ->
+        val restore = action == "restore"
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { AppText(when {
+                restore -> "Restore the last published version?"
+                website -> "Replace the shop with a website?"
+                else -> "Replace the website with a shop?"
+            }) },
+            text = { AppText(when {
+                restore -> "This replaces your draft and unsaved edits. Your public page and its visibility stay the same."
+                website -> "Checkout will close and the shop will leave the directory. Existing orders are kept."
+                else -> "Your shop will appear in Shops with the catalogue you selected."
+            }) },
+            confirmButton = { TextButton(onClick = { confirm = null; run(action) }) {
+                AppText(if (restore) "Restore draft" else "Replace and publish")
+            } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { AppText("Keep editing") } },
+        )
+    }
     var discard by remember { mutableStateOf<(() -> Unit)?>(null) }
     val leave: () -> Unit = { if (!busy) { if (dirty) discard = back else back() } }
     BackHandler(dirty || busy, onBack = leave)
@@ -176,6 +209,11 @@ internal fun LiveShopSetupScreen(store: DemoStore, back: () -> Unit, defaultKind
                     context.startActivity(Intent.createChooser(intent, tr(if (liveWebsite) "Share website link" else "Share shop link")))
                 }) { AppText(if (liveWebsite) "Share website link" else "Share shop link", color = Color.White) }
             } else if (username.isNotBlank()) Text("@$username", color = Color.White)
+            if (publication?.optBoolean("hasDraftChanges") == true || (dirty && saved?.optJSONObject("live") != null)) {
+                TextButton(enabled = !busy, onClick = { confirm = "restore" }) {
+                    AppText("Restore last published", color = Color.White)
+                }
+            }
         }
         if (saved != null) {
             SurfaceCard {
@@ -184,9 +222,8 @@ internal fun LiveShopSetupScreen(store: DemoStore, back: () -> Unit, defaultKind
                     ToolSelect("Public page type", profile["kind"].orEmpty(),
                         listOf("website" to "Business website", "shop" to "Online shop")) {
                         if (!busy && it != profile["kind"]) {
+                            // Website saves omit the catalogue. Keep it available while the owner compares formats.
                             profile = profile + ("kind" to it)
-                            mode = "off"
-                            selected = emptySet()
                         }
                     }
                     if (publicPath.isNotEmpty() && website != liveWebsite) {
@@ -258,12 +295,15 @@ internal fun LiveShopSetupScreen(store: DemoStore, back: () -> Unit, defaultKind
                 AppText(if (website) "Your website has its own public address and stays out of Shops." else "Publishing lists the saved storefront in Shops, including edits made in Shop builder.", color = Muted)
                 if (dirty) AppText("Save your changes before publishing.", color = Green)
                 issues.forEach { issue -> AppText(issue, color = Muted) }
-                PrimaryButton("Publish saved draft", { run("publish") }, enabled = !busy && !dirty && verified && issues.isEmpty())
+                PrimaryButton("Publish saved draft", {
+                    if ((saved?.optJSONObject("live") != null || saved?.optBoolean("published") == true) && website != liveWebsite) confirm = "publish"
+                    else run("publish")
+                }, enabled = !busy && !dirty && verified && issues.isEmpty())
                 if (!saved!!.isNull("live") && saved?.optBoolean("published") == true)
                     TextButton(enabled = !busy && !dirty, onClick = { run("unpublish") }) { AppText(if (liveWebsite) "Unpublish website" else "Unpublish shop") }
             }
         }
-        if (!website) TextButton(enabled = !busy, onClick = { if (dirty) discard = orders else orders() }) { AppText("Manage shop orders") }
+        if (!website || (publicPath.isNotEmpty() && !liveWebsite)) TextButton(enabled = !busy, onClick = { if (dirty) discard = orders else orders() }) { AppText("Manage shop orders") }
         val target = if (website) "website" else "online-shop"
         TextButton(onClick = { uri.openUri("$host/login?next=%2Fdashboard%2F$target") }) {
             AppText(if (website) "Open website editor on web" else "Open Shop builder")
@@ -334,7 +374,29 @@ internal fun ShopProfileFields(
     if (website) choice("template", "Website design", listOf("" to "Choose a design", "studio" to "Studio",
         "market" to "Panorama", "directory" to "Profile"))
     else choice("template", "Storefront design", listOf("" to "Choose a design", "market" to "Market", "studio" to "Studio", "directory" to "Directory"))
-    choice("palette", "Colour palette", listOf("forest" to "Forest", "clay" to "Clay", "plum" to "Plum", "ocean" to "Ocean"))
+    AppText("Colour palette", style = MaterialTheme.typography.titleMedium)
+    val colours = listOf("forest" to "Forest", "clay" to "Clay", "plum" to "Plum", "ocean" to "Ocean")
+    for (pair in colours.chunked(2)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((id, label) in pair) {
+                val ink = shopColor(id)
+                val active = profile["palette"] == id
+                val shape = RoundedCornerShape(12.dp)
+                Row(
+                    Modifier.weight(1f).clip(shape)
+                        .background(if (active) ink.copy(alpha = .09f) else Color.Transparent)
+                        .border(if (active) 2.dp else 1.dp, if (active) ink else Muted.copy(alpha = .28f), shape)
+                        .selectable(selected = active, enabled = !busy, role = Role.RadioButton) { change("palette", id) }
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(Modifier.size(24.dp).background(ink, CircleShape))
+                    AppText(label, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
+                }
+            }
+        }
+    }
     AppText("Public contact details", style = MaterialTheme.typography.titleMedium)
     AppText("Add at least one contact method for customers.", color = Muted)
     field("email", "Public email address", 200, KeyboardType.Email)

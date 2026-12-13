@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import {
   industries,
+  industryFor,
   searchWorkspace,
   workspaceCanUse,
   workspaceDirectory,
@@ -81,4 +82,20 @@ test("the industry determines the owner’s default public page", () => {
     expect(tools, industry.id).toContain(shop ? "online-shop" : "website");
     expect(tools, industry.id).not.toContain(shop ? "website" : "online-shop");
   }
+});
+
+test("owner shortcuts follow the saved format without changing industry defaults", () => {
+  const website = industryFor("online", "website");
+  expect(website.siteKind).toEqual("website");
+  expect(website.tools).toContain("website");
+  expect(website.tools).not.toContain("online-shop");
+  expect(
+    searchWorkspace(website, "Owner", "").map((item) => item.slug),
+  ).toContain("website");
+  expect(workspaceCanUse("website", website, "Manager")).toBe(false);
+  expect(industryFor("online").siteKind).toBe("shop");
+  const shop = industryFor("services", "shop");
+  expect(workspaceCanUse("online-shop", shop, "Owner")).toBe(true);
+  expect(workspaceCanUse("website", shop, "Owner")).toBe(false);
+  expect(industryFor("services").siteKind).toBe("website");
 });

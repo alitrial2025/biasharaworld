@@ -93,7 +93,7 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
     val store = model.store
     val online = rememberDeviceOnline()
     val catalog = rememberIndustryCatalog()
-    val industry = catalog.industry(store.liveState.optJSONObject("profile")?.optString("type").orEmpty())
+    val industry = catalog.industry(store.liveState.optJSONObject("profile")?.optString("type").orEmpty(), model.backend?.siteKind)
     val role = model.backend?.role.orEmpty()
     var industryModule by rememberSaveable { mutableStateOf("") }
     var industryAttention by rememberSaveable { mutableStateOf(false) }
@@ -119,7 +119,7 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
             if (routes.size > 1) ArrayList(routes.dropLast(1)) else arrayListOf(Screen.HOME.name)
     }
     BackHandler(screen != Screen.HOME, onBack = back)
-    val focused = screen in listOf(Screen.NEW_SALE, Screen.ASSISTANT, Screen.SETUP)
+    val focused = screen in listOf(Screen.NEW_SALE, Screen.ASSISTANT, Screen.SETUP, Screen.SHOP_SETUP)
     val openTool: (String) -> Unit = { target ->
         if (target == "checkout") navigate(Screen.NEW_SALE)
         else if (target in listOf("online-shop", "website") && store.real) navigate(Screen.SHOP_SETUP)

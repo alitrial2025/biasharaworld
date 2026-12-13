@@ -4,7 +4,7 @@ import type {Customer,Expense,Member,Order,Product,Profile} from './data';
 import type {Action} from './operations';
 import {emptyBusiness} from './backend/empty';
 import {supabase} from './supabase';
-export type LiveWorkspace={businessId:string;slug:string;role:string;revision:number;updatedAt:string;state:ReturnType<typeof emptyBusiness>};
+export type LiveWorkspace={siteKind?:"shop"|"website";businessId:string;slug:string;role:string;revision:number;updatedAt:string;state:ReturnType<typeof emptyBusiness>};
 class BusinessStore {
  storageWarning='';error='';busy=false;ready=false;authenticated=false;workspace:LiveWorkspace|null=null;
  private state=emptyBusiness();private serverState=this.state;private listeners=new Set<()=>void>();

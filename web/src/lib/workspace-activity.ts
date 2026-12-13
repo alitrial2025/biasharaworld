@@ -31,11 +31,21 @@ export type DailyAction = {
 const dailyWork: Record<string, readonly DailyAction[] | undefined> =
   directory as Record<string, readonly DailyAction[]>;
 
-export function dailyActions(industry: string, role: string) {
+export function dailyActions(
+  industry: string,
+  role: string,
+  siteKind?: "shop" | "website",
+) {
   const actions = dailyWork[industry]
     ?.filter((action) => !action.roles || action.roles.includes(role))
     .slice(0, 3);
-  return actions?.length ? actions : undefined;
+  if (!actions?.length) return undefined;
+  if (siteKind !== "website") return actions;
+  return actions.map((action) =>
+    action.slug === "online-shop"
+      ? { ...action, slug: "website", label: "Website builder" }
+      : action,
+  );
 }
 
 export function dailyActionPath(action: DailyAction) {

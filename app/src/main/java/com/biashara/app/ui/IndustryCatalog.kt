@@ -103,9 +103,15 @@ internal class IndustryCatalog(workspaces: JSONArray, tools: JSONArray, private 
     }
     val options = industries.map { it.id to it.label }
 
-    fun industry(value: String) = industries.firstOrNull {
-        (listOf(it.id, it.label) + it.aliases).any { label -> label.equals(value.trim(), ignoreCase = true) }
-    } ?: industries.first { it.id == "general" }
+    fun industry(value: String, savedKind: String? = null): Industry {
+        val industry = industries.firstOrNull {
+            (listOf(it.id, it.label) + it.aliases).any { label -> label.equals(value.trim(), ignoreCase = true) }
+        } ?: industries.first { it.id == "general" }
+        if (savedKind == null || savedKind == industry.siteKind) return industry
+        return industry.copy(siteKind = savedKind, tools = industry.tools.map {
+            if (savedKind == "website" && it == "online-shop") "website" else it
+        })
+    }
 
     fun label(slug: String) = directory.firstOrNull { it.slug == slug }?.label ?: slug
 
@@ -120,7 +126,9 @@ internal class IndustryCatalog(workspaces: JSONArray, tools: JSONArray, private 
                         it.optString("field").ifEmpty { null }, it.optLong("throughDays"),
                         it.optString("futureField").ifEmpty { null })
                 }
-                DailyAction(action.getString("slug"), action.getString("label"),
+                val website = action.getString("slug") == "online-shop" && industry.siteKind == "website"
+                DailyAction(if (website) "website" else action.getString("slug"),
+                    if (website) "Website builder" else action.getString("label"),
                     action.optString("metric").ifEmpty { null }, action.optString("question").ifEmpty { null },
                     queue, action.optString("view").ifEmpty { null })
             }

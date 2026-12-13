@@ -84,6 +84,7 @@ const icons: Record<string, typeof Package> = {
   transfers: Truck,
   deliveries: Truck,
   "online-shop": ShoppingBag,
+  website: Globe,
   "supplier-network": Users,
   register: Wallet,
   claims: ClipboardList,
@@ -124,9 +125,9 @@ const icons: Record<string, typeof Package> = {
 
 export function IndustryHome() {
   const { state, store } = useDemo();
-  const industry = industryFor(state.profile.type);
+  const industry = industryFor(state.profile.type, store.workspace?.siteKind);
   const role = store.workspace?.role ?? "";
-  const actions = dailyActions(industry.id, role);
+  const actions = dailyActions(industry.id, role, industry.siteKind);
   const summary = useIndustrySummary(
     store.workspace?.businessId,
     industry.id,
@@ -246,7 +247,7 @@ export function WorkspaceLinks({
   includeIndustry?: boolean;
 }) {
   const { state, store } = useDemo();
-  const industry = industryFor(state.profile.type);
+  const industry = industryFor(state.profile.type, store.workspace?.siteKind);
   const role = store.workspace?.role ?? "";
   return (
     <div className="industry-links">
@@ -354,8 +355,8 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
     );
   }
   const role = store.workspace.role;
-  const industry = industryFor(state.profile.type);
-  const curated = dailyActions(industry.id, role);
+  const industry = industryFor(state.profile.type, store.workspace?.siteKind);
+  const curated = dailyActions(industry.id, role, industry.siteKind);
   const links =
     curated?.map((action) => ({
       slug: action.slug,
@@ -472,7 +473,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                 </Link>
               )}
             {industry.siteKind === "website" ? (
-              role === "Owner" && <Link href="/dashboard/website"
+              role === "Owner" && !links.some(item => item.slug === "website") && <Link href="/dashboard/website"
                 className={pathname === "/dashboard/website" ? "active" : ""}
                 onClick={() => setMobile(false)}>
                 <Globe size={18} />

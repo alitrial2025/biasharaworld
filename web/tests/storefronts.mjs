@@ -143,6 +143,12 @@ try {
   const outsider = owner === first ? second : first;
   let shop = attempts.find((result) => result.status === 200).data;
   assert.equal(shop.username, username);
+  await expect(
+    owner,
+    route,
+    { action: "restore", revision: shop.revision },
+    409,
+  );
   const stale = await expect(owner, route, save, 409);
   assert.match(stale.error, /Reload and review your draft/);
   assert.equal(
@@ -307,6 +313,77 @@ try {
     .from("business_storefronts")
     .select("draft");
   assert.ok(direct.error || !direct.data.length);
+  const changed = await expect(owner, route, {
+    action: "save",
+    username,
+    revision: shop.revision,
+    draft: { ...shop.draft, kind: "website" },
+  });
+  assert.equal(
+    (await expect(owner, "/api/workspace")).workspace.siteKind,
+    "website",
+  );
+  assert.equal((await expect(null, directory)).shops.length, 1);
+  await expect(
+    owner,
+    route,
+    { action: "restore", revision: shop.revision },
+    409,
+  );
+  shop = await expect(owner, route, {
+    action: "restore",
+    revision: changed.revision,
+  });
+  assert.deepEqual(shop.draft, shop.live);
+  assert.equal(
+    (await expect(owner, "/api/workspace")).workspace.siteKind,
+    "shop",
+  );
+  const websiteDraft = await expect(owner, route, {
+    ...save,
+    revision: shop.revision,
+    draft: { ...shop.draft, kind: "website" },
+  });
+  const website = await publish(owner, websiteDraft.revision);
+  assert.match(
+    await expect(null, "/" + username),
+    /business-website website-directory/,
+  );
+  assert.deepEqual((await expect(null, directory)).shops, []);
+  await expect(null, checkout, undefined, 404);
+  await expect(
+    buyer,
+    checkout,
+    { requestId: randomUUID(), cart: { [selected]: 1 }, address: "Tomorrow" },
+    404,
+  );
+  assert.ok(
+    (
+      await expect(owner, "/api/workspace")
+    ).workspace.state.operations.deliveries.some(
+      (entry) => entry.id === order.id,
+    ),
+  );
+  const hiddenPage = await publish(owner, website.revision, "unpublish");
+  const another = await expect(owner, route, {
+    ...save,
+    revision: hiddenPage.revision,
+    draft: shop.draft,
+  });
+  const restored = await expect(owner, route, {
+    action: "restore",
+    revision: another.revision,
+  });
+  assert.equal(restored.draft.kind, "website");
+  assert.equal(restored.published, false);
+  await expect(null, "/" + username, undefined, 404);
+  const shopDraft = await expect(owner, route, {
+    ...save,
+    revision: restored.revision,
+    draft: shop.draft,
+  });
+  shop = await publish(owner, shopDraft.revision);
+  assert.equal((await expect(null, directory)).shops.length, 1);
   const revoked = await admin
     .from("business_identity_verifications")
     .delete()

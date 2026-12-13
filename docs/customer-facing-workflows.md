@@ -16,7 +16,9 @@ Rent reminders are prepared for the merchant to share from their mail app or And
 
 ## Public business websites and shops
 
-Owners can publish one public address per business at `/<username>`. The shared industry catalogue sets the starting format on web and Android. Existing drafts and live pages retain their format. Choose **Public page type** at the address step on web or in the Android profile editor to change it. Saving a draft leaves the current page live. Publishing replaces it at the same address.
+Owners can publish one public address per business at `/<username>`. The shared industry catalogue sets the starting format on web and Android. Existing drafts and live pages retain their format. Choose **Public page type** at the address step on web or in the Android profile editor to change it. Saving updates the owner’s workspace shortcuts and leaves the current page live. Publishing a different format asks for confirmation and replaces the page at the same address. Existing orders remain available.
+
+Use **Restore last published** to replace a draft with the most recently published version. This discards unsaved edits and keeps hidden pages hidden. If another device has saved a newer draft, reload it before restoring.
 
 | Default | Industries | Customer experience |
 | --- | --- | --- |
