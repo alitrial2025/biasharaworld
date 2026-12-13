@@ -9,27 +9,23 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.semantics.Role
 import androidx.core.view.WindowCompat
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.AndroidViewModel
@@ -107,7 +103,8 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
     fun navigateRoute(target: String) {
         routes =
             when {
-                routeScreen(target) in listOf(Screen.HOME, Screen.SALES, Screen.STOCK, Screen.MORE, Screen.SEARCH, Screen.SHOPS) ->
+                routeScreen(target) in listOf(Screen.HOME, Screen.MORE, Screen.SEARCH, Screen.SHOPS) ||
+                    (!store.real && routeScreen(target) in listOf(Screen.SALES, Screen.STOCK)) ->
                     arrayListOf(target)
                 target in routes -> ArrayList(routes.take(routes.indexOf(target) + 1))
                 else -> ArrayList(routes + target)
@@ -172,9 +169,14 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
             containerColor = Canvas,
             contentWindowInsets =
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-            bottomBar = { if (!focused) BottomBar(screen, navigate, store.real, industry.siteKind, role) },
+            bottomBar = {
+                if (!focused) WorkspaceDock(
+                    routeScreen(routes.first()), store.real, industry, role, catalog,
+                    store.itemCount, navigate, openWorkspace,
+                )
+            },
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+            Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
                 val backend=model.backend
                 if(backend!=null){
                     Row(Modifier.fillMaxWidth().background(if(backend.error.isBlank())Mint else RoseMist).padding(8.dp),verticalAlignment=Alignment.CenterVertically){
@@ -209,11 +211,7 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
                     }
                 }
                 Box(Modifier.weight(1f)) {
-                    Crossfade(
-                        targetState = activeRoute,
-                        animationSpec = tween(180),
-                        label = "Screen transition",
-                    ) { route ->
+                    WorkspacePages(activeRoute) { route ->
                         when (routeScreen(route)) {
                             Screen.HOME -> if (store.real) {
                                 LiveIndustryHome(store, catalog, industry, role, openWorkspace)
@@ -324,65 +322,27 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
 }
 
 @Composable
-private fun BottomBar(screen: Screen, navigate: (Screen) -> Unit, live: Boolean, siteKind: String, role: String) {
-    val active =
-        when (screen) {
-            Screen.HOME -> Screen.HOME
-            Screen.SALES -> Screen.SALES
-            Screen.STOCK -> Screen.STOCK
-            Screen.SEARCH -> Screen.SEARCH
-            Screen.MORE -> Screen.MORE
-            else -> if (live) screen else Screen.MORE
-        }
-    Column(Modifier.fillMaxWidth().background(Surface).navigationBarsPadding()) {
-        HorizontalDivider(color = Line)
-        Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
-            val tabs = if (live) listOfNotNull(
-                Triple("Home", Icons.Outlined.Home, Screen.HOME),
-                when {
-                    siteKind == "shop" -> Triple("Shops", Icons.Outlined.Storefront, Screen.SHOPS)
-                    role == "Owner" -> Triple("Website", Icons.Outlined.Language, Screen.SHOP_SETUP)
-                    else -> null
-                },
-                Triple("Search", Icons.Outlined.Search, Screen.SEARCH),
-                Triple("More", Icons.Outlined.MoreHoriz, Screen.MORE),
-            ) else listOf(
-                    Triple("Home", Icons.Outlined.Home, Screen.HOME),
-                    Triple("Sales", Icons.Outlined.ShoppingBag, Screen.SALES),
-                    Triple("New sale", Icons.Outlined.Add, Screen.NEW_SALE),
-                    Triple("Stock", Icons.Outlined.Inventory2, Screen.STOCK),
-                    Triple("More", Icons.Outlined.MoreHoriz, Screen.MORE),
-                )
-            tabs.forEach { (label, icon, target) ->
-                Column(
-                    Modifier.weight(1f).selectable(selected = target == active, role = Role.Tab) { navigate(target) }.padding(vertical = 5.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    if (target == Screen.NEW_SALE)
-                        Box(
-                            Modifier.size(48.dp).background(Spring, CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            AppIcon(icon, label, Modifier.size(26.dp), tint = Forest)
-                        }
-                    else {
-                        AppIcon(
-                            icon,
-                            null,
-                            Modifier.size(23.dp),
-                            tint = if (target == active) Green else Muted,
-                        )
-                        AppText(
-                            label,
-                            fontSize = 11.sp,
-                            color = if (target == active) Green else Muted,
-                            fontWeight =
-                                if (target == active) FontWeight.SemiBold else FontWeight.Normal,
-                        )
-                    }
-                }
-            }
-        }
+private fun WorkspacePages(activeRoute: String, page: @Composable (String) -> Unit) {
+    val tabState = rememberSaveableStateHolder()
+    AnimatedContent(
+        targetState = activeRoute,
+        transitionSpec = {
+            val direction = tabOrder(targetState).compareTo(tabOrder(initialState))
+            (fadeIn(tween(190)) + slideInHorizontally(tween(240)) { it * direction / 16 })
+                .togetherWith(fadeOut(tween(115)))
+        },
+        label = "Screen transition",
+    ) { route ->
+        if (tabOrder(route) >= 0) tabState.SaveableStateProvider(route) { page(route) }
+        else page(route)
     }
+}
+
+// Only retain top-level tab state. A product search or nested editor is transient.
+private fun tabOrder(route: String) = when (route) {
+    Screen.HOME.name -> 0
+    Screen.SALES.name, Screen.SHOPS.name -> 1
+    Screen.STOCK.name, Screen.SEARCH.name -> 2
+    Screen.MORE.name -> 3
+    else -> -1
 }

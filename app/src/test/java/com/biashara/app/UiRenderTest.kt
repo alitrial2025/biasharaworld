@@ -88,4 +88,20 @@ class UiRenderTest {
         compose.onNodeWithText("#1049 · 1 item · M-Pesa").assertExists()
         capture("08-sales")
     }
+
+    @Test
+    fun stockSearchSurvivesSwitchingTabsAndLongPressOpensScannerShortcut() {
+        compose.onNodeWithText("Stock").performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("Soko")
+        compose.onNodeWithText("More").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Stock").performClick()
+        compose.onNode(hasSetTextAction()).assertTextContains("Soko")
+        compose.onNodeWithContentDescription("New sale").performTouchInput { longClick() }
+        compose.onNodeWithText("Barcode scanner").performClick()
+        compose.onNodeWithText("Scan with camera").assertExists()
+        compose.onNodeWithContentDescription("Go back").performClick()
+        compose.onNodeWithText("Stock").assertIsSelected()
+        compose.onNode(hasSetTextAction()).assertTextContains("Soko")
+    }
 }

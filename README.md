@@ -1,6 +1,6 @@
 # BiasharaOS · Android + web
 
-BiasharaOS is a business workspace for Kenyan merchants, with a native Android app and a web application. Built in **Kotlin with Jetpack Compose and Material 3**. The UI follows the supplied BiasharaOS reference: photographic shop headers and onboarding, clean white surfaces, pastel metric cards, familiar product imagery, green M-Pesa actions, compact lists and a flat bottom navigation bar.
+BiasharaOS is a business workspace for Kenyan merchants, with a native Android app and a web application. Built in **Kotlin with Jetpack Compose and Material 3**. The UI follows the supplied BiasharaOS reference: photographic shop headers and onboarding, clean white surfaces, pastel metric cards, familiar product imagery, green M-Pesa actions, compact lists and a floating Android navigation bar.
 
 
 ## Next.js website
@@ -25,6 +25,8 @@ Selling now includes barcode lookup/labels, held baskets, promotions, split paym
 Open **More → Explore all 20 business tools** on Android or **Business tools → All business tools** on web. See the [feature checklist](docs/feature-expansion-plan.md), [review guide and demo boundaries](docs/feature-expansion-review.md), [Android review sheet](design/feature-expansion-android.png) and [web review sheet](design/feature-expansion-web.png).
 
 ## Android app
+
+In a business workspace, tap the lightning button for **Quick actions** or hold it to open the first action. Shortcuts follow the industry and staff role. An unfinished sale appears first for users who can sell. Shop workspaces include **Shops**, and website owners have **Website**. In the sample shop, tap **+** to start or resume a sale, or hold it for the scanner and customer shortcuts.
 
 Open this folder in a current Android Studio, let Gradle sync, then run `app` on an Android 8.0+ emulator or device. For live builds, provide `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `API_URL` as build environment variables or in ignored `backend.properties`. Use HTTPS services and a publishable client key.
 
