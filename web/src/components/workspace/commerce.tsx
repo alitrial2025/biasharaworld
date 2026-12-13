@@ -33,7 +33,7 @@ import {
 import { money, salesTotal, type Product, type Sale } from "@/lib/data";
 import { useDemo } from "@/lib/store";
 import { downloadCSV } from "@/lib/csv";
-import { recordedMethods } from "@/lib/operations";
+import { barcode, recordedMethods } from "@/lib/operations";
 
 export function SalesPage() {
   const { state, store } = useDemo();
@@ -333,7 +333,7 @@ export function NewSalePage() {
   const toast = useToast();
   const products = state.products.filter(
     (p) =>
-      (p.name + " " + p.sku).toLowerCase().includes(query.toLowerCase()) &&
+      [p.name, p.sku, p.barcode ?? barcode(p.id)].some(value => value.toLowerCase().includes(query.trim().toLowerCase())) &&
       (category === "All" || p.category === category),
   );
   const lines = state.products.filter((p) => cart[p.id] > 0);
@@ -602,7 +602,7 @@ export function InventoryPage({
   const toast = useToast();
   const rows = state.products.filter(
     (p) =>
-      (p.name + " " + p.sku).toLowerCase().includes(query.toLowerCase()) &&
+      [p.name, p.sku, p.barcode ?? barcode(p.id)].some(value => value.toLowerCase().includes(query.trim().toLowerCase())) &&
       (filter === "All stock" ||
         (filter === "Low stock"
           ? p.stock > 0 && p.stock <= p.reorder
@@ -718,7 +718,7 @@ export function InventoryPage({
           <SearchField
             value={query}
             onChange={setQuery}
-            placeholder="Search products or SKU…"
+            placeholder="Search by name, SKU or barcode…"
           />
           <Tabs
             items={["All stock", "Low stock", "Out of stock"]}

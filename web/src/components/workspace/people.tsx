@@ -35,6 +35,7 @@ export function CustomersPage({
   initialQuery?: string;
 }) {
   const { state, store } = useDemo();
+  const canManage = ["Owner", "Manager", "Cashier"].includes(store.workspace?.role ?? "");
   const [query, setQuery] = useState(initialQuery);
   const [filter, setFilter] = useState("Everyone");
   const [open, setOpen] = useState(false);
@@ -42,7 +43,7 @@ export function CustomersPage({
   const toast = useToast();
   const rows = state.customers.filter(
     (c) =>
-      (c.name + " " + c.phone).toLowerCase().includes(query.toLowerCase()) &&
+      [c.name, c.phone, c.email].some(value => value?.toLowerCase().includes(query.trim().toLowerCase())) &&
       (filter === "Everyone" ||
         (filter === "With balance" ? c.balance > 0 : c.balance === 0)),
   );
@@ -106,9 +107,9 @@ export function CustomersPage({
         >
           <T>Export</T>
         </Button>
-        <Button icon={Plus} onClick={() => setOpen(true)}>
+        {canManage && <Button icon={Plus} onClick={() => setOpen(true)}>
           <T>Add customer</T>
-        </Button>
+        </Button>}
       </PageHeading>
       <div className="stats-grid three-stats">
         <StatCard
@@ -242,6 +243,7 @@ export function CustomersPage({
           <Field
             label="Opening balance (KES)"
             name="balance"
+            step="0.01"
             type="number"
             min={0}
             max={10000000}
@@ -288,13 +290,14 @@ export function CustomersPage({
               </div>
 
               <T>
-                {customer.balance > 0 ? (
+                {customer.balance > 0 ? canManage && (
                   <form onSubmit={repay}>
                     <Field
                       label="Record a repayment (KES)"
                       name="amount"
                       type="number"
-                      min={1}
+                      min={0.01}
+                      step="0.01"
                       max={customer.balance}
                       defaultValue={customer.balance}
                       required
@@ -328,6 +331,7 @@ export function CustomersPage({
 export function TeamPage() {
   const { state, store } = useDemo();
   const [open, setOpen] = useState(false);
+  const owner = store.workspace?.role === "Owner";
   const [remove, setRemove] = useState<number | null>(null);
   const toast = useToast();
   async function invite(e: FormEvent<HTMLFormElement>) {
@@ -356,11 +360,11 @@ export function TeamPage() {
     <>
       <PageHeading
         title="Team members"
-        description="Invite team members and manage their access."
+        description={owner ? "Invite team members and manage their access." : "Only the owner can change team access."}
       >
-        <Button icon={Plus} onClick={() => setOpen(true)}>
+        {owner && <Button icon={Plus} onClick={() => setOpen(true)}>
           <T>Invite teammate</T>
-        </Button>
+        </Button>}
       </PageHeading>
       <div className="stats-grid three-stats">
         <StatCard
@@ -442,7 +446,7 @@ export function TeamPage() {
                     </td>
                     <td>
                       <T>
-                        {m.role === "Owner" ? (
+                        {!owner ? <T>{m.role}</T> : m.role === "Owner" ? (
                           <span className="role-owner">
                             <ShieldCheck size={14} />
                             <T>Owner</T>
@@ -484,7 +488,7 @@ export function TeamPage() {
                     </td>
                     <td>
                       <T>
-                        {m.role !== "Owner" && (
+                        {owner && m.role !== "Owner" && (
                           <LocalButton
                             className="icon-button text-red"
                             aria-label={`Remove ${m.name}`}

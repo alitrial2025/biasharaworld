@@ -33,10 +33,11 @@ internal data class IndustryModule(
 internal data class Industry(val id: String, val label: String, val aliases: List<String>, val tools: List<String>, val modules: List<IndustryModule>) {
     fun allows(tool: String, role: String) = when (tool) {
         "industry" -> modules.isNotEmpty() && (role in listOf("Owner", "Manager") || id == "entertainment" && role == "Cashier")
-        "online-shop" -> role == "Owner"
-        "bookings" -> role in listOf("Owner", "Manager")
+        "online-shop", "payments", "verification", "company-verification" -> role == "Owner"
+        "bookings", "customer-service", "industries", "financial-overview", "supplier-network",
+        "payment-activity", "settlements", "imports", "team" -> role in listOf("Owner", "Manager")
         "customer-access" -> id in listOf("services", "entertainment", "real-estate") && role in listOf("Owner", "Manager")
-        "sales/new" -> role in listOf("Owner", "Manager", "Cashier")
+        "sales/new", "split-payments" -> role in listOf("Owner", "Manager", "Cashier")
         else -> true
     }
 
@@ -109,6 +110,7 @@ internal class IndustryCatalog(workspaces: JSONArray, tools: JSONArray, private 
     fun dailyActions(industry: Industry, role: String): List<DailyAction>? =
         dailyWork.optJSONArray(industry.id)?.objects()
             ?.filter { it.optJSONArray("roles")?.strings()?.contains(role) ?: true }
+            ?.takeIf { it.isNotEmpty() }
             ?.take(3)
             ?.map { action ->
                 val queue = action.optJSONObject("queue")?.let {

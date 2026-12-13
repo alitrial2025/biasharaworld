@@ -91,9 +91,14 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
         auth: Boolean = false,
         accept: String = "application/json",
     ): String {
-        require(base.startsWith("https://")) { "Connection unavailable. Please try again later." }
+        val local = BuildConfig.DEBUG && BuildConfig.APPLICATION_ID == "com.biashara.app.local" &&
+            base == (if (auth) "http://127.0.0.1:54321" else "http://127.0.0.1:3000")
+        require(base.startsWith("https://") || local) {
+            "Backend unavailable. Check the Android build configuration."
+        }
         val connection=URL(base+path).openConnection() as HttpURLConnection
         try {
+            if (local) connection.instanceFollowRedirects = false
             connection.connectTimeout=15000;connection.readTimeout=25000;connection.requestMethod=method
             connection.setRequestProperty("Accept",accept)
             if(auth)connection.setRequestProperty("apikey",BuildConfig.SUPABASE_PUBLISHABLE_KEY)

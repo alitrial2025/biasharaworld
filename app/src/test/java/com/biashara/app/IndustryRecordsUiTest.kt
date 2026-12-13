@@ -4,7 +4,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import com.biashara.app.data.DemoStore
 import com.biashara.app.ui.BiasharaTheme
+import com.biashara.app.ui.WorkspaceSearchScreen
 import com.biashara.app.ui.LiveIndustryHome
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextReplacement
 import com.biashara.app.ui.rememberIndustryCatalog
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -31,6 +34,34 @@ class IndustryRecordsUiTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
+    fun searchPreservesProductAndCustomerAndFiltersPrivilegedDestinations() {
+        val store = DemoStore()
+        val item = store.products.first()
+        val customer = store.customers.first()
+        var destination = "" to ""
+        compose.setContent {
+            BiasharaTheme {
+                val catalog = rememberIndustryCatalog()
+                val industry = catalog.industry("retail")
+                WorkspaceSearchScreen(store, catalog, industry, "Cashier") { slug, query ->
+                    destination = slug to query
+                }
+            }
+        }
+        val search = compose.onNode(hasSetTextAction())
+        search.performTextReplacement(item.barcode)
+        compose.onNodeWithText(item.sku, substring = true).performClick()
+        assertEquals("inventory" to item.sku, destination)
+        search.performTextReplacement(customer.name.take(4))
+        compose.onNodeWithText(customer.name).performClick()
+        assertEquals("customers" to customer.name, destination)
+        search.performTextReplacement("verification")
+        compose.onNodeWithText("Owner identity verification").assertDoesNotExist()
+        search.performTextReplacement("subscription")
+        compose.onNodeWithText("Plan and subscription").assertIsDisplayed()
+    }
+
+    @Test
     fun homeShowsDailyWorkForTheCurrentIndustryAndRole() {
         val store = DemoStore(real = true)
         val industry = mutableStateOf("retail")
@@ -53,6 +84,13 @@ class IndustryRecordsUiTest {
         compose.onNodeWithText("Shop builder").assertDoesNotExist()
         compose.runOnIdle { role.value = "Owner" }
         compose.onNodeWithText("Shop builder").assertIsDisplayed()
+        compose.runOnIdle {
+            industry.value = "education"
+            role.value = "Viewer"
+        }
+        compose.onNodeWithText("Workspace tools").assertIsDisplayed()
+        compose.onNodeWithText("Customers").assertIsDisplayed()
+        compose.onNodeWithText("Attendance to mark").assertDoesNotExist()
     }
 
     @Test

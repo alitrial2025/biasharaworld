@@ -4,6 +4,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.roundToLong
 
+internal val splitPaymentMethods = listOf(
+    "M-Pesa" to "mpesa", "Cash" to "cash", "Card" to "card", "Bank transfer" to "bank",
+)
+
 internal fun purchaseUnitCostMinor(store: DemoStore, supplier: JSONObject?, productId: Int): Long {
     val quote = supplier?.optJSONObject("quotes")?.optDouble(productId.toString(), Double.NaN)
     val product = store.liveState.records("products").firstOrNull { it.optInt("id") == productId }
@@ -41,7 +45,15 @@ fun nativeCommand(action:String,v:Map<String,String>,store:DemoStore):JSONObject
         "cancelInvoice"->{id();text("reason");result.put("confirmedRefund",v["returned"]=="true")}
         "checkout"->{
             val total=store.operations.price().optLong("total")
-            val payments=if(v["split"]=="true")listOf(json("method" to "M-Pesa","amount" to parseMinor(v["mpesa"]?:"0")),json("method" to "Cash","amount" to parseMinor(v["cash"]?:"0")),json("method" to "Card","amount" to parseMinor(v["card"]?:"0")))else listOf(json("method" to (v["method"]?:"Cash"),"amount" to total))
+            val payments = if (v["split"] == "true") {
+                splitPaymentMethods.map { (method, key) ->
+                    json("method" to method, "amount" to parseMinor(v[key] ?: "0"))
+                }.also { parts ->
+                    require(parts.sumOf { it.getLong("amount") } == total) {
+                        "Payment portions must equal the exact amount due."
+                    }
+                }
+            } else listOf(json("method" to (v["method"] ?: "Cash"), "amount" to total))
             result.put("payments",JSONArray(payments))
         }
         "promotion"->{text("name");number("percent");text("ends");result.put("productId",v["product"]?.toIntOrNull()?.takeIf{it>0}?:JSONObject.NULL)}

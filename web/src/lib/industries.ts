@@ -71,14 +71,17 @@ export function workspaceCanUse(
   industry: Industry,
   role: string,
 ) {
-  if (slug === "online-shop") return role === "Owner";
-  if (slug === "bookings") return ["Owner", "Manager"].includes(role);
+  if (["online-shop", "payments", "verification", "company-verification"].includes(slug))
+    return role === "Owner";
+  if (["bookings", "customer-service", "industries", "financial-overview", "supplier-network",
+       "payment-activity", "settlements", "imports", "team"].includes(slug))
+    return ["Owner", "Manager"].includes(role);
   if (slug === "customer-access")
     return (
       ["services", "entertainment", "real-estate"].includes(industry.id) &&
       ["Owner", "Manager"].includes(role)
     );
-  if (slug === "sales/new")
+  if (slug === "sales/new" || slug === "split-payments")
     return ["Owner", "Manager", "Cashier"].includes(role);
   return (
     slug !== "industry" ||

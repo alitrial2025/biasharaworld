@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { execute, recordedMethods, type Action } from '../operations';
+import { barcode, validBarcode, execute, recordedMethods, type Action } from '../operations';
 import { directPaymentRecordMethods, directPaymentReference } from '../direct-payments';
 import { today, type DemoState } from '../data';
 import type { ProviderPaymentMethod } from '../payment-methods';
@@ -34,6 +34,17 @@ export function parseCommand(input:unknown):Record<string,unknown> & {type:strin
 }
 const personal=new Set(['branch','cart','basket','clearCart','hold','resume','discard','preferences']);
 const cashier=new Set([...personal,'checkout','document','convertDocument','issueDocument','payDocument','invoicePayment','openRegister','cashEntry','closeRegister','addCustomer','payBalance','placeOrder','pack','orderStatus','orderPaid']);
+function validateProductCodes(state: DemoState, id: number, sku: string, code: string) {
+ if (!validBarcode(code)) throw new Error('Enter a valid EAN-13 barcode.');
+ for (const product of state.products) {
+  if (product.id === id) continue;
+  const existing = product.barcode ?? barcode(product.id);
+  if (product.sku.toLowerCase() === sku.toLowerCase()) throw new Error('SKU already exists.');
+  if (existing === code || existing === sku || product.sku === code)
+   throw new Error('This code identifies another product. Use a unique SKU and barcode.');
+ }
+}
+
 export function authorizeCommand(role:string,type:string) {
  if(['inviteMember','updateMember','removeMember'].includes(type)&&role!=='Owner')throw new Error('Only the owner can manage team access.');
  if(role==='Owner'||role==='Manager'||(role==='Cashier'&&cashier.has(type))||(role==='Viewer'&&personal.has(type))) return;
@@ -81,15 +92,16 @@ export function applyCommand(original:DemoState,input:unknown,role:string,confir
   Object.assign(state.profile,v.profile);break;
  case 'setTarget': state.target=v.target;break;
  case 'addProduct': {
-  if(state.products.some(p=>p.sku===v.product.sku)) throw new Error('SKU already exists.');
-  resultId=next(state.products);state.products.push({...v.product,id:resultId,stock:0});
+  resultId=next(state.products);
+  validateProductCodes(state,resultId,v.product.sku,v.product.barcode ?? barcode(resultId));
+  state.products.push({...v.product,id:resultId,stock:0});
   for(const b of state.operations.branches) state.operations.stock[b.id][resultId]=0;
   if(v.product.stock) state=execute(state,{type:'batch',productId:resultId,quantity:v.product.stock,code:'OPENING',expires:'2099-12-31'}).state;
   break;
  }
  case 'updateProduct': {
   const p=state.products.find(p=>p.id===v.id);if(!p) throw new Error('Product not found.');
-  if(v.changes.sku&&state.products.some(q=>q.id!==p.id&&q.sku===v.changes.sku)) throw new Error('SKU already exists.');
+  if(v.changes.sku || v.changes.barcode) validateProductCodes(state,p.id,v.changes.sku ?? p.sku,v.changes.barcode ?? p.barcode ?? barcode(p.id));
   if(v.changes.stock!==undefined&&v.changes.stock!==p.stock) throw new Error('Use Stocktake or Receive batch to adjust stock with an audit trail.');
   Object.assign(p,v.changes);break;
  }

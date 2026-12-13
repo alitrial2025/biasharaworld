@@ -70,5 +70,7 @@
   ["preferences", "Preferences", "language accessibility theme"],
   ["sync", "Connection status", "offline retry sync"],
   ["assistant", "BiasharaAI", "assistant"],
+  ["subscription", "Plan and subscription", "billing plan pricing starter growth business"],
+  ["industries", "Industry workflows", "sector tasks work records"],
   ["settings", "Settings", "business profile type industry"]
 ]

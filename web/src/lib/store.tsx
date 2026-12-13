@@ -8,12 +8,13 @@ export type LiveWorkspace={businessId:string;slug:string;role:string;revision:nu
 class BusinessStore {
  storageWarning='';error='';busy=false;ready=false;authenticated=false;workspace:LiveWorkspace|null=null;
  private state=emptyBusiness();private serverState=this.state;private listeners=new Set<()=>void>();
+ private readVersion=0;
  private queue:Promise<unknown>=Promise.resolve();private userId='';private generation=0;
  private pending:{requestId:string;command:unknown;revision:number}|null=null;
  subscribe=(listener:()=>void)=>{this.listeners.add(listener);return ()=>{this.listeners.delete(listener)}};
  getSnapshot=()=>this.state;getServerSnapshot=()=>this.serverState;
  private emit=()=>{this.state={...this.state};this.listeners.forEach(fn=>fn())};
- private accept=(workspace:LiveWorkspace|null)=>{this.workspace=workspace;this.state=workspace?.state??emptyBusiness();if(workspace&&!this.pending){try{const raw=sessionStorage.getItem(this.pendingKey());if(raw)this.pending=JSON.parse(raw)}catch{this.error='Could not restore an unconfirmed request. Review recent records before submitting again.'}}this.ready=true;this.emit()};
+ private accept=(workspace:LiveWorkspace|null)=>{this.readVersion++;this.workspace=workspace;this.state=workspace?.state??emptyBusiness();if(workspace&&!this.pending){try{const raw=sessionStorage.getItem(this.pendingKey());if(raw)this.pending=JSON.parse(raw)}catch{this.error='Could not restore an unconfirmed request. Review recent records before submitting again.'}}this.ready=true;this.emit()};
  private pendingKey=()=>`biashara.pending.${this.userId}.${this.workspace?.businessId||''}`;
  private savePending=()=>{if(this.pending)sessionStorage.setItem(this.pendingKey(),JSON.stringify(this.pending));else sessionStorage.removeItem(this.pendingKey())};
  setupError=(message:string)=>{this.session('');this.error=message;this.emit()};
@@ -45,9 +46,21 @@ class BusinessStore {
   return result;
  }
  hydrate=async()=>{
-  const generation=this.generation;
-  try{const data=await this.request();if(generation===this.generation){this.error='';this.accept(data.workspace)}}
-  catch(e){if(generation===this.generation){this.error=e instanceof Error?e.message:'Connection failed.';this.ready=true;this.emit()}}
+  // A slow refresh must never replace a newer session or a confirmed write.
+  const generation = this.generation;
+  const version = ++this.readVersion;
+  const current = () => generation === this.generation && version === this.readVersion;
+  try {
+   const data = await this.request();
+   if (!current()) return;
+   this.error = '';
+   this.accept(data.workspace);
+  } catch (e) {
+   if (!current()) return;
+   this.error = e instanceof Error ? e.message : 'Connection failed.';
+   this.ready = true;
+   this.emit();
+  }
  };
  createBusiness=async(profile:{name:string;business:string;location:string;type:string})=>{
   const generation = this.generation;
@@ -83,10 +96,15 @@ class BusinessStore {
   const result=this.queue.then(task);this.queue=result.catch(()=>{});return result;
  };
  private sendPending=async()=>{
+  if(this.busy)throw new Error('A request is already in progress.');
   if(!this.pending)throw new Error('No request to retry.');
   const generation=this.generation;this.busy=true;this.error='';this.emit();
   try{const data=await this.request(this.pending);if(generation!==this.generation)throw new Error('Account changed.');this.pending=null;this.savePending();this.accept(data.workspace);return data.result as {message:string;id?:number}}
-  catch(e){if(generation===this.generation){this.error=e instanceof Error?e.message:'Request unconfirmed.';const status=(e as {status?:number}).status;if(status&&status<500){this.pending=null;this.savePending();if(status===409)await this.hydrate()}this.emit()}throw e}
+  catch(e){if(generation===this.generation){this.error=e instanceof Error?e.message:'Request unconfirmed.';const status=(e as {status?:number}).status;if(status&&status<500&&status!==408&&status!==429){this.pending=null;this.savePending();if(status===409){
+    const conflict = this.error;
+    await this.hydrate();
+    if(generation===this.generation && !this.error)this.error=conflict;
+   }}this.emit()}throw e}
   finally{if(generation===this.generation){this.busy=false;this.emit()}}
  };
  retry=()=>this.sendPending();

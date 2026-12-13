@@ -26,8 +26,8 @@ import java.math.BigDecimal
 import kotlin.math.roundToLong
 
 @Composable
-fun CustomersScreen(store: DemoStore, onBack: () -> Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
+fun CustomersScreen(store: DemoStore, onBack: () -> Unit, initialQuery: String = "") {
+    var query by rememberSaveable(initialQuery) { mutableStateOf(initialQuery) }
     var filter by rememberSaveable { mutableStateOf("Everyone") }
     var adding by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }

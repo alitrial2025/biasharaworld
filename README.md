@@ -39,6 +39,19 @@ Requirements: JDK 17 or 21, Android SDK 35, Build Tools 35.0.0. The checked-in w
 
 The APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
 
+### Android against the local web preview
+
+With the local Supabase stack running on port 54321 and the web server using that stack on port 3000, run the following from the repository root on the development host. Use a disposable test account. The optional build installs as **BiasharaOS Local** with separate storage. Only this build permits HTTP to the device loopback address. The standard debug and release clients use HTTPS.
+
+```sh
+bash tools/android-local.sh
+adb reverse tcp:3000 tcp:3000
+adb reverse tcp:54321 tcp:54321
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Keep both services running on the computer connected to the device. Repeat the port forwarding after reconnecting it. The build script uses the public client key from the local Supabase CLI. It leaves `backend.properties` untouched.
+
 ## Cloud environment
 
 In the prepared Codex cloud machine, source `tools/cloud-env.sh` before running Gradle, or run `bash tools/setup-cloud.sh`. Native graphics UI previews run on the JVM without an emulator. The optional software emulator is slow and has shown Android system instability in this machine; device instrumentation is not part of the verified cloud checks.

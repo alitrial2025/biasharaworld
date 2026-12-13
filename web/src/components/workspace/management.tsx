@@ -40,11 +40,13 @@ import { recordedMethods } from "@/lib/operations";
 import { industries, industryFor } from "@/lib/industries";
 import { useIndustrySummary } from "@/lib/use-industry-summary";
 import { useDemo } from "@/lib/store";
+import type { SubscriptionPlanId } from "@/lib/subscription-plans";
 import { SubscriptionSettings } from "./subscription-settings";
 import { downloadCSV } from "@/lib/csv";
 
 export function ExpensesPage() {
   const { state, store } = useDemo();
+  const canManage = ["Owner", "Manager"].includes(store.workspace?.role ?? "");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [remove, setRemove] = useState<number | null>(null);
@@ -88,9 +90,9 @@ export function ExpensesPage() {
         >
           <T>Export</T>
         </Button>
-        <Button icon={Plus} onClick={() => setOpen(true)}>
+        {canManage && <Button icon={Plus} onClick={() => setOpen(true)}>
           <T>Record expense</T>
-        </Button>
+        </Button>}
       </PageHeading>
       <div className="stats-grid three-stats">
         <StatCard
@@ -172,13 +174,13 @@ export function ExpensesPage() {
                       <T>KES</T> <T>{money(e.amount)}</T>
                     </td>
                     <td>
-                      <LocalButton
+                      {canManage && <LocalButton
                         className="icon-button text-red"
                         aria-label={`Delete ${e.name}`}
                         onClick={() => setRemove(e.id)}
                       >
                         <Trash2 size={16} />
-                      </LocalButton>
+                      </LocalButton>}
                     </td>
                   </tr>
                 ))}
@@ -761,10 +763,10 @@ export function FinancingPage() {
   );
 }
 
-export function SettingsPage() {
+export function SettingsPage({ billing, preferred }: { billing?: boolean; preferred?: SubscriptionPlanId }) {
   const { state, store } = useDemo();
-  const [tab, setTab] = useState("Business profile");
-  const [reset, setReset] = useState(false);
+  const [tab, setTab] = useState(billing ? "Plan & billing" : "Business profile");
+  const canEdit = ["Owner", "Manager"].includes(store.workspace?.role ?? "");
   const toast = useToast();
   async function save(e: FormEvent<HTMLFormElement>) {
  try {
@@ -791,7 +793,11 @@ export function SettingsPage() {
       />
       <div className="settings-extra-links">
         {store.workspace && ["Owner", "Manager"].includes(store.workspace.role) && (
-          <Link className="text-link" href="/dashboard/imports">Import business records</Link>
+          <>
+            <Link className="text-link" href="/dashboard/imports">Import business records</Link>
+            <Link className="text-link" href="/dashboard/team">Your team</Link>
+            <Link className="text-link" href="/dashboard/industries">Industry workflows</Link>
+          </>
         )}
         {store.workspace && ["Owner", "Manager"].includes(store.workspace.role) && (
           <Link className="text-link" href="/dashboard/bookings">Services and bookings</Link>
@@ -852,6 +858,7 @@ export function SettingsPage() {
                   <Avatar name={state.profile.name} />
                 </div>
                 <form onSubmit={save} key={state.profile.email}>
+                  <fieldset disabled={!canEdit} className="profile-fields">
                   <div className="form-grid">
                     <Field
                       label="Your full name"
@@ -902,11 +909,10 @@ export function SettingsPage() {
                       <T>🇰🇪 KES · Kenyan Shilling</T>
                     </strong>
                   </div>
-                  <div className="modal-actions">
-                    <Button type="submit">
-                      <T>Save changes</T>
-                    </Button>
-                  </div>
+                  </fieldset>
+                  {canEdit && <div className="modal-actions">
+                    <Button type="submit"><T>Save changes</T></Button>
+                  </div>}
                 </form>
               </>
             ) : tab === "Notifications" ? (
@@ -960,10 +966,11 @@ export function SettingsPage() {
                       <LocalButton
                         type="button"
                         className={`toggle ${state.notifications[key] ? "on" : ""}`}
+                        disabled={!canEdit || store.busy}
                         role="switch"
                         aria-checked={state.notifications[key]}
                         aria-label={title}
-                        onClick={async () => await store.toggleNotification(key)}
+                        onClick={() => void store.toggleNotification(key).catch(() => { /* Connection banner reports the failure. */ })}
                       >
                         <span />
                       </LocalButton>
@@ -975,13 +982,14 @@ export function SettingsPage() {
               <SubscriptionSettings
                 key={store.workspace?.businessId}
                 owner={store.workspace?.role === "Owner"}
+                preferred={preferred}
               />
             ) : (
               <>
                 <div className="panel-heading">
                   <div>
                     <h2>
-                      <T>A fresh start, whenever you need it.</T>
+                      <T>Business data</T>
                     </h2>
                     <p>
                       <T>Manage your shared business records.</T>
@@ -1005,7 +1013,7 @@ export function SettingsPage() {
                     variant="secondary"
                     icon={ArrowDownToLine}
                   >
-                    <T>Export a snapshot</T>
+                    <T>Open reports</T>
                   </Button>
                 </div>
                 <div className="data-setting"><p>Your business records are private. You can export a copy whenever you need it.</p><Button onClick={()=>void store.signOut()}>Sign out of this device</Button></div>
@@ -1018,28 +1026,7 @@ export function SettingsPage() {
           </T>
         </section>
       </div>
-      <Modal
-        open={reset}
-        onClose={() => setReset(false)}
-        title="Ready for a fresh start?"
-        description="This will replace all BiasharaOS demo changes in this browser with the original sample shop."
-      >
-        <div className="modal-actions">
-          <Button variant="secondary" onClick={() => setReset(false)}>
-            <T>Keep my changes</T>
-          </Button>
-          <Button
-            variant="danger"
-            onClick={() => {
-              store.reset();
-              setReset(false);
-              toast("A fresh demo shop, ready for you.");
-            }}
-          >
-            <T>Reset demo data</T>
-          </Button>
-        </div>
-      </Modal>
+
     </>
   );
 }

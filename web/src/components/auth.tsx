@@ -4,7 +4,7 @@ import { T, LocalButton, LocalInput } from "@/components/locale";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -25,11 +25,12 @@ import {
 import { useDemo } from "@/lib/store";
 import { customerReturn } from "@/lib/storefront";
 import { industries, industryFor } from "@/lib/industries";
+import { planDestination, subscriptionPlanId, subscriptionPlan } from "@/lib/subscription-plans";
 import { supabase } from "@/lib/supabase";
 
 export function AuthPage({
   mode,
-  plan = "Starter",
+  plan,
   next,
 }: {
   mode: "login" | "signup" | "forgot";
@@ -47,7 +48,8 @@ export function AuthPage({
   const [notice,setNotice]=useState("");
   const destination = customerReturn(next);
   const isCustomer = Boolean(destination && !destination.startsWith("/dashboard/"));
-  const nextQuery = destination ? "?next=" + encodeURIComponent(destination) : "";
+  const preferred = destination ? undefined : subscriptionPlanId(plan);
+  const nextQuery = destination ? "?next=" + encodeURIComponent(destination) : preferred ? "?plan=" + preferred : "";
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current) return;
@@ -66,14 +68,14 @@ export function AuthPage({
       }
       const password=String(data.get('password')||'');
       if(mode==='signup') {
-        const {data:result,error}=await client.auth.signUp({email,password,options:{emailRedirectTo:location.origin+'/auth/callback'+nextQuery,data:{name:String(data.get('name')||'').trim(),business:String(data.get('business')||'').trim()}}});
+        const {data:result,error}=await client.auth.signUp({email,password,options:{emailRedirectTo:location.origin+'/auth/callback'+nextQuery,data:{name:String(data.get('name')||'').trim(),business:String(data.get('business')||'').trim(),preferredPlan:preferred}}});
         if(error)throw error;
         if(!result.session){setNotice('Check your email to confirm your account, then sign in. If you already have an account, use Log in.');return;}
-        store.session(result.user?.id||'');await store.hydrate();router.push(destination||'/onboarding');
+        store.session(result.user?.id||'');await store.hydrate();router.push(destination||planDestination(Boolean(store.workspace),preferred));
       } else {
         const {data:result,error}=await client.auth.signInWithPassword({email,password});
         if(error)throw error;store.session(result.user.id);await store.hydrate();
-        toast('Welcome back');router.push(destination||(store.workspace?'/dashboard':'/onboarding'));
+        toast('Welcome back');router.push(destination||planDestination(Boolean(store.workspace),preferred));
       }
     } catch(e) {setError(e instanceof Error?e.message:'Please try again.');}
     finally{submitting.current=false;setBusy(false);}
@@ -165,13 +167,13 @@ export function AuthPage({
                 </p>
 
                 <T>
-                  {mode === "signup" && plan !== "Starter" && (
+                  {mode === "signup" && preferred && (
                     <div className="selected-plan">
                       <Sparkles size={17} />
                       <span>
                         <T>Exploring the</T>
                         <strong>
-                          <T>{plan}</T>
+                          <T>{subscriptionPlan(preferred).label}</T>
                         </strong>
                         <T>plan</T>
                       </span>
@@ -371,10 +373,21 @@ export function PasswordResetPage({ next }: { next?: string }) {
   );
 }
 
-export function OnboardingPage() {
+export function OnboardingPage({ plan }: { plan?: string }) {
   const { state, store } = useDemo();
   const router = useRouter();
   const [error, setError] = useState("");
+
+  const [business, setBusiness] = useState<string>();
+  useEffect(() => {
+    if (!store.authenticated || store.workspace) return;
+    let active = true;
+    void supabase().auth.getSession().then(({ data }) => {
+      const name = data.session?.user.user_metadata?.business;
+      if (active && typeof name === "string") setBusiness(value => value ?? name.slice(0, 100));
+    });
+    return () => { active = false; };
+  }, [store.authenticated, store.workspace]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -390,12 +403,14 @@ export function OnboardingPage() {
       return;
     }
     try {
+      let preferred = subscriptionPlanId(plan);
       if (store.workspace) await store.updateProfile(profile);
       else {
         const { data: { user } } = await supabase().auth.getUser();
+        preferred ??= subscriptionPlanId(user?.user_metadata?.preferredPlan);
         await store.createBusiness({ ...profile, name: user?.user_metadata?.name || user?.email?.split("@")[0] || "Owner" });
       }
-      router.replace("/dashboard");
+      router.replace(planDestination(true, preferred));
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not save your business.");
     }
@@ -414,7 +429,7 @@ export function OnboardingPage() {
           <h1><T>Tell us about your business.</T></h1>
           {error && <p role="alert" className="operation-error">{error}</p>}
           <form onSubmit={submit} key={store.workspace?.businessId ?? "new"}>
-            <Field label="Business name" name="business" defaultValue={store.workspace ? state.profile.business : ""} required maxLength={100} />
+            <Field label="Business name" name="business" value={business ?? (store.workspace ? state.profile.business : "")} onChange={event => setBusiness(event.target.value)} required maxLength={100} />
             <SelectField label="Business type" name="type" defaultValue={store.workspace ? industryFor(state.profile.type).id : ""} required>
               <option value="" disabled>Choose your business type</option>
               {industries.map(industry => <option key={industry.id} value={industry.id}>{industry.label}</option>)}

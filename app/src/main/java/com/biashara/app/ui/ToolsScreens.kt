@@ -3,6 +3,11 @@
 package com.biashara.app.ui
 
 import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.text.input.ImeAction
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import android.net.ConnectivityManager
 import androidx.compose.foundation.Canvas as DrawCanvas
 import androidx.compose.foundation.background
@@ -578,62 +583,41 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
             }
         when (slug) {
             "scanner" -> {
-                SurfaceCard(color = Ink) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(vertical = 25.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(13.dp),
-                    ) {
-                        AppIcon(
-                            Icons.Outlined.QrCodeScanner,
-                            null,
-                            Modifier.size(72.dp),
-                            tint = Color(0xFFB6DCC5),
-                        )
-                        AppText(
-                            "Place a barcode inside the frame",
-                            fontSize = 13.sp,
-                            color = Color.White,
-                        )
-                        AppText(
-                            "Sample scanner · camera decoding is not connected",
-                            fontSize = 10.sp,
-                            color = Color(0xFFBED4C6),
-                        )
+                val canSell = !store.real || store.backend?.role in listOf("Owner", "Manager", "Cashier")
+                val canEdit = !store.real || store.backend?.role in listOf("Owner", "Manager")
+                fun findProduct(raw: String) {
+                    query = raw.trim()
+                    val match = if (query.isBlank()) null else
+                        products.firstOrNull { it.barcode == query }
+                            ?: products.firstOrNull { it.sku.equals(query, true) }
+                            ?: products.firstOrNull { query.length == 12 && it.barcode == "0$query" }
+                    found = match?.id ?: 0
+                    failed = match == null
+                    feedback = if (match == null) "No matching product. Check the barcode or SKU." else "Product found."
+                }
+                val camera = rememberLauncherForActivityResult(ScanContract()) { result ->
+                    if (result.contents != null) findProduct(result.contents)
+                    else {
+                        feedback = "No code scanned. Try again or enter the barcode or SKU."
+                        failed = false
                     }
                 }
+                PrimaryButton("Scan with camera", {
+                    camera.launch(ScanOptions().setDesiredBarcodeFormats("EAN_13", "EAN_8", "UPC_A", "CODE_128", "CODE_39")
+                        .setPrompt("Scan a product barcode").setBeepEnabled(false))
+                }, icon = Icons.Outlined.QrCodeScanner)
                 OutlinedTextField(
                     query,
-                    { query = it },
+                    { query = it; found = 0; feedback = "" },
                     label = { AppText("Barcode or SKU") },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { findProduct(query) }),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                 )
-                PrimaryButton(
-                    "Find product",
-                    {
-                        val p =
-                            products.firstOrNull {
-                                it.barcode == query.trim() || it.sku.equals(query.trim(), true)
-                            }
-                        found = p?.id ?: 0
-                        feedback =
-                            if (p == null)
-                                "No product matches this code. Try a SKU or search your catalogue."
-                            else "Product found."
-                        failed = p == null
-                    },
-                    tone = Green,
-                )
-                ActionRow(
-                    "Sample scan" to
-                        {
-                            query = productBarcode(1)
-                            found = 1
-                        },
-                    "Open checkout" to { onOpen("checkout") },
-                )
+                PrimaryButton("Find product", { findProduct(query) }, enabled = query.isNotBlank(), tone = Green)
+                if (canSell) ActionRow("Open checkout" to { onOpen("checkout") })
                 products
                     .firstOrNull { it.id == found }
                     ?.let { p ->
@@ -647,7 +631,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                                 )
                             }
                             BarcodePreview(p.barcode)
-                            PrimaryButton(
+                            if (canSell) PrimaryButton(
                                 "Add to basket",
                                 {
                                     run(
@@ -658,10 +642,10 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                                         ),
                                     )
                                 },
-                                enabled = ops.available(p.id) > 0,
+                                enabled = ops.available(p.id) > (store.cart[p.id] ?: 0),
                                 tone = Green,
                             )
-                            ActionRow(
+                            if (canEdit) ActionRow(
                                 "Edit barcode" to
                                     {
                                         ask(
@@ -671,6 +655,8 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                                             mapOf("id" to p.id.toString()),
                                         )
                                     },
+                            )
+                            ActionRow(
                                 "Print label / PDF" to
                                     {
                                         printDemo(
@@ -912,6 +898,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                                             numeric = true,
                                         ),
                                         ToolField("card", "Card portion (KES)", "0", numeric = true),
+                                        ToolField("bank", "Bank transfer portion (KES)", "0", numeric = true),
                                     ),
                                     "Record sale",
                                 ) { values ->

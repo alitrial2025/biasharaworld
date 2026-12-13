@@ -24,8 +24,8 @@ import androidx.compose.ui.unit.sp
 import com.biashara.app.data.*
 
 @Composable
-fun InventoryScreen(store: DemoStore) {
-    var query by rememberSaveable { mutableStateOf("") }
+fun InventoryScreen(store: DemoStore, initialQuery: String = "") {
+    var query by rememberSaveable(initialQuery) { mutableStateOf(initialQuery) }
     var filter by rememberSaveable { mutableStateOf("All stock") }
     var adding by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Int?>(null) }

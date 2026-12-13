@@ -1,3 +1,4 @@
+import { subscriptionPlanId } from "@/lib/subscription-plans";
 import { StorefrontBuilder } from "@/components/workspace/storefront-builder";
 import { CustomerAccessPage } from "@/components/workspace/customer-access";
 import { IndustryPage } from "@/components/workspace/industry-page";
@@ -39,6 +40,7 @@ const titles: Record<string, string> = {
   financing: "Business financing",
   team: "Your team",
   settings: "Settings",
+  subscription: "Plan & billing",
   verification: "Owner identity verification",
   "company-verification": "Kenyan company verification",
   payments: "Online payments",
@@ -63,10 +65,10 @@ export default async function Page({
   searchParams,
 }: {
   params: Promise<{ section: string }>;
-  searchParams: Promise<{ q?: string; module?: string; view?: string }>;
+  searchParams: Promise<{ q?: string; module?: string; view?: string; plan?: string }>;
 }) {
   const { section } = await params;
-  const { q, module, view } = await searchParams;
+  const { q, module, view, plan } = await searchParams;
   switch (section) {
     case "online-shop":
       return <StorefrontBuilder />;
@@ -94,6 +96,8 @@ export default async function Page({
       return <FinancingPage />;
     case "team":
       return <TeamPage />;
+    case "subscription":
+      return <SettingsPage key={plan} billing preferred={subscriptionPlanId(plan)} />;
     case "settings":
       return <SettingsPage />;
     case "verification":

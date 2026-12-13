@@ -13,6 +13,15 @@ class LiveContractsTest {
   assertThrows(IllegalArgumentException::class.java){DemoPersistence.restore(store,DemoPersistence.snapshot(DemoStore()))}
   assertThrows(IllegalArgumentException::class.java){store.operations.reset()}
  }
+ @Test fun bankTransferCanCompleteAnExactSplitPayment() {
+  val store = DemoStore()
+  store.add(1)
+  val parts = mapOf("split" to "true", "cash" to "80.25", "bank" to "99.75")
+  val sale = nativeCommand("checkout", parts, store)
+  val transfer = sale.records("payments").single { it.optString("method") == "Bank transfer" }
+  assertEquals(9975L, transfer.getLong("amount"))
+  assertTrue(runCatching { nativeCommand("checkout", parts + ("cash" to "80.26"), store) }.isFailure)
+ }
  @Test fun nativeFormsUseSharedServerCommandsAndMinorCurrencyUnits(){
   val store=DemoStore();store.add(1)
   val branch=nativeCommand("branch",mapOf("branch" to "westlands"),store);assertEquals("westlands",branch.getString("id"));assertFalse(branch.has("branch"))

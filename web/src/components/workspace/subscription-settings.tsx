@@ -9,7 +9,7 @@ import { workspaceRequest } from "@/lib/workspace-request";
 
 const path = "/api/subscription";
 
-export function SubscriptionSettings({ owner }: { owner: boolean }) {
+export function SubscriptionSettings({ owner, preferred }: { owner: boolean; preferred?: SubscriptionPlanId }) {
   const [result, setResult] = useState<SubscriptionResponse>();
   const [selected, setSelected] = useState<SubscriptionPlanId>("starter");
   const [error, setError] = useState("");
@@ -24,11 +24,11 @@ export function SubscriptionSettings({ owner }: { owner: boolean }) {
       .then((response) => {
         if (controller.signal.aborted) return;
         setResult(response);
-        setSelected(response.subscription.requestedPlan ?? response.subscription.activePlan ?? "starter");
+        setSelected(preferred ?? response.subscription.requestedPlan ?? response.subscription.activePlan ?? "starter");
       })
       .catch((failure: Error) => { if (!controller.signal.aborted) setError(failure.message); });
     return () => controller.abort();
-  }, [revision]);
+  }, [revision, preferred]);
   useEffect(() => () => write.current?.abort(), []);
 
   async function save(event: FormEvent<HTMLFormElement>) {

@@ -181,7 +181,9 @@ internal fun WorkspaceSearchScreen(
     var query by rememberSaveable { mutableStateOf("") }
     val results = catalog.search(industry, role, query)
     val term = query.trim()
-    val products = if (term.isBlank()) emptyList() else store.products.filter { it.name.contains(term, true) }.take(4)
+    val products = if (term.isBlank()) emptyList() else store.products.filter {
+        it.name.contains(term, true) || it.sku.contains(term, true) || it.barcode.contains(term)
+    }.take(4)
     val customers = if (term.isBlank()) emptyList() else store.customers.filter { it.name.contains(term, true) }.take(4)
     Page {
         PageTitle("Search workspace")
@@ -192,8 +194,8 @@ internal fun WorkspaceSearchScreen(
                 AppText(if (tool.slug == "industry" && role == "Cashier") "Ticket admission" else tool.label)
             }
         }
-        products.forEach { product -> TextButton(onClick = { open("inventory", "") }) { AppText(product.name) } }
-        customers.forEach { customer -> TextButton(onClick = { open("customers", "") }) { AppText(customer.name) } }
+        products.forEach { product -> TextButton(onClick = { open("inventory", product.sku.ifBlank { product.name }) }) { AppText("${product.name} · ${product.sku}") } }
+        customers.forEach { customer -> TextButton(onClick = { open("customers", customer.name) }) { AppText(customer.name) } }
     }
 }
 
@@ -210,6 +212,8 @@ internal fun LiveWorkspaceMore(store: DemoStore, role: String, open: (String, St
             }
             TextButton(onClick = { open("subscription", "") }) { AppText("Plan and subscription") }
             if (role in listOf("Owner", "Manager")) {
+                TextButton(onClick = { open("imports", "") }) { AppText("Import business records") }
+                TextButton(onClick = { open("industries", "") }) { AppText("Industry workflows") }
                 TextButton(onClick = { open("team", "") }) { AppText("Your team") }
             }
             TextButton(onClick = { store.backend?.let { it.action { it.signOut() } } }) { AppText("Sign out", color = Coral) }

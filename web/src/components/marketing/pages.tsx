@@ -44,7 +44,8 @@ import {
   SearchField,
 } from "@/components/ui";
 import { articles, faqs } from "@/lib/data";
-import { subscriptionPlans } from "@/lib/subscription-plans";
+import { useDemo } from "@/lib/store";
+import { planDestination, subscriptionPlans } from "@/lib/subscription-plans";
 import { CTABanner } from "./site-shell";
 import { FAQList, MiniDashboard } from "./home";
 
@@ -416,6 +417,7 @@ const planCopy = {
   },
 };
 export function PricingPage() {
+  const { store } = useDemo();
   const [annual, setAnnual] = useState(false);
   return (
     <>
@@ -495,11 +497,11 @@ export function PricingPage() {
                 </T>
               </span>
               <Button
-                href="/signup"
+                href={store.authenticated ? planDestination(Boolean(store.workspace), p.id) : `/signup?plan=${p.id}`}
                 variant={i === 1 ? "primary" : "secondary"}
                 arrow
               >
-                <T>Get started</T>
+                <T>{store.authenticated ? "Review plan" : "Get started"}</T>
               </Button>
               <div className="plan-divider" />
               <CheckList items={[

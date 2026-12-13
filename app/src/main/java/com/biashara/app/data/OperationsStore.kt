@@ -502,7 +502,7 @@ class OperationsStore(private val store: DemoStore) {
             require(
                 payments.isNotEmpty() &&
                     payments.all {
-                        it.optString("method") in listOf("Cash", "M-Pesa", "Card") &&
+                        splitPaymentMethods.any { (method, _) -> method == it.optString("method") } &&
                             it.optLong("amount") >= 0
                     } &&
                     payments.sumOf { it.optLong("amount") } == total
@@ -689,7 +689,7 @@ class OperationsStore(private val store: DemoStore) {
                 val total = price(o, cart, products).optLong("total")
                 val payments =
                     if (v["split"] == "true")
-                        listOf("Cash" to "cash", "M-Pesa" to "mpesa", "Card" to "card").map {
+                        splitPaymentMethods.map {
                             (method, key) ->
                             json("method" to method, "amount" to amount(v, key))
                         }

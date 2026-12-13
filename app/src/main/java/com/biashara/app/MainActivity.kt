@@ -127,6 +127,7 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
     }
     val openWorkspace: (String, String) -> Unit = { slug, module ->
         val destination = when (slug) {
+            "industries" -> Screen.SECTOR_WORK
             "industry", "industry/attention" -> Screen.INDUSTRY
             "sales" -> Screen.SALES
             "sales/new" -> Screen.NEW_SALE
@@ -158,7 +159,12 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
             industryAttention = slug == "industry/attention"
         }
         if (destination == Screen.SERVICE_BOOKINGS) bookingsToday = slug == "bookings/today"
-        if (destination == null) openTool(slug) else navigate(destination)
+        when {
+            destination == null -> openTool(slug)
+            module.isNotBlank() && destination in listOf(Screen.STOCK, Screen.CUSTOMERS) ->
+                navigateRoute(destination.name + "/" + android.net.Uri.encode(module))
+            else -> navigate(destination)
+        }
     }
     Box(Modifier.fillMaxSize().background(Canvas), contentAlignment = Alignment.TopCenter) {
         Scaffold(
@@ -223,13 +229,13 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
                             Screen.SALES -> SalesScreen(store, navigate)
                             Screen.NEW_SALE ->
                                 NewSaleScreen(store, back, { navigate(Screen.SALES) }, openTool)
-                            Screen.STOCK -> InventoryScreen(store)
+                            Screen.STOCK -> InventoryScreen(store, android.net.Uri.decode(route.substringAfter('/', "")))
                             Screen.MORE -> if (store.real) {
                                 LiveWorkspaceMore(store, role, openWorkspace)
                             } else MoreScreen(store, navigate)
-                            Screen.CUSTOMERS -> CustomersScreen(store, back)
+                            Screen.CUSTOMERS -> CustomersScreen(store, back, android.net.Uri.decode(route.substringAfter('/', "")))
                             Screen.SUPPLIERS ->
-                                if(store.real) LiveSuppliersScreen(store, back, { openTool("compare") }, { navigate(Screen.SUPPLIER_NETWORK) }) else SuppliersScreen(store, back) { i ->
+                                if(store.real) LiveSuppliersScreen(store, back, { openTool("orders") }, { navigate(Screen.SUPPLIER_NETWORK) }) else SuppliersScreen(store, back) { i ->
                                     supplier = i
                                     supplierCart.clear()
                                     navigate(Screen.SUPPLIER)

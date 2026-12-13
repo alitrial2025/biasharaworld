@@ -1366,7 +1366,7 @@ export function execute(
           !state.products.some(
             (p) =>
               p.id !== action.id &&
-              (p.barcode ?? barcode(p.id)) === action.code,
+              ((p.barcode ?? barcode(p.id)) === action.code || p.sku === action.code),
           ),
         "Enter a unique EAN-13 code with a valid check digit.",
       );

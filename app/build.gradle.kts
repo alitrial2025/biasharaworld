@@ -12,6 +12,8 @@ val backendConfig = Properties().apply {
 }
 fun publicConfig(key: String): String = "\"" + (System.getenv(key) ?: backendConfig.getProperty(key, "")).replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
+val localDebug = providers.gradleProperty("biasharaLocal").orNull == "true"
+
 android {
     namespace = "com.biashara.app"
     compileSdk = 35
@@ -27,6 +29,25 @@ android {
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    if (localDebug) {
+        val key = System.getenv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY").orEmpty()
+        require(System.getenv("NEXT_PUBLIC_SUPABASE_URL") == "http://127.0.0.1:54321" &&
+            key.matches(Regex("sb_publishable_[A-Za-z0-9_-]+"))) {
+            "Use tools/android-local.sh with the local Supabase stack."
+        }
+        buildTypes.getByName("debug") {
+            applicationIdSuffix = ".local"
+            versionNameSuffix = "-local"
+            buildConfigField("String", "SUPABASE_URL", "\"http://127.0.0.1:54321\"")
+            buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"$key\"")
+            buildConfigField("String", "API_URL", "\"http://127.0.0.1:3000\"")
+        }
+        sourceSets.getByName("debug") {
+            manifest.srcFile("src/localDebug/AndroidManifest.xml")
+            res.srcDir("src/localDebug/res")
+        }
+    }
+
     sourceSets.getByName("main").assets.srcDir(rootProject.file("web/src/lib/industry-catalog"))
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {

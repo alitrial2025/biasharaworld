@@ -24,6 +24,78 @@ for(const slug of slugs)test(`empty authenticated business: ${slug}`,async({page
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  expect(errors).toEqual([]);
 });
+test('new merchants keep their business name and review their plan after onboarding', async ({ page }) => {
+  for (const target of [base, process.env.NEXT_PUBLIC_SUPABASE_URL!]) {
+    expect(['localhost', '127.0.0.1']).toContain(new URL(target).hostname);
+  }
+  let account = '', business = '';
+  try {
+    await page.goto('/signup?plan=business');
+    await page.getByLabel('Your name').fill('New owner');
+    await page.getByLabel('Business name').fill('Maua Studio');
+    await page.getByLabel('Email address').fill(`onboarding-${randomUUID()}@biashara-test.invalid`);
+    await page.locator('input[name="password"]').fill(randomUUID() + 'Ab1!');
+    await page.getByRole('checkbox').check();
+    const signup = page.waitForResponse(r => r.url().includes('/auth/v1/signup') && r.request().method() === 'POST');
+    await page.getByRole('button', { name: 'Create workspace' }).click();
+    const result = await (await signup).json();
+    account = result.user?.id ?? result.id;
+    expect(account).toBeTruthy();
+    await expect(page).toHaveURL(/onboarding\?plan=business$/);
+    await expect(page.getByLabel('Business name')).toHaveValue('Maua Studio');
+    await page.getByLabel('Business type').selectOption('services');
+    await page.getByLabel('Location').fill('Nairobi');
+    const creation = page.waitForResponse(r => r.url().endsWith('/api/workspace') && r.request().method() === 'POST');
+    await page.getByRole('button', { name: 'Open workspace' }).click();
+    business = (await (await creation).json()).workspace.businessId;
+    await expect(page.getByLabel('Preferred plan')).toHaveValue('business');
+    await expect(page.getByRole('button', { name: 'Save plan preference' })).toBeEnabled();
+    await page.goto('/dashboard');
+    await expect(page.getByRole('region', { name: 'Daily work' })).toContainText('Bookings today');
+  } finally {
+    if (business) await admin.from('businesses').delete().eq('id', business);
+    if (account) await admin.auth.admin.deleteUser(account);
+  }
+});
+
+test('pricing preserves the selected plan through sign-in and only saves on confirmation', async ({ page }) => {
+  await page.goto('/pricing');
+  await page.locator('.pricing-card').nth(1).getByRole('link', { name: 'Get started' }).click();
+  await expect(page).toHaveURL(/signup\?plan=growth$/);
+  await expect(page.locator('.selected-plan')).toContainText('Growth');
+  await page.getByRole('link', { name: 'Log in', exact: true }).click();
+  await page.getByLabel('Email address').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Continue to workspace' }).click();
+  await expect(page.getByLabel('Preferred plan')).toHaveValue('growth');
+  await expect(page.getByRole('button', { name: 'Save plan preference' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Save plan preference' }).click();
+  await expect(page.getByText('Plan preference saved.')).toBeVisible();
+  await page.goto('/dashboard/subscription');
+  await expect(page.getByLabel('Preferred plan')).toHaveValue('growth');
+  await expect(page.getByRole('button', { name: 'Save plan preference' })).toBeDisabled();
+});
+
+test('a restricted team member still gets shortcuts without inaccessible management tools', async ({ page }) => {
+  await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: storageKey, value: JSON.stringify(session) });
+  await page.route('**/api/workspace', async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    data.workspace.state.profile.type = 'education';
+    data.workspace.role = 'Viewer';
+    await route.fulfill({ json: data });
+  });
+  await page.goto('/dashboard');
+  await expect(page.getByRole('region', { name: 'Workspace tools' }).getByRole('link', { name: 'Customers' })).toBeVisible();
+  await page.getByRole('button', { name: /Search anything/ }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByPlaceholder('Search tools, products or customers…').fill('verification');
+  await expect(dialog.getByText('Owner identity verification')).toHaveCount(0);
+  await page.goto('/dashboard/expenses');
+  await expect(page.locator('.workspace-main h1')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Record expense' })).toHaveCount(0);
+});
+
 test('owners can open payment activity from Reports and filter by order', async ({ page }) => {
  await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: storageKey, value: JSON.stringify(session) });
  await page.goto('/dashboard/reports');
@@ -682,4 +754,83 @@ test("manufacturing staff can allocate an eligible material lot on a phone", asy
   } finally {
     await profile("retail");
   }
+});
+
+
+test('scan a real shelf label, retry an interrupted basket update, and record a split sale once', async ({page}) => {
+  const client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
+  const login = await client.auth.signInWithPassword({email,password});
+  if (login.error) throw login.error;
+  const actor = login.data.session!;
+  await page.addInitScript(({key,value}) => localStorage.setItem(key,value), {key:storageKey,value:JSON.stringify(actor)});
+  const headers = {Authorization:'Bearer '+actor.access_token,'Content-Type':'application/json'};
+  const getWorkspace = async () => {
+    const response = await fetch(base+'/api/workspace',{headers});
+    expect(response.status).toBe(200);
+    return (await response.json()).workspace;
+  };
+  const initial = await getWorkspace();
+  const product = {name:'Green tea', size:'100 g', sku:'TEA-GREEN', category:'Pantry',price:125.50,cost:100,stock:3,reorder:1,art:0};
+  const add = await fetch(base+'/api/workspace', {method:'POST',headers,body:JSON.stringify({
+    revision:initial.revision,requestId:randomUUID(),command:{type:'addProduct',product},
+  })});
+  expect(add.status).toBe(200);
+  await page.goto('/dashboard/scanner');
+  const label = page.locator('.barcode-label').filter({hasText:product.name});
+  const svg = label.locator('svg[aria-label^="EAN-13"]');
+  await expect(svg).toBeVisible();
+  const code = (await svg.getAttribute('aria-label'))!.split(' ').pop()!;
+  // Feed the printed bars to the actual decoder via a camera-shaped video stream.
+  await svg.evaluate(element => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 640; canvas.height = 360;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = 'white'; ctx.fillRect(0,0,640,360);
+    ctx.fillStyle = 'black';
+    element.querySelectorAll('rect').forEach(rect => ctx.fillRect(90+Number(rect.getAttribute('x'))*4,50,4,260));
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {value: async () => {
+      const stream = canvas.captureStream(10);
+      const timer = setInterval(() => {
+        if (!stream.active) clearInterval(timer);
+        else ctx.fillRect(0,0,1,1);
+      }, 100);
+      return stream;
+    }});
+  });
+  await page.getByRole('button',{name:'Scan with camera'}).click();
+  await expect(page.locator('.scan-result')).toContainText(product.name,{timeout:12000});
+  await expect(page.getByLabel('Barcode or SKU')).toHaveValue(code);
+  await expect(page.locator('video')).toHaveCount(0);
+  await page.route('**/api/workspace',async route => {
+    if(route.request().method()!=='POST')return route.continue();
+    await route.fetch();
+    await route.abort();
+  },{times:1});
+  await page.getByRole('button',{name:'Add to basket'}).click();
+  await expect(page.getByRole('button',{name:'Retry saved request'})).toBeVisible();
+  await page.reload();
+  await page.getByRole('button',{name:'Retry saved request'}).click();
+  await expect(page.getByRole('button',{name:'Retry saved request'})).toHaveCount(0);
+  await page.getByRole('button',{name:/Search anything/}).click();
+  await page.getByPlaceholder('Search tools, products or customers…').fill(code);
+  await page.getByRole('button',{name:/Green tea · TEA-GREEN/}).click();
+  await expect(page.locator('tbody')).toContainText(product.sku);
+  await page.goto('/dashboard/sales/new');
+  await expect(page.locator('.cart-lines')).toContainText(product.name);
+  await page.getByRole('button',{name:'Scan barcode'}).click();
+  await page.getByLabel('Barcode or SKU').fill('tea-green');
+  await page.getByRole('button',{name:'Find & add product'}).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByLabel('Split payment across methods').check();
+  await page.getByLabel('M-Pesa portion (KES)').fill('150');
+  await page.getByRole('button',{name:'Record received payment'}).click();
+  await expect(page.locator('.workspace-main').getByRole('alert')).toContainText('Payment portions must equal');
+  await page.getByLabel('Cash portion (KES)').fill('100.75');
+  await page.getByLabel('Bank transfer portion (KES)').fill('0.25');
+  await page.getByRole('button',{name:'Record received payment'}).click();
+  await expect(page.getByRole('dialog')).toContainText('Recorded receipt');
+  const final = await getWorkspace();
+  expect(final.state.products.find((p:{sku:string})=>p.sku===product.sku).stock).toBe(1);
+  expect(final.state.sales.length).toBe(initial.state.sales.length+1);
+  expect(final.state.operations.receipts[0].payments).toContainEqual({method:'Bank transfer',amount:25});
 });

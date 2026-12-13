@@ -32,9 +32,10 @@ const dailyWork: Record<string, readonly DailyAction[] | undefined> =
   directory as Record<string, readonly DailyAction[]>;
 
 export function dailyActions(industry: string, role: string) {
-  return dailyWork[industry]
+  const actions = dailyWork[industry]
     ?.filter((action) => !action.roles || action.roles.includes(role))
     .slice(0, 3);
+  return actions?.length ? actions : undefined;
 }
 
 export function dailyActionPath(action: DailyAction) {

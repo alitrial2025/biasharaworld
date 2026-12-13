@@ -1,7 +1,7 @@
 "use client";
 import { T, LocalButton, LocalInput } from "@/components/locale";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import {
   Check,
   CreditCard,
@@ -42,6 +42,7 @@ import {
   type Payment,
 } from "@/lib/operations";
 import { useOperations, ToolPanel, OperationError } from "./common";
+import { ProductCamera } from "./product-camera";
 import { kesMinor } from "@/lib/settlements";
 
 export function BarcodeArt({ code }: { code: string }) {
@@ -145,7 +146,7 @@ export function DetailedReceiptView({ receipt }: { receipt: DetailedReceipt }) {
         <T>redeemed</T>
       </p>
       <p className="quiet-note">
-        <T>UI preview. Payment was recorded manually.</T>
+        <T>Payment recorded. This receipt does not initiate a payment.</T>
       </p>
       <Button variant="secondary" icon={Printer} onClick={() => window.print()}>
         <T>Print / save PDF</T>
@@ -153,12 +154,25 @@ export function DetailedReceiptView({ receipt }: { receipt: DetailedReceipt }) {
     </div>
   );
 }
+function findProduct<T extends { id: number; barcode?: string; sku: string }>(
+  products: T[],
+  raw: string,
+) {
+  const code = raw.trim();
+  if (!code) return;
+  return (
+    products.find((p) => (p.barcode ?? barcode(p.id)) === code) ??
+    products.find((p) => p.sku.toLowerCase() === code.toLowerCase()) ??
+    products.find((p) => code.length === 12 && p.barcode === "0" + code)
+  );
+}
+
 export function AdvancedCheckout({
   splitByDefault = false,
 }: {
   splitByDefault?: boolean;
 }) {
-  const { state, op, act, error } = useOperations();
+  const { state, op, act, error, store } = useOperations();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All");
   const [method, setMethod] = useState("M-Pesa");
@@ -169,6 +183,11 @@ export function AdvancedCheckout({
   const [scanOpen, setScanOpen] = useState(false);
   const [receipt, setReceipt] = useState<number | null>(null);
   const [scanCode, setScanCode] = useState("");
+  const [scanError, setScanError] = useState("");
+  const [paymentError, setPaymentError] = useState("");
+  if (store.workspace?.role === "Viewer") {
+    return <p role="status"><T>Only an owner, manager or cashier can record a sale.</T></p>;
+  }
   let price: {
     lines: DetailedReceipt["lines"];
     total: number;
@@ -196,36 +215,52 @@ export function AdvancedCheckout({
   const payValue = (m: string) =>
     portions[m] ?? (m === method ? String(price.total / 100) : "0");
   async function pay() {
+    setPaymentError("");
     try {
       const payments: Payment[] = split
-        ? ["M-Pesa", "Cash", "Card"].map((m) => ({
+        ? recordedMethods.map((m) => ({
             method: m,
             amount: minor(payValue(m)),
           }))
         : [{ method, amount: price.total }];
+      if (payments.reduce((sum, p) => sum + p.amount, 0) !== price.total) {
+        setPaymentError("Payment portions must equal the total.");
+        return;
+      }
       const result = await act({ type: "checkout", payments });
       if (result) {
         setReceipt(result.id!);
         setPortions({});
       }
-    } catch {
-      await act({ type: "checkout", payments: [{ method, amount: -1 }] });
+    } catch (failure) {
+      setPaymentError(
+        failure instanceof Error
+          ? failure.message
+          : "Check the payment amounts.",
+      );
     }
   }
-  async function scan(e?: FormEvent) {
-    e?.preventDefault();
-    const p = state.products.find(
-      (p) =>
-        (p.barcode ?? barcode(p.id)) === scanCode.trim() ||
-        p.sku.toLowerCase() === scanCode.trim().toLowerCase(),
-    );
+  async function scan(raw: string) {
+    setScanCode(raw);
+    setScanError("");
+    const p = findProduct(state.products, raw);
     if (!p) {
-      setQuery(scanCode);
+      setScanError("No matching barcode. Try a SKU or use product search.");
       return;
     }
-    if (await act({ type: "cart", id: p.id, quantity: (op.cart[p.id] ?? 0) + 1 })) {
+    const quantity = (op.cart[p.id] ?? 0) + 1;
+    if (quantity > available(state, p.id)) {
+      setScanError("No more stock is available for this product.");
+      return;
+    }
+    if (await act({ type: "cart", id: p.id, quantity })) {
       setQuery("");
+      setScanCode("");
       setScanOpen(false);
+    } else {
+      setScanError(
+        "Could not add the product. Check your connection and stock.",
+      );
     }
   }
   return (
@@ -235,7 +270,11 @@ export function AdvancedCheckout({
         <Button
           variant="secondary"
           icon={ScanLine}
-          onClick={() => setScanOpen(true)}
+          onClick={() => {
+            setScanError("");
+            setScanCode("");
+            setScanOpen(true);
+          }}
         >
           <T>Scan barcode</T>
         </Button>
@@ -263,10 +302,17 @@ export function AdvancedCheckout({
             <SearchField
               value={query}
               onChange={setQuery}
-              placeholder="Find a product or SKU…"
+              placeholder="Search by name, SKU or barcode…"
             />
             <Tabs
-              items={["All", "Food", "Drinks", "Household", "Bundles"]}
+              items={[
+                "All",
+                ...new Set(
+                  state.products
+                    .map((p) => p.category)
+                    .filter((c) => c && c !== "All"),
+                ),
+              ]}
               value={category}
               onChange={setCategory}
             />
@@ -461,13 +507,14 @@ export function AdvancedCheckout({
           </div>
           <div className="payment-methods">
             <T>
-              {["M-Pesa", "Cash", "Card"].map((m) => (
+              {recordedMethods.map((m) => (
                 <LocalButton
                   aria-pressed={method === m && !split}
                   className={method === m && !split ? "active" : ""}
                   key={m}
                   onClick={() => {
                     setMethod(m);
+                    setPaymentError("");
                     setSplit(false);
                     setPortions({});
                   }}
@@ -492,6 +539,7 @@ export function AdvancedCheckout({
               type="checkbox"
               checked={split}
               onChange={(e) => {
+                setPaymentError("");
                 setSplit(e.target.checked);
                 setPortions({});
               }}
@@ -503,7 +551,7 @@ export function AdvancedCheckout({
             {split && (
               <div className="split-payments">
                 <T>
-                  {["M-Pesa", "Cash", "Card"].map((m) => (
+                  {recordedMethods.map((m) => (
                     <Field
                       key={m}
                       label={`${m} portion (KES)`}
@@ -511,9 +559,10 @@ export function AdvancedCheckout({
                       min={0}
                       step="0.01"
                       value={payValue(m)}
-                      onChange={(e) =>
-                        setPortions({ ...portions, [m]: e.target.value })
-                      }
+                      onChange={(e) => {
+                        setPaymentError("");
+                        setPortions({ ...portions, [m]: e.target.value });
+                      }}
                     />
                   ))}
                 </T>
@@ -526,20 +575,29 @@ export function AdvancedCheckout({
             )}
           </T>
 
-          <Button disabled={!price.lines.length} onClick={pay} arrow>
+          <OperationError message={paymentError} />
+          <Button disabled={!price.lines.length || store.busy || store.hasPending} onClick={pay} arrow>
             <T>Record received payment</T>
           </Button>
           <div className="document-shortcuts">
             <LocalButton
               onClick={async () =>
-                await act({ type: "document", kind: "Quotation", due: localDate() })
+                await act({
+                  type: "document",
+                  kind: "Quotation",
+                  due: localDate(),
+                })
               }
             >
               <T>Save quotation</T>
             </LocalButton>
             <LocalButton
               onClick={async () =>
-                await act({ type: "document", kind: "Invoice", due: localDate() })
+                await act({
+                  type: "document",
+                  kind: "Invoice",
+                  due: localDate(),
+                })
               }
             >
               <T>Save invoice</T>
@@ -666,40 +724,28 @@ export function AdvancedCheckout({
         open={scanOpen}
         onClose={() => setScanOpen(false)}
         title="Find a product"
-        description="Sample scanner UI. Camera decoding is not connected."
+        description="Scan a barcode or enter a product code to add one item."
       >
-        <div className="scanner-window">
-          <ScanLine size={56} />
-          <span>
-            <T>Place a barcode inside the frame</T>
-          </span>
-          <Badge tone="white">
-            <T>Camera preview</T>
-          </Badge>
-        </div>
-        <form onSubmit={scan}>
+        <ProductCamera onCode={scan} />
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void scan(scanCode);
+          }}
+        >
           <Field
             label="Barcode or SKU"
             value={scanCode}
-            onChange={(e) => setScanCode(e.target.value)}
-            placeholder={barcode(1)}
+            onChange={(e) => {
+              setScanCode(e.target.value);
+              setScanError("");
+            }}
+            required
           />
-          <div className="button-row">
-            <Button type="submit">
-              <T>Find & add product</T>
-            </Button>
-            <Button variant="secondary" onClick={() => setScanCode(barcode(1))}>
-              <T>Use sample code</T>
-            </Button>
-          </div>
-
-          <T>
-            {query && scanOpen && (
-              <p className="operation-error">
-                <T>No matching barcode. Try a SKU or use product search.</T>
-              </p>
-            )}
-          </T>
+          <OperationError message={scanError} />
+          <Button type="submit" disabled={!scanCode.trim()}>
+            <T>Find & add product</T>
+          </Button>
         </form>
       </Modal>
       <Modal
@@ -721,109 +767,85 @@ export function AdvancedCheckout({
 }
 
 export function ScannerTool() {
-  const { state, op, act, error } = useOperations();
+  const { state, op, act, error, store } = useOperations();
   const [code, setCode] = useState("");
-  const [found, setFound] = useState<number | null>(null);
-  const [missing, setMissing] = useState(false);
+  const [searched, setSearched] = useState("");
   const [edit, setEdit] = useState<number | null>(null);
-  function find(e: FormEvent) {
-    e.preventDefault();
-    const p = state.products.find(
-      (p) =>
-        (p.barcode ?? barcode(p.id)) === code.trim() ||
-        p.sku.toLowerCase() === code.trim().toLowerCase(),
-    );
-    setFound(p?.id ?? null);
-    setMissing(!p);
+  const role = store.workspace?.role;
+  const canSell = role === "Owner" || role === "Manager" || role === "Cashier";
+  const canEdit = role === "Owner" || role === "Manager";
+  const product = findProduct(state.products, searched);
+  function find(raw: string) {
+    setCode(raw);
+    setSearched(raw.trim());
   }
   return (
     <>
       <OperationError message={error} />
       <div className="tool-two-columns">
         <ToolPanel
-          title="Find a familiar product"
-          description="Enter a barcode, use a keyboard scanner, or try the sample scan."
+          title="Find a product"
+          description="Use the camera, a keyboard scanner or a product code."
         >
-          <div className="scanner-window">
-            <ScanLine size={64} />
-            <strong>
-              <T>Ready for your next product.</T>
-            </strong>
-            <span>
-              <T>Camera decoding is a planned integration.</T>
-            </span>
-          </div>
-          <form onSubmit={find}>
+          <ProductCamera onCode={find} />
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              find(code);
+            }}
+          >
             <Field
               label="Barcode or SKU"
               value={code}
-              onChange={(e) => setCode(e.target.value)}
-              placeholder={barcode(1)}
+              onChange={(e) => {
+                setCode(e.target.value);
+                setSearched("");
+              }}
               required
             />
-            <div className="button-row">
-              <Button type="submit">
-                <T>Find product</T>
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setCode(barcode(1));
-                  setFound(1);
-                  setMissing(false);
-                }}
-              >
-                <T>Sample scan</T>
-              </Button>
-            </div>
+            <Button type="submit" disabled={!code.trim()}>
+              <T>Find product</T>
+            </Button>
           </form>
-          <T>
-            {missing && (
-              <div className="operation-error">
-                <T>
-                  No product matches this code. Try a SKU or search your
-                  catalogue.
-                </T>
+          {searched && !product && (
+            <OperationError message="No matching product. Check the barcode or SKU." />
+          )}
+          {product && (
+            <div className="scan-result">
+              <ProductArt art={product.art} name={product.name} />
+              <div>
+                <h3>{product.name}</h3>
+                <p>
+                  {product.size} · {cash(product.price * 100)}
+                </p>
+                <Badge>
+                  {available(state, product.id)} <T>available</T>
+                </Badge>
               </div>
-            )}
-          </T>{" "}
-          <T>
-            {found !== null &&
-              (() => {
-                const p = state.products.find((p) => p.id === found)!;
-                return (
-                  <div className="scan-result">
-                    <ProductArt art={p.art} name={p.name} />
-                    <div>
-                      <h3>
-                        <T>{p.name}</T>
-                      </h3>
-                      <p>
-                        <T>{p.size}</T> <T>·</T> <T>{cash(p.price * 100)}</T>
-                      </p>
-                      <Badge>
-                        <T>{available(state, p.id)}</T> <T>available</T>
-                      </Badge>
-                    </div>
-                    <Button
-                      disabled={!available(state, p.id)}
-                      onClick={async () =>
-                        await act({
-                          type: "cart",
-                          id: p.id,
-                          quantity: (op.cart[p.id] ?? 0) + 1,
-                        })
-                      }
-                    >
-                      <T>Add to basket</T>
-                    </Button>
-                  </div>
-                );
-              })()}
-          </T>
-          <Link href="/dashboard/sales/new" className="text-link">
-            <T>Continue to checkout →</T>
-          </Link>
+              {canSell && (
+                <Button
+                  disabled={
+                    store.busy ||
+                    available(state, product.id) <= (op.cart[product.id] ?? 0)
+                  }
+                  onClick={() =>
+                    void act({
+                      type: "cart",
+                      id: product.id,
+                      quantity: (op.cart[product.id] ?? 0) + 1,
+                    })
+                  }
+                >
+                  <T>Add to basket</T>
+                </Button>
+              )}
+            </div>
+          )}
+          {canSell && (
+            <Link href="/dashboard/sales/new" className="text-link">
+              <T>Continue to checkout →</T>
+            </Link>
+          )}
         </ToolPanel>
         <ToolPanel
           title="A label for every shelf"
@@ -840,12 +862,14 @@ export function ScannerTool() {
                     <T>{p.size}</T> <T>·</T> <T>{cash(p.price * 100)}</T>
                   </span>
                   <BarcodeArt code={p.barcode ?? barcode(p.id)} />
-                  <LocalButton
-                    className="text-button no-print"
-                    onClick={() => setEdit(p.id)}
-                  >
-                    <T>Edit barcode</T>
-                  </LocalButton>
+                  {canEdit && (
+                    <LocalButton
+                      className="text-button no-print"
+                      onClick={() => setEdit(p.id)}
+                    >
+                      <T>Edit barcode</T>
+                    </LocalButton>
+                  )}
                 </div>
               ))}
             </T>
@@ -869,11 +893,11 @@ export function ScannerTool() {
             e.preventDefault();
             if (
               edit !== null &&
-              await act({
+              (await act({
                 type: "barcode",
                 id: edit,
                 code: String(new FormData(e.currentTarget).get("barcode")),
-              })
+              }))
             )
               setEdit(null);
           }}
@@ -929,12 +953,18 @@ export function BasketsTool() {
                   <T>·</T> <T>{b.redeem}</T> <T>reward points</T>
                 </p>
                 <div className="button-row">
-                  <Button onClick={async () => await act({ type: "resume", id: b.id })}>
+                  <Button
+                    onClick={async () =>
+                      await act({ type: "resume", id: b.id })
+                    }
+                  >
                     <T>Resume basket</T>
                   </Button>
                   <Button
                     variant="ghost"
-                    onClick={async () => await act({ type: "discard", id: b.id })}
+                    onClick={async () =>
+                      await act({ type: "discard", id: b.id })
+                    }
                   >
                     <T>Discard</T>
                   </Button>
@@ -1299,7 +1329,7 @@ export function DocumentsTool() {
                     </small>
                   </div>
                   <Badge tone={d.status === "Paid locally" ? "green" : "amber"}>
-                    <T>{d.status}</T>
+                    <T>{d.status.replace(" locally", "")}</T>
                   </Badge>
                   <strong>
                     <T>{cash(d.total)}</T>
@@ -1352,16 +1382,29 @@ export function DocumentsTool() {
                   {doc.status === "Draft" && (
                     <Button
                       variant="secondary"
-                      onClick={async () => await act({ type: "issueDocument", id: doc.id })}
+                      onClick={async () =>
+                        await act({ type: "issueDocument", id: doc.id })
+                      }
                     >
                       <T>Mark issued locally</T>
                     </Button>
                   )}
                 </T>{" "}
               </div>
-              {doc.kind === "Invoice" && ["Draft", "Issued locally"].includes(doc.status) &&
-                <InvoiceActions key={doc.id} doc={doc} act={act} role={store.workspace?.role} />}
-              {doc.cancellation && <p>Cancelled {doc.cancellation.date} · {doc.cancellation.reason}</p>}
+              {doc.kind === "Invoice" &&
+                ["Draft", "Issued locally"].includes(doc.status) && (
+                  <InvoiceActions
+                    key={doc.id}
+                    doc={doc}
+                    act={act}
+                    role={store.workspace?.role}
+                  />
+                )}
+              {doc.cancellation && (
+                <p>
+                  Cancelled {doc.cancellation.date} · {doc.cancellation.reason}
+                </p>
+              )}
               <p className="quiet-note">
                 <T>
                   No invoice is emailed, no payment is collected, and this is
@@ -1375,46 +1418,122 @@ export function DocumentsTool() {
     </>
   );
 }
-function InvoiceActions({ doc, role, act }: { doc: ShopDocument; role?: string; act: (input: Action) => Promise<unknown> }) {
+function InvoiceActions({
+  doc,
+  role,
+  act,
+}: {
+  doc: ShopDocument;
+  role?: string;
+  act: (input: Action) => Promise<unknown>;
+}) {
   const [action, setAction] = useState<"payment" | "cancel">("payment");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const outstanding = invoiceBalance(doc);
-  const deposits = (doc.installments ?? []).reduce((sum, payment) => sum + payment.amount, 0);
+  const deposits = (doc.installments ?? []).reduce(
+    (sum, payment) => sum + payment.amount,
+    0,
+  );
   if (!role || !["Owner", "Manager", "Cashier"].includes(role)) return null;
-  return <div className="settings-panel no-print">
-    <p>Payments recorded {cash(deposits)} · Outstanding {cash(outstanding)}</p>
-    {!!doc.installments?.length && <ul>{doc.installments.map((entry, i) =>
-      <li key={i}>{entry.date} · {entry.method} · {cash(entry.amount)}</li>)}</ul>}
-    {role !== "Cashier" && <Button variant="secondary" onClick={() => setAction(action === "payment" ? "cancel" : "payment")}>
-      {action === "payment" ? "Cancel invoice" : "Back to payment"}
-    </Button>}
-    <form key={`${action}:${outstanding}`} onSubmit={async event => {
-      event.preventDefault();
-      setError(""); setBusy(true);
-      const fields = new FormData(event.currentTarget);
-      try {
-        if (action === "cancel") {
-          await act({ type: "cancelInvoice", id: doc.id, reason: String(fields.get("reason")), confirmedRefund: fields.has("returned") });
-        } else if (outstanding === 0) {
-          await act({ type: "payDocument", id: doc.id });
-        } else {
-          await act({ type: "invoicePayment", id: doc.id, amount: kesMinor(String(fields.get("amount"))), method: String(fields.get("method")) });
-        }
-      } catch (failure) { setError(failure instanceof Error ? failure.message : "Check the amount."); }
-      finally { setBusy(false); }
-    }}>
-      {action === "cancel" ? <>
-        <Field label="Reason for cancellation" name="reason" required maxLength={200} />
-        {deposits > 0 && <label><input type="checkbox" name="returned" required /> I confirm the deposits were already returned.</label>}
-      </> : outstanding > 0 && <>
-        <Field label="Amount already received (KES)" name="amount" inputMode="decimal" defaultValue={(outstanding / 100).toFixed(2)} required />
-        <SelectField label="Payment method" name="method">{recordedMethods.map(method => <option key={method}>{method}</option>)}</SelectField>
-      </>}
-      <Button type="submit" disabled={busy}>{action === "cancel" ? "Confirm cancellation" : "Record received payment"}</Button>
-      {error && <p role="alert">{error}</p>}
-    </form>
-  </div>;
+  return (
+    <div className="settings-panel no-print">
+      <p>
+        Payments recorded {cash(deposits)} · Outstanding {cash(outstanding)}
+      </p>
+      {!!doc.installments?.length && (
+        <ul>
+          {doc.installments.map((entry, i) => (
+            <li key={i}>
+              {entry.date} · {entry.method} · {cash(entry.amount)}
+            </li>
+          ))}
+        </ul>
+      )}
+      {role !== "Cashier" && (
+        <Button
+          variant="secondary"
+          onClick={() => setAction(action === "payment" ? "cancel" : "payment")}
+        >
+          {action === "payment" ? "Cancel invoice" : "Back to payment"}
+        </Button>
+      )}
+      <form
+        key={`${action}:${outstanding}`}
+        onSubmit={async (event) => {
+          event.preventDefault();
+          setError("");
+          setBusy(true);
+          const fields = new FormData(event.currentTarget);
+          try {
+            if (action === "cancel") {
+              await act({
+                type: "cancelInvoice",
+                id: doc.id,
+                reason: String(fields.get("reason")),
+                confirmedRefund: fields.has("returned"),
+              });
+            } else if (outstanding === 0) {
+              await act({ type: "payDocument", id: doc.id });
+            } else {
+              await act({
+                type: "invoicePayment",
+                id: doc.id,
+                amount: kesMinor(String(fields.get("amount"))),
+                method: String(fields.get("method")),
+              });
+            }
+          } catch (failure) {
+            setError(
+              failure instanceof Error ? failure.message : "Check the amount.",
+            );
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {action === "cancel" ? (
+          <>
+            <Field
+              label="Reason for cancellation"
+              name="reason"
+              required
+              maxLength={200}
+            />
+            {deposits > 0 && (
+              <label>
+                <input type="checkbox" name="returned" required /> I confirm the
+                deposits were already returned.
+              </label>
+            )}
+          </>
+        ) : (
+          outstanding > 0 && (
+            <>
+              <Field
+                label="Amount already received (KES)"
+                name="amount"
+                inputMode="decimal"
+                defaultValue={(outstanding / 100).toFixed(2)}
+                required
+              />
+              <SelectField label="Payment method" name="method">
+                {recordedMethods.map((method) => (
+                  <option key={method}>{method}</option>
+                ))}
+              </SelectField>
+            </>
+          )
+        )}
+        <Button type="submit" disabled={busy}>
+          {action === "cancel"
+            ? "Confirm cancellation"
+            : "Record received payment"}
+        </Button>
+        {error && <p role="alert">{error}</p>}
+      </form>
+    </div>
+  );
 }
 function InvoicePreview({ doc }: { doc: ShopDocument }) {
   return (
@@ -1425,7 +1544,7 @@ function InvoicePreview({ doc }: { doc: ShopDocument }) {
           <T>OS</T>
         </span>
         <Badge tone="amber">
-          <T>UI preview</T>
+          <T>{doc.status.replace(" locally", "")}</T>
         </Badge>
       </div>
       <h2>
@@ -1460,7 +1579,7 @@ function InvoicePreview({ doc }: { doc: ShopDocument }) {
         </strong>
       </div>
       <Badge tone={doc.status === "Paid locally" ? "green" : "amber"}>
-        <T>{doc.status}</T>
+        <T>{doc.status.replace(" locally", "")}</T>
       </Badge>
 
       <T>
@@ -1483,13 +1602,7 @@ export function RegisterTool() {
     <>
       <OperationError message={error} />
       <div className="tool-two-columns">
-        <ToolPanel
-          title={
-            current
-              ? "Your register is open."
-              : "Opening float"
-          }
-        >
+        <ToolPanel title={current ? "Your register is open." : "Opening float"}>
           <T>
             {!current ? (
               <form
@@ -1665,7 +1778,7 @@ export function RegisterTool() {
           <p className="quiet-note">
             <T>
               Only this session’s recorded cash portions affect expected cash.
-              Older sample receipts are excluded.
+              Cash received before the register opened is excluded.
             </T>
           </p>
         </ToolPanel>

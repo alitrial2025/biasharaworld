@@ -62,6 +62,7 @@ import {
   dailyActions,
 } from "@/lib/workspace-activity";
 import { useIndustrySummary } from "@/lib/use-industry-summary";
+import { barcode } from "@/lib/operations";
 import { useDemo } from "@/lib/store";
 
 const icons: Record<string, typeof Package> = {
@@ -380,12 +381,12 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const term = query.trim().toLowerCase();
   const products = term
     ? state.products
-        .filter((product) => product.name.toLowerCase().includes(term))
+        .filter((product) => [product.name, product.sku, product.barcode ?? barcode(product.id)].some(value => value.toLowerCase().includes(term)))
         .slice(0, 4)
     : [];
   const customers = term
     ? state.customers
-        .filter((customer) => customer.name.toLowerCase().includes(term))
+        .filter((customer) => [customer.name, customer.phone, customer.email].some(value => value?.toLowerCase().includes(term)))
         .slice(0, 4)
     : [];
 
@@ -550,11 +551,11 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             <div className="saving-overlay" aria-label="Saving changes" />
           </>
         )}
-        {store.error && (
+        {(store.error || (store.hasPending && !store.busy)) && (
           <div role="alert" className="operation-error">
-            {store.error}{" "}
+            {store.error || "A saved request still needs confirmation. Retry it before making more changes."}{" "}
             {store.hasPending ? (
-              <button onClick={() => void store.retry().catch(() => {})}>
+              <button disabled={store.busy} onClick={() => void store.retry().catch(() => {})}>
                 Retry saved request
               </button>
             ) : (
@@ -611,11 +612,11 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             <LocalButton
               key={product.id}
               onClick={() =>
-                go(`/dashboard/inventory?q=${encodeURIComponent(product.name)}`)
+                go(`/dashboard/inventory?q=${encodeURIComponent(product.sku || product.name)}`)
               }
             >
               <Package size={16} />
-              <span>{product.name}</span>
+              <span>{product.name} · {product.sku}</span>
               <ArrowRight size={14} />
             </LocalButton>
           ))}
