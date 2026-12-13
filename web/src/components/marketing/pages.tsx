@@ -46,7 +46,7 @@ import {
 import { articles, faqs } from "@/lib/data";
 import { useDemo } from "@/lib/store";
 import { planDestination, subscriptionPlans } from "@/lib/subscription-plans";
-import { CTABanner } from "./site-shell";
+import { CTABanner, WorkspaceCTA } from "./site-shell";
 import { FAQList, MiniDashboard } from "./home";
 
 function PageIntro({
@@ -325,6 +325,7 @@ export function SolutionsPage() {
 }
 export function SolutionPage({ slug }: { slug: string }) {
   const s = solutionData[slug];
+  const industry=slug==="minimarkets"?"supermarket":slug;
   return (
     <>
       <section className="container solution-hero">
@@ -339,9 +340,7 @@ export function SolutionPage({ slug }: { slug: string }) {
             <T>{s.text}</T>
           </p>
           <div className="button-row">
-            <Button href="/signup" arrow>
-              <T>Get started</T>
-            </Button>
+            <WorkspaceCTA industry={industry} signedOutHref={"/signup?industry="+industry} arrow/>
             <Button href="/features" variant="secondary">
               <T>See features</T>
             </Button>

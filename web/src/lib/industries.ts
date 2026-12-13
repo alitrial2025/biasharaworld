@@ -21,6 +21,7 @@ export type IndustryModule = {
   ownerOnly?: string[];
 };
 export type Industry = {
+  firstTask: { slug: string; module: string; title: string; detail: string };
   siteKind: "website" | "shop";
   id: string;
   label: string;

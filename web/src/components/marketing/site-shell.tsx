@@ -101,7 +101,8 @@ const menus = {
 function useWorkspaceEntry() {
   const { store } = useDemo();
   const authenticated = store.authenticated;
-  const setup = authenticated && store.ready && !store.workspace && !store.error;
+  const setup =
+    authenticated && store.ready && !store.workspace && !store.error;
   return {
     store,
     authenticated,
@@ -113,14 +114,25 @@ function useWorkspaceEntry() {
 export function WorkspaceCTA({
   signedOutLabel = "Get started",
   signedOutHref = "/signup",
+  industry,
   ...props
 }: Omit<ComponentProps<typeof Button>, "href" | "children"> & {
   signedOutLabel?: string;
   signedOutHref?: string;
+  industry?: string;
 }) {
   const entry = useWorkspaceEntry();
   return (
-    <Button {...props} href={entry.authenticated ? entry.href : signedOutHref}>
+    <Button
+      {...props}
+      href={
+        entry.authenticated
+          ? entry.href === "/onboarding" && industry
+            ? "/onboarding?industry=" + encodeURIComponent(industry)
+            : entry.href
+          : signedOutHref
+      }
+    >
       <T>{entry.authenticated ? entry.label : signedOutLabel}</T>
     </Button>
   );
@@ -158,11 +170,18 @@ export function SiteHeader() {
       await entry.store.signOut();
       setMobile(false);
     } catch (error) {
-      setSessionError(error instanceof Error ? error.message : "Could not sign out. Please try again.");
+      setSessionError(
+        error instanceof Error
+          ? error.message
+          : "Could not sign out. Please try again.",
+      );
     }
   }
   const signOutButton = (
-    <LocalButton className="nav-link site-signout" onClick={() => void signOut()}>
+    <LocalButton
+      className="nav-link site-signout"
+      onClick={() => void signOut()}
+    >
       <T>Sign out</T>
     </LocalButton>
   );
@@ -222,7 +241,14 @@ export function SiteHeader() {
             ))}
           </T>
 
-          <Link href="/shops" className="nav-link" onClick={() => { setOpen(null); setMobile(false); }}>
+          <Link
+            href="/shops"
+            className="nav-link"
+            onClick={() => {
+              setOpen(null);
+              setMobile(false);
+            }}
+          >
             <T>Shops</T>
           </Link>
           <Link
@@ -233,12 +259,24 @@ export function SiteHeader() {
             <T>Pricing</T>
           </Link>
           <div className="mobile-auth">
-            {entry.authenticated ? signOutButton : <Button href="/login" variant="secondary"><T>Log in</T></Button>}
+            {entry.authenticated ? (
+              signOutButton
+            ) : (
+              <Button href="/login" variant="secondary">
+                <T>Log in</T>
+              </Button>
+            )}
             <WorkspaceCTA arrow />
           </div>
         </nav>
         <div className="nav-auth">
-          {entry.authenticated ? signOutButton : <Link href="/login"><T>Log in</T></Link>}
+          {entry.authenticated ? (
+            signOutButton
+          ) : (
+            <Link href="/login">
+              <T>Log in</T>
+            </Link>
+          )}
           <WorkspaceCTA size="small" arrow />
         </div>
         <LocalButton
@@ -253,7 +291,11 @@ export function SiteHeader() {
           <T>{mobile ? <X size={23} /> : <Menu size={23} />}</T>
         </LocalButton>
       </div>
-      {sessionError && <div role="alert" className="operation-error site-session-error">{sessionError}</div>}
+      {sessionError && (
+        <div role="alert" className="operation-error site-session-error">
+          {sessionError}
+        </div>
+      )}
     </header>
   );
 }

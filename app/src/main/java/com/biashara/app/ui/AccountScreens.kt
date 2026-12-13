@@ -16,7 +16,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalFocusManager
+import com.biashara.app.BuildConfig
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -38,10 +40,15 @@ fun AccountScreen(backend: LiveBackend) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var revealPassword by remember { mutableStateOf(false) }
-    var business by rememberSaveable { mutableStateOf("") }
-    var location by rememberSaveable { mutableStateOf("") }
-    var type by rememberSaveable { mutableStateOf("") }
+    var confirmation by rememberSaveable { mutableStateOf("") }
+    val uri = LocalUriHandler.current
+    val publicHost = BuildConfig.API_URL.trimEnd('/').ifBlank { "https://biasharaworld.vercel.app" }
+    var business by rememberSaveable(backend.accountId) { mutableStateOf(backend.accountBusiness.take(200)) }
+    var location by rememberSaveable(backend.accountId) { mutableStateOf("") }
     val catalog = rememberIndustryCatalog()
+    var type by rememberSaveable(backend.accountId) {
+        mutableStateOf(catalog.options.firstOrNull { it.first == backend.accountIndustry }?.first.orEmpty())
+    }
     val focus = LocalFocusManager.current
 
     var shops by rememberSaveable { mutableStateOf(false) }
@@ -57,12 +64,13 @@ fun AccountScreen(backend: LiveBackend) {
     val onboard = backend.authenticated && backend.workspaceLoaded && !backend.hasBusiness && !recovery
     val signUp = !onboard && !recovery && mode == AccountMode.SIGN_UP
     val forgot = !onboard && !recovery && mode == AccountMode.FORGOT
-    var name by rememberSaveable(onboard, backend.accountName) {
+    var name by rememberSaveable(onboard, backend.accountId, backend.accountName) {
         mutableStateOf(if (onboard) backend.accountName.take(200) else "")
     }
 
     fun switchMode(next: AccountMode) {
         mode = next
+        confirmation = ""
         password = ""
         revealPassword = false
     }
@@ -89,7 +97,13 @@ fun AccountScreen(backend: LiveBackend) {
                 restoring -> backend.load()
                 recovery -> backend.resetPassword(password)
                 onboard -> backend.createBusiness(name, business, location, type)
-                signUp -> backend.signUp(email, password, name)
+                signUp -> {
+                    backend.signUp(email, password, name)
+                    if (!backend.authenticated) {
+                        confirmation = email.trim()
+                        mode = AccountMode.SIGN_IN
+                    }
+                }
                 forgot -> backend.forgot(email)
                 else -> backend.signIn(email, password)
             }
@@ -129,10 +143,15 @@ fun AccountScreen(backend: LiveBackend) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             BrandName()
+            if (onboard || signUp) {
+                Eyebrow(if (signUp) "01  Account" else "02  Business", Green)
+                LinearProgressIndicator(progress = { if (signUp) 1f/3 else 2f/3 }, modifier = Modifier.fillMaxWidth(), color = Green)
+            }
             AppText(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
             when {
                 restoring -> AppText("Reconnect to load your existing business.", color = Muted)
                 onboard -> AppText("Your business type determines which tools appear on your dashboard.", color = Muted)
+                signUp -> AppText("First, create your login. Next, choose your industry and see your workspace.", color = Muted)
                 forgot -> AppText("Enter the email address you use for BiasharaOS.", color = Muted)
             }
             if (backend.error.isNotBlank()) {
@@ -146,6 +165,11 @@ fun AccountScreen(backend: LiveBackend) {
                 }
             }
 
+            if (confirmation.isNotBlank() && confirmation == email.trim() && !backend.authenticated) {
+                TextButton(onClick = { backend.action { backend.resendConfirmation(confirmation) } }, enabled = !backend.busy) {
+                    AppText("Resend confirmation")
+                }
+            }
             if (onboard || signUp) {
                 OutlinedTextField(
                     name, { name = it.take(200) }, label = { AppText("Your name") },
@@ -166,6 +190,15 @@ fun AccountScreen(backend: LiveBackend) {
                 )
                 ToolSelect("Business type", type, listOf("" to "Choose your business type") + catalog.options) {
                     if (!backend.busy) type = it
+                }
+                if (type.isNotBlank()) {
+                    val industry = catalog.industry(type)
+                    SurfaceCard(color = Mint) {
+                        AppText(industry.firstTask, style = MaterialTheme.typography.titleMedium)
+                        AppText(industry.taskDetail)
+                        AppText(if (industry.siteKind == "website") "Business website" else "Online shop", color = Green)
+                        AppText("You can explore your workspace before verifying your identity or setting up payments.", color = Muted)
+                    }
                 }
             } else if (!restoring && !recovery) {
                 OutlinedTextField(
@@ -196,6 +229,10 @@ fun AccountScreen(backend: LiveBackend) {
                 )
             }
 
+            if (signUp) Row {
+                TextButton(onClick = { uri.openUri("$publicHost/terms") }) { AppText("Terms") }
+                TextButton(onClick = { uri.openUri("$publicHost/privacy") }) { AppText("Privacy policy") }
+            }
             PrimaryButton(action, ::submit, enabled = canSubmit, tone = Green)
             if (!backend.authenticated) {
                 if (mode == AccountMode.SIGN_IN) {

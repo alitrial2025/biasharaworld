@@ -105,6 +105,9 @@ internal fun LiveIndustryHome(
                 OwnerAvatar(store.ownerName)
             }
         }
+        if (role == "Owner") store.backend?.let { backend ->
+            BusinessSetupGuide(backend.slug + "." + industry.id, backend::setupGuide, open)
+        }
         if (actions != null) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

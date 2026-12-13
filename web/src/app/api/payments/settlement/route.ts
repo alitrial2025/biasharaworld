@@ -13,8 +13,8 @@ async function owner(request: Request) {
 export async function GET(request: Request) {
   try {
     const { workspace } = await owner(request);
-    if (!paystackConfig()) return json({ status: "unavailable" });
     const verification = await merchantVerificationStatus(workspace.businessId);
+    if (!paystackConfig()) return json({ status: "unavailable", verification });
     if (verification !== "verified") return json({ status: "verification_required", verification });
     const { data, error } = await admin().from("merchant_payment_accounts").select("bank_name,account_last_four,subaccount_code")
       .eq("business_id", workspace.businessId).maybeSingle();

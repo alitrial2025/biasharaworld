@@ -49,7 +49,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 @Composable
-internal fun LiveShopSetupScreen(store: DemoStore, back: () -> Unit, defaultKind: String, orders: () -> Unit) {
+internal fun LiveShopSetupScreen(store: DemoStore, back: () -> Unit, defaultKind: String, verify: (Boolean) -> Unit, orders: () -> Unit) {
     val backend = store.backend ?: return
     val context = LocalContext.current
     val uri = LocalUriHandler.current
@@ -292,6 +292,11 @@ internal fun LiveShopSetupScreen(store: DemoStore, back: () -> Unit, defaultKind
             if (ready) SurfaceCard {
                 AppText("Publication checklist", style = MaterialTheme.typography.titleMedium)
                 AppText(if (verified) "Merchant verification complete" else "Merchant verification required")
+                if (!verified) {
+                    TextButton(enabled = !busy && !dirty, onClick = {
+                        verify(saved?.optString("verification") == "company_verification_required")
+                    }) { AppText("Complete verification") }
+                }
                 AppText(if (website) "Your website has its own public address and stays out of Shops." else "Publishing lists the saved storefront in Shops, including edits made in Shop builder.", color = Muted)
                 if (dirty) AppText("Save your changes before publishing.", color = Green)
                 issues.forEach { issue -> AppText(issue, color = Muted) }

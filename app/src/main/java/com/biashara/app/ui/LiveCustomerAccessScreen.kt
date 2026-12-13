@@ -33,7 +33,7 @@ import org.json.JSONObject
 private val appointmentFormat = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm").withResolverStyle(ResolverStyle.STRICT)
 
 @Composable
-internal fun LiveCustomerAccessScreen(store: DemoStore, sector: String, back: () -> Unit) {
+internal fun LiveCustomerAccessScreen(store: DemoStore, sector: String, back: () -> Unit, verify: (Boolean) -> Unit) {
     val backend = store.backend ?: return
     val context = LocalContext.current
     val uri = LocalUriHandler.current
@@ -93,6 +93,13 @@ internal fun LiveCustomerAccessScreen(store: DemoStore, sector: String, back: ()
 
     Page {
         PageTitle(title, onBack = back)
+        val verification = data?.optString("verification").orEmpty()
+        if (verification.isNotBlank() && verification != "verified") {
+            AppText("Verify your business before sharing new customer access links.")
+            if (backend.role == "Owner") {
+                PrimaryButton("Complete verification", { verify(verification == "company_verification_required") })
+            } else AppText("Ask the business owner to complete verification.")
+        }
         if (notice.isNotEmpty()) AppText(notice, color = Green)
         if (error.isNotEmpty()) AppText(error, color = Coral)
         if (flow.isEmpty()) {

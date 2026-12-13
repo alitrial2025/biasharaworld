@@ -30,7 +30,7 @@ internal data class IndustryModule(
     val writableFields get() = fields.filterNot { it.readOnly }
 }
 
-internal data class Industry(val id: String, val label: String, val aliases: List<String>, val tools: List<String>, val modules: List<IndustryModule>, val siteKind: String) {
+internal data class Industry(val id: String, val label: String, val aliases: List<String>, val tools: List<String>, val modules: List<IndustryModule>, val siteKind: String, val firstTask: String = "", val taskDetail: String = "") {
     fun allows(tool: String, role: String) = when (tool) {
         "industry" -> modules.isNotEmpty() && (role in listOf("Owner", "Manager") || id == "entertainment" && role == "Cashier")
         "website" -> role == "Owner" && siteKind == "website"
@@ -95,7 +95,8 @@ internal class IndustryCatalog(workspaces: JSONArray, tools: JSONArray, private 
                             field.optJSONArray("statuses")?.strings())
                     }, module.getJSONObject("flow"), module.optJSONObject("references"),
                     module.optJSONArray("ownerOnly")?.strings().orEmpty())
-            }, data.getString("siteKind"))
+            }, data.getString("siteKind"), data.optJSONObject("firstTask")?.optString("title").orEmpty(),
+            data.optJSONObject("firstTask")?.optString("detail").orEmpty())
     }
     private val directory = List(tools.length()) { index ->
         val item = tools.getJSONArray(index)

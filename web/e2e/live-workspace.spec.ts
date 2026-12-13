@@ -28,10 +28,12 @@ test('new merchants keep their business name and review their plan after onboard
   for (const target of [base, process.env.NEXT_PUBLIC_SUPABASE_URL!]) {
     expect(['localhost', '127.0.0.1']).toContain(new URL(target).hostname);
   }
+  test.setTimeout(60000);
   let account = '', business = '';
   try {
-    await page.goto('/signup?plan=business');
-    await page.getByLabel('Your name').fill('New owner');
+    await page.goto('/signup?plan=business&industry=education');
+    await page.screenshot({path:test.info().outputPath('signup.png'),fullPage:true});
+    await page.getByLabel('Your name').fill('Amani Njeri');
     await page.getByLabel('Business name').fill('Maua Studio');
     await page.getByLabel('Email address').fill(`onboarding-${randomUUID()}@biashara-test.invalid`);
     await page.locator('input[name="password"]').fill(randomUUID() + 'Ab1!');
@@ -41,19 +43,79 @@ test('new merchants keep their business name and review their plan after onboard
     const result = await (await signup).json();
     account = result.user?.id ?? result.id;
     expect(account).toBeTruthy();
-    await expect(page).toHaveURL(/onboarding\?plan=business$/);
+    await expect(page).toHaveURL(/onboarding\?plan=business&industry=education$/);
+    await expect(page.getByLabel("Business type")).toHaveValue("education");
     await expect(page.getByLabel('Business name')).toHaveValue('Maua Studio');
     await page.getByLabel('Business type').selectOption('services');
     await page.getByLabel('Location').fill('Nairobi');
+    await expect(page.getByText('Set up your first service')).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel('Location')).toHaveValue('Nairobi');
+    await expect(page.getByLabel('Business type')).toHaveValue('services');
+    await page.screenshot({path:test.info().outputPath('onboarding.png'),fullPage:true});
+    await page.setViewportSize({width:360,height:780});
+    await expect(page.getByText('Business website')).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    await page.screenshot({path:test.info().outputPath('onboarding-phone.png'),fullPage:true});
+    await page.setViewportSize({width:1280,height:1440});
     const creation = page.waitForResponse(r => r.url().endsWith('/api/workspace') && r.request().method() === 'POST');
     await page.getByRole('button', { name: 'Open workspace' }).click();
     business = (await (await creation).json()).workspace.businessId;
     await expect(page.getByLabel('Preferred plan')).toHaveValue('business');
     await expect(page.getByRole('button', { name: 'Save plan preference' })).toBeEnabled();
-    await page.goto('/dashboard');
+    await page.getByRole('link',{name:'Continue business setup'}).click();
     await expect(page.getByRole('region', { name: 'Daily work' })).toContainText('Bookings today');
+    const guide=page.getByRole('region',{name:'Business setup'});
+    await expect(guide.getByText('Publish your website')).toBeVisible();
+    await expect(guide.getByText('Optional')).toBeVisible();
+    await expect(guide.getByText('Verify your organisation')).toHaveCount(0);
+    await page.screenshot({path:test.info().outputPath('guide.png'),fullPage:true});
+    await page.setViewportSize({width:1280,height:850});
+    await guide.getByRole('button',{name:'Take the tour'}).click();
+    const tour=page.getByRole('dialog',{name:'Workspace tour'});
+    await tour.getByRole('button',{name:'Next',exact:true}).click();
+    await expect(tour.getByRole('heading',{name:'Set up your first service'})).toBeVisible();
+    await page.screenshot({path:test.info().outputPath('tour.png')});
+    await tour.getByRole('button',{name:'Finish later'}).click();
+    await page.reload();
+    await guide.getByRole('button',{name:'Resume tour'}).click();
+    await tour.getByRole('link',{name:'Open this step'}).click();
+    await expect(page).toHaveURL(/dashboard\/bookings$/);
+    await page.goto('/dashboard?setup=1');
+    await guide.getByRole('link',{name:/Verify your identity/}).click();
+    await page.getByLabel('Legal structure').selectOption('individual');
+    await page.screenshot({path:test.info().outputPath('identity.png'),fullPage:true});
+    await page.getByRole('button',{name:'Confirm legal structure'}).click();
+    await expect(page.getByText("Individual or sole proprietor",{exact:true})).toBeVisible();
+    await page.getByRole('link',{name:'Back to business setup'}).click();
+    await guide.getByRole('link',{name:/Payments for delivered orders/}).click();
+    await page.getByRole('checkbox',{name:'M-Pesa Buy Goods'}).check();
+    await page.getByLabel('M-Pesa Buy Goods recipient name').fill('Maua Studio');
+    await page.getByLabel('Till number').fill('011234');
+    await page.setViewportSize({width:1280,height:1360});
+    await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+    await page.screenshot({path:test.info().outputPath('payments.png'),fullPage:true});
+    await page.getByRole('button',{name:'Save payment methods'}).click();
+    await expect(page.getByText('Direct payment methods saved.')).toBeVisible();
+    await page.getByRole('link',{name:'Back to business setup'}).click();
+    await expect(guide.getByText('Saved · verification needed')).toBeVisible();
+    await guide.getByRole('link',{name:/Offer appointments/}).click();
+    await page.getByRole('link',{name:'Complete verification'}).click();
+    await expect(page).toHaveURL(/dashboard\/verification$/);
+    await page.getByRole('link',{name:'Back to business setup'}).click();
+    await expect(guide.getByText('Verify your organisation')).toHaveCount(0);
+    await page.setViewportSize({width:320,height:740});
+    await guide.getByRole('button',{name:'Resume tour'}).click();
+    for(let step=0; step<4;step++)await tour.getByRole('button',{name:'Next',exact:true}).click();
+    await tour.getByRole('button',{name:'Finish tour'}).click();
+    await expect(guide.getByRole('button',{name:'Replay tour'})).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await page.screenshot({path:test.info().outputPath('guide-phone.png'),fullPage:true});
   } finally {
-    if (business) await admin.from('businesses').delete().eq('id', business);
+    if (business) {
+      await admin.from('business_commands').delete().eq('business_id', business);
+      await admin.from('businesses').delete().eq('id', business);
+    }
     if (account) await admin.auth.admin.deleteUser(account);
   }
 });
@@ -87,6 +149,7 @@ test('a restricted team member still gets shortcuts without inaccessible managem
   });
   await page.goto('/dashboard');
   await expect(page.getByRole('region', { name: 'Workspace tools' }).getByRole('link', { name: 'Customers' })).toBeVisible();
+  await expect(page.getByRole('region',{name:'Business setup'})).toHaveCount(0);
   await page.getByRole('button', { name: /Search anything/ }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByPlaceholder('Search tools, products or customers…').fill('verification');
@@ -411,6 +474,8 @@ test('onboarding shows sector tools and keeps other tools searchable', async ({ 
   await page.getByRole('button', { name: 'Open workspace' }).click();
   business = (await (await result).json()).workspace.businessId;
   await expect(page).toHaveURL(/dashboard$/);
+  const setup = page.getByRole('region',{name:'Business setup'});
+  await expect(setup.getByRole('link',{name:'Record your first policy'})).toHaveAttribute('href','/dashboard/industry?module=policies');
   await expect(page.getByRole('link', { name: 'Claims', exact: true })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Business navigation' }).getByRole('link', { name: 'Inventory' })).toHaveCount(0);
   await page.getByRole('button', { name: /Search anything/ }).click();
@@ -441,6 +506,8 @@ test('onboarding shows sector tools and keeps other tools searchable', async ({ 
   await page.getByRole('button', { name: 'Mark as active' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Saved · Active' })).toBeVisible();
   await page.goto('/dashboard');
+  await setup.getByRole('button',{name:'View setup'}).click();
+  await expect(setup.getByRole('link',{name:/Record your first policy/})).toContainText('Added');
   await expect(daily.getByRole('link', { name: 'Policies ending within 30 days or expired 1', exact: true })).toBeVisible();
   await daily.getByRole('link', { name: 'BiasharaAI' }).click();
   const summary = page.locator('.message-assistant');
@@ -833,4 +900,83 @@ test('scan a real shelf label, retry an interrupted basket update, and record a 
   expect(final.state.products.find((p:{sku:string})=>p.sku===product.sku).stock).toBe(1);
   expect(final.state.sales.length).toBe(initial.state.sales.length+1);
   expect(final.state.operations.receipts[0].payments).toContainEqual({method:'Bank transfer',amount:25});
+});
+
+test("unconfirmed signup offers recovery and preserves the plan without sending mail",async({page})=>{
+  await page.route("**/auth/v1/signup**",route=>route.fulfill({json:{id:randomUUID(),email:"confirmation@biashara-test.invalid"}}));
+  await page.route("**/auth/v1/resend**",route=>route.fulfill({json:{}}));
+  await page.goto("/signup?plan=growth");
+  await page.getByLabel("Your name").fill("Maua");
+  await page.getByLabel("Business name").fill("Maua Design");
+  await page.getByLabel("Email address").fill("confirmation@biashara-test.invalid");
+  await page.locator('input[name="password"]').fill(randomUUID()+"Aa1!");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button",{name:"Create workspace"}).click();
+  await expect(page.getByRole("heading",{name:"Check your email"})).toBeVisible();
+  const resend=page.waitForRequest(request=>request.url().includes("/auth/v1/resend"));
+  await page.getByRole("button",{name:"Resend confirmation"}).click();
+  expect(new URL((await resend).url()).searchParams.get("redirect_to")).toBe(base+"/auth/callback?plan=growth");
+  await expect(page.getByText(/new link is on its way/)).toBeVisible();
+  await page.getByRole("link",{name:"Back to sign in"}).click();
+  await expect(page).toHaveURL(base+"/login?plan=growth");
+});
+
+test("a signed-out owner returns to the requested payment settings",async({page})=>{
+  await page.goto("/dashboard/payments");
+  await expect(page).toHaveURL(/login\?next=%2Fdashboard%2Fpayments/);
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password",{exact:true}).fill(password);
+  await page.getByRole("button",{name:"Continue to workspace"}).click();
+  await expect(page.getByRole("heading",{name:"Receive payments"})).toBeVisible();
+});
+
+test("simulated provider handoff respects consent and representative review before settlement", async ({page})=>{
+  // An earlier sign-out revokes the suite’s original session. Enter through normal sign-in.
+  let status="Expired";
+  let merchantStatus="owner_identity_required";
+  let review="Pending";
+  await page.route("**/api/identity-verification",route=>route.fulfill({json:{
+    enabled:true,status,merchantStatus,legalStructure:"registered_entity"
+  }}));
+  await page.route("**/api/company-verification",route=>route.fulfill({json:{
+    enabled:true,status:"Approved",merchantStatus,kenyaRegistryPassed:true,representativeReview:review
+  }}));
+  let settlement="pending";
+  await page.route("**/api/payments/settlement",route=>route.fulfill({json:{
+    status:settlement,bankName:"Example bank",lastFour:"0001"
+  }}));
+  await page.goto("/dashboard/verification");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password",{exact:true}).fill(password);
+  await page.getByRole("button",{name:"Continue to workspace"}).click();
+  const start=page.getByRole("button",{name:"Start verification"});
+  await expect(start).toBeDisabled();
+  await page.getByRole("checkbox").check();
+  await expect(start).toBeEnabled();
+  status="In Progress";
+  await start.click();
+  await expect(page.getByRole("button",{name:"Resume verification"})).toBeVisible();
+  status="Approved";merchantStatus="company_verification_required";
+  await page.getByRole("button",{name:"Resume verification"}).click();
+  await page.getByRole("link",{name:"Verify organisation"}).click();
+  await expect(page.getByText(/reviewer will check your authority/)).toBeVisible();
+  await expect(page.getByRole("link",{name:"Set up payments"})).toHaveCount(0);
+  review="Declined";
+  await page.getByRole("button",{name:"Refresh status"}).click();
+  await expect(page.getByText(/representative review was declined/)).toBeVisible();
+  await expect(page.getByRole("link",{name:"Set up payments"})).toHaveCount(0);
+  review="Approved";merchantStatus="verified";
+  await page.getByRole("button",{name:"Refresh status"}).click();
+  await page.getByRole("link",{name:"Set up payments"}).click();
+  await expect(page.getByText(/Paystack must verify the account/)).toBeVisible();
+  settlement="connected";
+  await page.getByRole("button",{name:"Check settlement status"}).click();
+  await expect(page.getByText(/Settlement account verified/)).toBeVisible();
+});
+
+test("an expired session retains a safe verification return link", async ({page})=>{
+  await page.addInitScript(({key,value})=>localStorage.setItem(key,value),{key:storageKey,value:JSON.stringify(session)});
+  await page.route("**/api/workspace",route=>route.fulfill({status:401,json:{error:"Your session expired. Please sign in again."}}));
+  await page.goto("/dashboard/company-verification");
+  await expect(page.getByRole("link",{name:"Sign in"})).toHaveAttribute("href","/login?next=%2Fdashboard%2Fcompany-verification");
 });

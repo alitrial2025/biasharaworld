@@ -1,3 +1,4 @@
+import { merchantVerificationStatus } from "@/lib/backend/merchant-verification";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import {
@@ -68,7 +69,7 @@ export async function GET(request: Request) {
   try {
     const { workspace, flow } = await access(request);
     const db = admin();
-    const base = { flow, slug: workspace.slug };
+    const base = { flow, slug: workspace.slug, verification: await merchantVerificationStatus(workspace.businessId) };
     if (flow === "services") {
       const result = await db
         .from("customer_service_slots")

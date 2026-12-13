@@ -1834,3 +1834,14 @@ body:has(.customer-area) {
 }
 
 .profile-fields { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+
+.walkthrough > div:first-child {min-width:0}
+.industry-demo-choice {min-width:0;grid-template-columns:minmax(0,1fr);margin-top:20px;display:grid;gap:10px;justify-items:start;font-size:14px;font-weight:600}
+.industry-demo-choice select {max-width:100%;min-width:0;width:100%}
+.industry-demo-choice .btn {margin-top:8px}
+.industry-demo-count {margin-top:30px;color:var(--green);font-size:14px;font-weight:650}
+.industry-demo h3 {margin-top:8px}
+.industry-demo p {font-size:1rem;line-height:1.55;margin-bottom:24px}
+
+.walkthrough .industry-demo {padding:24px}
+.walkthrough .industry-demo .eyebrow {margin:0;line-height:1.5}

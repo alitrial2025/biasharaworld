@@ -8,6 +8,11 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import com.biashara.app.data.DemoStore
 import com.biashara.app.data.LiveBackend
 import com.biashara.app.ui.AccountScreen
+import com.biashara.app.ui.Page
+import com.biashara.app.ui.BusinessSetupGuide
+import com.biashara.app.ui.rememberIndustryCatalog
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
 import com.biashara.app.ui.BiasharaTheme
 import org.junit.Rule
 import org.junit.Test
@@ -21,6 +26,38 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AccountUiTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun tourCanPauseResumeAndOpenAnIndustryModule() {
+        var target = ""
+        val fixture = JSONObject("""{"steps":[
+          {"slug":"settings","title":"Business profile","detail":"Profile details","status":"Saved","done":true},
+          {"slug":"industry","module":"properties","title":"Add a property or unit","detail":"Add one unit","status":"Get started","done":false}
+        ]}""")
+        compose.setContent {
+            val catalog = rememberIndustryCatalog()
+            catalog.options.forEach { (key, _) ->
+                val choice = catalog.industry(key)
+                check(choice.firstTask.isNotBlank() && choice.taskDetail.isNotBlank())
+            }
+            BiasharaTheme {
+                Page {
+                    BusinessSetupGuide("property-tour", { fixture }) { slug, module -> target = "$slug/$module" }
+                }
+            }
+        }
+        compose.onNodeWithText("Take the tour").performClick()
+        compose.onNodeWithText("Next").performClick()
+        compose.onNodeWithText("Add one unit").assertExists()
+        compose.onNodeWithText("Finish later").performClick()
+        compose.onNodeWithText("Resume tour").performClick()
+        compose.onNodeWithText("Open this step").performClick()
+        compose.runOnIdle { assertEquals("industry/properties", target) }
+        compose.onNodeWithText("Resume tour").performClick()
+        compose.onNodeWithText("Finish tour").performClick()
+        compose.onNodeWithText("Replay tour").assertExists()
+        compose.onNodeWithText("Hide steps").assertExists()
+    }
 
     @Test
     fun existingShortPasswordsCanSignInAndSignupRequiresEightCharacters() {

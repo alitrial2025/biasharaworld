@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { Badge, ProductArt, SalesChart } from "@/components/ui";
 import { CTABanner, WorkspaceCTA } from "./site-shell";
+import { industries } from "@/lib/industries";
 import { faqs } from "@/lib/data";
 
 export function MiniDashboard({ large = false }: { large?: boolean }) {
@@ -196,6 +197,33 @@ const sampleAmount = (amount: number) =>
   "KES " + amount.toLocaleString("en-KE");
 
 function ProductTour() {
+  const [custom, setCustom] = useState(false);
+  const [industry, setIndustry] = useState(
+    industries.find((i) => i.id === "services") ?? industries[0],
+  );
+  const [part, setPart] = useState(0);
+  const website = industry.siteKind === "website";
+  const preview = [
+    industry.firstTask,
+    {
+      title: "Verify your business",
+      detail:
+        "Choose your legal structure and verify the owner’s identity. Registered entities also complete a company and representative review.",
+    },
+    {
+      title: website ? "Publish a business website" : "Open your online shop",
+      detail: website
+        ? "Build a public profile with your services, contact information and an enquiry or booking link."
+        : "Choose a layout and decide which products, prices and delivery options customers can see.",
+    },
+    {
+      title: website ? "Share your website" : "Set up payments",
+      detail: website
+        ? "Share your address with clients. You can publish without a basket or a payment account."
+        : "Choose M-Pesa or bank transfer details for delivered orders, or connect a verified settlement account for online checkout.",
+    },
+  ];
+
   const [selected, setSelected] = useState(tour[0]);
   const sale = selected.id === "sales";
   const [sold, setSold] = useState(false);
@@ -207,38 +235,110 @@ function ProductTour() {
           <T>INTERACTIVE DEMO</T>
         </span>
         <h2>
-          <T>Try the</T>{" "}
-          <em>
-            <T>sample shop.</T>
-          </em>
+          {custom ? (
+            <>
+              See your <em>setup.</em>
+            </>
+          ) : (
+            <>
+              <T>Try the</T>{" "}
+              <em>
+                <T>sample shop.</T>
+              </em>
+            </>
+          )}
         </h2>
         <div className="tour-options">
           {tour.map((item) => (
             <button
               key={item.id}
-              aria-pressed={item === selected}
-              onClick={() => setSelected(item)}
+              aria-pressed={!custom && item === selected}
+              onClick={() => {
+                setCustom(false);
+                setSelected(item);
+              }}
             >
               <item.icon size={17} />
               <T>{item.title}</T>
             </button>
           ))}
+          <button aria-pressed={custom} onClick={() => setCustom(true)}>
+            <Store size={17} /> My industry
+          </button>
         </div>
-        <div aria-live="polite">
-          <h3>
-            <T>{selected.headline}</T>
-          </h3>
-          <p>
-            <T>{selected.detail}</T>
-          </p>
-          <Link href={"/features#" + selected.id} className="text-link">
-            <T>Explore features</T>
-            <ArrowRight size={17} />
-          </Link>
-        </div>
+        {custom ? (
+          <div className="industry-demo-choice">
+            <label htmlFor="sample-industry">Business type</label>
+            <select
+              id="sample-industry"
+              className="input"
+              value={industry.id}
+              onChange={(event) => {
+                const choice = industries.find(
+                  (i) => i.id === event.target.value,
+                );
+                if (choice) {
+                  setIndustry(choice);
+                  setPart(0);
+                }
+              }}
+            >
+              {industries.map((i) => (
+                <option key={i.id} value={i.id}>
+                  {i.label}
+                </option>
+              ))}
+            </select>
+            <WorkspaceCTA
+              industry={industry.id}
+              signedOutHref={"/signup?industry=" + industry.id}
+              signedOutLabel="Start with this industry"
+              arrow
+            />
+          </div>
+        ) : (
+          <div aria-live="polite">
+            <h3>
+              <T>{selected.headline}</T>
+            </h3>
+            <p>
+              <T>{selected.detail}</T>
+            </p>
+            <Link href={"/features#" + selected.id} className="text-link">
+              <T>Explore features</T>
+              <ArrowRight size={17} />
+            </Link>
+          </div>
+        )}
       </div>
       <div className="tour-stage">
-        {selected.id === "money" ? (
+        {custom ? (
+          <div className="tour-sheet industry-demo" aria-live="polite">
+            <span className="eyebrow">{industry.label}</span>
+            <div className="industry-demo-count">
+              {part + 1} / {preview.length}
+            </div>
+            <h3>{preview[part].title}</h3>
+            <p>{preview[part].detail}</p>
+            <div className="button-row">
+              {part > 0 && (
+                <button
+                  className="btn btn-secondary"
+                  onClick={() => setPart(part - 1)}
+                >
+                  Back
+                </button>
+              )}
+              <button
+                className="btn btn-primary"
+                onClick={() => setPart((part + 1) % preview.length)}
+              >
+                {part === preview.length - 1 ? "Replay" : "Next step"}
+                <ArrowRight size={16} />
+              </button>
+            </div>
+          </div>
+        ) : selected.id === "money" ? (
           <div className="tour-sheet report-sheet" key="report">
             <header>
               <strong>
@@ -508,8 +608,8 @@ export function HomePage() {
           </h1>
           <p>
             <T>
-              Track sales, manage stock and see your profits in one place. Run
-              your shop from your phone or computer.
+              Manage sales, bookings and payments with tools made for your
+              industry. Run your business from your phone or computer.
             </T>
           </p>
           <div className="merchant-actions">

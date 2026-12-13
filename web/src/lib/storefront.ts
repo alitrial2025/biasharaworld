@@ -254,6 +254,9 @@ export function customerReturn(value: unknown) {
   if (
     value === "/dashboard/online-shop" ||
     value === "/dashboard/website" ||
+    value === "/dashboard/verification" ||
+    value === "/dashboard/company-verification" ||
+    value === "/dashboard/payments" ||
     value === "/dashboard/customer-access"
   )
     return value;

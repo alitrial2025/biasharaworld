@@ -27,3 +27,36 @@ test("phone visitors can switch tour examples and open the related feature", asy
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(375);
 });
+
+test("an industry walkthrough carries the selected sector through signup and login", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/#tour");
+  const demo = page.locator("#tour");
+  await demo.getByRole("button", { name: "My industry" }).click();
+  await demo.getByLabel("Business type").selectOption("education");
+  await expect(
+    demo.getByRole("heading", { name: "Add your first course" }),
+  ).toBeVisible();
+  await demo.getByRole("button", { name: "Next step" }).click();
+  await demo.getByRole("button", { name: "Next step" }).click();
+  await expect(
+    demo.getByRole("heading", { name: "Publish a business website" }),
+  ).toBeVisible();
+  await page.setViewportSize({width:360,height:1110});
+  await demo.evaluate(el=>window.scrollTo({top:el.getBoundingClientRect().top+window.scrollY-66,behavior:"instant"}));
+  await page.screenshot({
+    path: test.info().outputPath("industry-walkthrough.png"),
+  });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(360);
+  await demo.getByRole("link", { name: "Start with this industry" }).click();
+  await expect(page).toHaveURL(/signup\?industry=education$/);
+  await expect(page.locator(".selected-plan")).toContainText(
+    "Education and training",
+  );
+  await page.getByRole("link", { name: "Log in", exact: true }).click();
+  await expect(page).toHaveURL(/login\?industry=education$/);
+});

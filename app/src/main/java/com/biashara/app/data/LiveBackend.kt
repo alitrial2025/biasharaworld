@@ -74,6 +74,11 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
     var siteKind by mutableStateOf<String?>(null); private set
     private var pending:JSONObject?=null
     val hasPending: Boolean get()=pending!=null
+    val accountId: String get() = session?.optJSONObject("user")?.optString("id").orEmpty()
+    val accountIndustry: String get() = session?.optJSONObject("user")?.optJSONObject("user_metadata")
+        ?.optString("industry").orEmpty()
+    val accountBusiness: String get() = session?.optJSONObject("user")?.optJSONObject("user_metadata")
+        ?.optString("business").orEmpty()
     val accountName: String get() = session?.optJSONObject("user")?.optJSONObject("user_metadata")
         ?.optString("name").orEmpty()
     private suspend fun http(base:String,path:String,method:String="GET",body:JSONObject?=null,token:String?=null,auth:Boolean=false):JSONObject = withContext(Dispatchers.IO) {
@@ -189,6 +194,7 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
             JSONObject(result).getString("path")
         }
 
+    suspend fun setupGuide() = http(BuildConfig.API_URL, "/api/getting-started", token = token())
     suspend fun storefront(command: JSONObject? = null) =
         http(BuildConfig.API_URL, "/api/storefront", if (command == null) "GET" else "POST", command, token())
 
@@ -271,6 +277,11 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
     suspend fun signUp(email:String,password:String,name:String){
         val result=http(BuildConfig.SUPABASE_URL,"/auth/v1/signup?redirect_to=biasharaos%3A%2F%2Fauth%2Fcallback","POST",json("email" to email.trim(),"password" to password,"data" to json("name" to name.trim())),auth=true)
         if(result.has("access_token")){vault.write(result);session=result;authenticated=true;load()}else notice="Check your email to confirm your account, then sign in."
+    }
+    suspend fun resendConfirmation(email: String) {
+        http(BuildConfig.SUPABASE_URL, "/auth/v1/resend?redirect_to=biasharaos%3A%2F%2Fauth%2Fcallback", "POST",
+            json("type" to "signup", "email" to email.trim()), auth = true)
+        notice = "If your account needs confirmation, a new link is on its way."
     }
     suspend fun forgot(email:String){http(BuildConfig.SUPABASE_URL,"/auth/v1/recover?redirect_to=biasharaos%3A%2F%2Fauth%2Fcallback","POST",json("email" to email.trim()),auth=true);notice="If this account exists, a password reset link will arrive by email."}
     suspend fun resetPassword(password: String) {

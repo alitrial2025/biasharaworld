@@ -10,7 +10,7 @@ import { showtimeLabel } from "@/lib/ticket-image";
 import { useDemo } from "@/lib/store";
 import { workspaceRequest } from "@/lib/workspace-request";
 
-type AccessData = { slug: string } & (
+type AccessData = { slug: string; verification?: string } & (
   | {
       flow: "services";
       slots: Omit<ServiceSlot, "booked_by">[];
@@ -53,6 +53,7 @@ export function CustomerAccessPage() {
 }
 
 function AccessManager({ name }: { name: string }) {
+  const owner=useDemo().store.workspace?.role==="Owner";
   const [data, setData] = useState<AccessData>();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -140,6 +141,12 @@ function AccessManager({ name }: { name: string }) {
                 : "Customer access"
         }
       />
+      {data?.verification && data.verification!=="verified" && (
+        <div className="panel settings-panel">
+          <p>Verify your business before sharing new customer access links.</p>
+          {owner ? <Button href={data.verification==="company_verification_required" ? "/dashboard/company-verification" : "/dashboard/verification"}>Complete verification</Button> : <p>Ask the business owner to complete verification.</p>}
+        </div>
+      )}
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {!data && !error && <p>Loading…</p>}

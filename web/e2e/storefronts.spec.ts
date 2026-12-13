@@ -261,7 +261,18 @@ async function publishPage(
         base + "/portal/" + workspace.slug + "/services",
       );
       await page.setViewportSize({ width: 1280, height: 900 });
-      await page.goto("/dashboard/website");
+      await page.goto("/dashboard?setup=1");
+      const guide = page.getByRole("region", { name: "Business setup" });
+      await expect(
+        guide.getByRole("link", { name: /Offer appointments/ }),
+      ).toContainText("Configured");
+      await expect(
+        guide.getByRole("link", { name: /Publish your website/ }),
+      ).toContainText("Live");
+      await expect(
+        guide.getByRole("link", { name: /Verify your identity/ }),
+      ).toContainText("Verified");
+      await guide.getByRole("link", { name: /Publish your website/ }).click();
       await page.getByRole("button", { name: "Address", exact: true }).click();
       await page.getByLabel("Public page type").selectOption("shop");
       await page
@@ -570,7 +581,7 @@ async function publishPage(
       );
       await mobile.getByLabel("Email address").fill(email);
       await mobile.getByLabel("Password", { exact: true }).fill(password);
-      await mobile.getByRole("button", { name: "Return to shop" }).click();
+      await mobile.getByRole("button", { name: "Return to portal" }).click();
       await expect(mobile).toHaveURL(base + `/portal/${slug}`);
       await mobile.goto(base + "/" + username);
       await mobile.getByLabel("Quantity for Handmade gift").fill("1");

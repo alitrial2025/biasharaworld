@@ -14,7 +14,7 @@ import com.biashara.app.data.DemoStore
 import org.json.JSONObject
 
 @Composable
-fun LiveVerificationScreen(store: DemoStore, onBack: () -> Unit, company: Boolean = false, onCompany: () -> Unit = {}) {
+fun LiveVerificationScreen(store: DemoStore, onBack: () -> Unit, company: Boolean = false, open: (String, String) -> Unit, siteKind: String) {
     val backend = store.backend
     val uriHandler = LocalUriHandler.current
     var result by remember(company) { mutableStateOf<JSONObject?>(null) }
@@ -29,25 +29,40 @@ fun LiveVerificationScreen(store: DemoStore, onBack: () -> Unit, company: Boolea
     Page {
         PageTitle(title, onBack = onBack)
         AppText(if (company) "Check a registered company and your authority to act for it."
-            else "Declare your legal structure and verify your identity before publishing a shop or connecting payments.")
+            else "Confirm your legal structure and identity before publishing your public page or receiving customer payments.")
         if (backend == null || backend.role != "Owner") {
             AppText("Ask the business owner to complete verification.")
         } else {
             val current = result
             when {
                 current == null && backend.error.isBlank() -> AppText("Checking verification…")
-                current == null -> Unit
-                current.optBoolean("needsStructure") -> AppText("Declare your legal structure in Owner identity verification from More first.")
-                current.optBoolean("individual") -> AppText("Individual and sole-proprietor businesses complete owner identity verification.")
+                current == null -> PrimaryButton("Reload status", {
+                    backend.action { result = backend.identityVerification(company = company) }
+                }, enabled = !backend.busy)
+                current.optBoolean("needsStructure") || current.optBoolean("requiresOwner") || current.optBoolean("individual") -> {
+                    AppText(if (current.optBoolean("individual")) "Individual and sole-proprietor businesses complete owner identity verification."
+                        else "Confirm your legal structure and complete owner verification first.")
+                    PrimaryButton("Owner identity verification", { open("verification", "") })
+                }
+                current.optString("merchantStatus") == "verified" -> {
+                    AppText("Merchant verification passed.")
+                    val website = siteKind == "website"
+                    PrimaryButton(if (website) "Set up your website" else "Set up your shop",
+                        { open(if (website) "website" else "online-shop", "") })
+                    PrimaryButton("Set up payments", { open("payments", "") }, tone = Green)
+                }
+                !company && current.optString("merchantStatus") == "company_verification_required" -> {
+                    AppText("Your identity check passed. Next, verify the organisation and your authority to represent it.")
+                    PrimaryButton("Verify organisation", { open("company-verification", "") })
+                }
                 current.optString("merchantStatus") == "business_type_required" -> {
-                    ToolSelect("Legal structure", structures.firstOrNull { it.first == legalStructure }?.second ?: "Choose your legal structure", structures) { legalStructure = it }
+                    ToolSelect("Legal structure", legalStructure.ifBlank { "Choose your legal structure" }, structures) { legalStructure = it }
                     AppText("Choose the legal structure you trade under. Contact support if you need to change it later.")
                     PrimaryButton("Confirm legal structure", {
                         backend.action { result = backend.identityVerification("declare", legalStructure = legalStructure) }
                     }, enabled = legalStructure.isNotEmpty() && !backend.busy, tone = Green)
                 }
                 !current.optBoolean("enabled") -> AppText("$title is unavailable right now.")
-                current.optBoolean("requiresOwner") -> AppText("Complete owner identity verification from More first.")
                 current.optBoolean("needsSupport") -> AppText("Contact support to update your company verification.")
                 current.optBoolean("starting") -> {
                     AppText("Your company session is being prepared. Contact support if this status persists.")
@@ -73,16 +88,10 @@ fun LiveVerificationScreen(store: DemoStore, onBack: () -> Unit, company: Boolea
                     if (!current.isNull("next")) {
                         PrimaryButton("Continue on Didit", { uriHandler.openUri(current.getString("next")) }, tone = Green)
                     }
-                    if (status.isNotBlank()) PrimaryButton("Refresh status", {
+                    if (status.isNotBlank()) PrimaryButton(if (current.isNull("next") &&
+                        status in listOf("Not Started", "In Progress", "Awaiting User", "Resubmitted")) "Resume verification" else "Refresh status", {
                         backend.action { result = backend.identityVerification("refresh", company) }
                     }, enabled = !backend.busy, tone = Green)
-                    if (current.optString("merchantStatus") == "company_verification_required") {
-                        AppText("Your identity check passed. Complete the company and representative review to activate your shop and payments.")
-                        PrimaryButton("Kenyan company verification", onCompany, tone = Green)
-                    }
-                    if (current.optString("merchantStatus") == "verified") {
-                        AppText("Merchant verification passed. You can publish your shop and connect a settlement account.")
-                    }
                     if (company && status == "Approved" && !current.optBoolean("kenyaRegistryPassed")) {
                         AppText("The Kenyan registry check needs support review.")
                     }

@@ -29,6 +29,14 @@ With no custom button, professional services sites link to available public appo
 
 Apply `20261213090000_shop_directory.sql` before serving the new directory. Both formats require verified merchants for publication. Unpublishing or losing verification removes public access.
 
+## Owner onboarding
+
+Select **My industry** in the homepage walkthrough (`/#tour`) to preview a business type before signing up. After creating a workspace, open **View setup** on Overview in the web or Android app. On the web, owners can also go straight to `/dashboard?setup=1`. **Take the tour** explains each step and links to its screen. **Finish later** saves the current step on that browser or device for this business and industry.
+
+The checklist reads saved business activity when the owner returns to Overview or selects **Refresh progress**. Following the tour alone does not complete tasks. The first task depends on the industry. Appointments, rent receipts and ticket reservations are optional and appear only in their respective industries. The public page follows the saved website or shop choice. Delivery payments are optional for websites.
+
+Choose the legal structure before starting identity verification. Registered entities also need an organisation check and approval of the owner's authority to represent the business. Owners can work on their public page while waiting for review. Saved direct payment methods take priority over online checkout, which requires a verified settlement account. Confirm direct transfers in the receiving account before marking an order paid.
+
 ## Release acceptance
 
 Apply the customer access migration to staging with the web and Android changes. Test customer email confirmation, the first booking under concurrent requests, a receipt shared to a different account, and both free and paid ticket flows on a phone. For paid tickets, verify the payment reference at the desk before issuing the barcode. Check access when merchant verification expires and confirm that previously issued records remain readable by the entitled account.

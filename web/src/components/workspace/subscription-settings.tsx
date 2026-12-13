@@ -57,6 +57,7 @@ export function SubscriptionSettings({ owner, preferred }: { owner: boolean; pre
 
   return (
     <>
+      {owner && <Link className="text-link" href="/dashboard?setup=1">Continue business setup</Link>}
       <div className="panel-heading"><div>
         <h2><T>Plan & billing</T></h2>
         <p><T>Plans are shared across business types.</T></p>

@@ -276,8 +276,8 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
                                     onFinance = { navigate(Screen.FINANCIAL_OVERVIEW) })
                             } else ReportsScreen(store, back)
                             Screen.EXPENSES -> LiveExpensesScreen(store, back)
-                            Screen.VERIFICATION -> LiveVerificationScreen(store, back, onCompany = { navigate(Screen.COMPANY_VERIFICATION) })
-                            Screen.COMPANY_VERIFICATION -> LiveVerificationScreen(store, back, company = true)
+                            Screen.VERIFICATION -> LiveVerificationScreen(store, back, open = openWorkspace, siteKind = industry.siteKind)
+                            Screen.COMPANY_VERIFICATION -> LiveVerificationScreen(store, back, company = true, open = openWorkspace, siteKind = industry.siteKind)
                             Screen.PAYMENT_SETTINGS -> LivePaymentSettingsScreen(store, back) { company ->
                                 navigate(if (company) Screen.COMPANY_VERIFICATION else Screen.VERIFICATION)
                             }
@@ -289,8 +289,12 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
                                 val publicPage: (() -> Unit)? = if (industry.id == "services") ({ navigate(Screen.CUSTOMER_ACCESS) }) else null
                                 LiveServiceBookingsScreen(store, back, bookingsToday, publicPage)
                             }
-                            Screen.CUSTOMER_ACCESS -> LiveCustomerAccessScreen(store, industry.id, back)
-                            Screen.SHOP_SETUP -> LiveShopSetupScreen(store, back, industry.siteKind) { openTool("deliveries") }
+                            Screen.CUSTOMER_ACCESS -> LiveCustomerAccessScreen(store, industry.id, back) { company ->
+                                navigate(if (company) Screen.COMPANY_VERIFICATION else Screen.VERIFICATION)
+                            }
+                            Screen.SHOP_SETUP -> LiveShopSetupScreen(store, back, industry.siteKind, verify = { company ->
+                                navigate(if (company) Screen.COMPANY_VERIFICATION else Screen.VERIFICATION)
+                            }) { openTool("deliveries") }
                             Screen.CUSTOMER_SERVICE -> LiveCustomerServiceScreen(store, back)
                             Screen.FINANCIAL_OVERVIEW -> LiveFinancialOverviewScreen(store, back) { navigate(Screen.SETTLEMENT_RECONCILIATION) }
                             Screen.ASSISTANT -> AssistantScreen(store, back, catalog.dailyActions(industry, role).orEmpty(), openWorkspace, industry.id, role)

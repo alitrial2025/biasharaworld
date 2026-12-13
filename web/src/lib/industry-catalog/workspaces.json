@@ -1,6 +1,7 @@
 [
   {
     "id": "retail",
+    "firstTask": {"slug": "inventory", "module": "", "title": "Add your first product", "detail": "Enter the selling price and opening stock so your first sale updates inventory."},
     "siteKind": "shop",
     "label": "Retail and kiosks",
     "tools": ["sales", "inventory", "customers"],
@@ -9,6 +10,7 @@
   },
   {
     "id": "supermarket",
+    "firstTask": {"slug": "inventory", "module": "", "title": "Add a product and barcode", "detail": "Set the selling price, opening quantity and reorder level before opening the register."},
     "siteKind": "shop",
     "label": "Supermarkets",
     "tools": ["sales", "inventory", "customers", "orders"],
@@ -17,6 +19,7 @@
   },
   {
     "id": "wholesale",
+    "firstTask": {"slug": "inventory", "module": "", "title": "Add a wholesale item", "detail": "Record the pack size, unit cost and quantity you have available for orders."},
     "siteKind": "shop",
     "label": "Wholesale and distribution",
     "tools": ["orders", "inventory", "supplier-network"],
@@ -25,6 +28,7 @@
   },
   {
     "id": "online",
+    "firstTask": {"slug": "inventory", "module": "", "title": "Add a product to sell", "detail": "Save a product with its price and available quantity before choosing your public catalogue."},
     "siteKind": "shop",
     "label": "E-commerce",
     "tools": ["online-shop", "deliveries", "inventory"],
@@ -33,6 +37,7 @@
   },
   {
     "id": "services",
+    "firstTask": {"slug": "bookings", "module": "", "title": "Set up your first service", "detail": "Set a price and duration. Then add available times in Customer access so clients can book."},
     "siteKind": "website",
     "label": "Professional services",
     "tools": ["bookings", "customers"],
@@ -41,6 +46,7 @@
   },
   {
     "id": "insurance",
+    "firstTask": {"slug": "industry", "module": "policies", "title": "Record your first policy", "detail": "Enter the policy period and premium to track cover and upcoming renewals."},
     "siteKind": "website",
     "label": "Insurance",
     "tools": [],
@@ -180,6 +186,7 @@
   },
   {
     "id": "real-estate",
+    "firstTask": {"slug": "industry", "module": "properties", "title": "Add a property or unit", "detail": "Start with one unit, then link its tenant and lease before recording rent."},
     "siteKind": "website",
     "label": "Real estate and property management",
     "tools": [],
@@ -328,6 +335,7 @@
   },
   {
     "id": "entertainment",
+    "firstTask": {"slug": "industry", "module": "events", "title": "Create an event or film", "detail": "Add a showtime and seats before sharing a ticket link in Customer access."},
     "siteKind": "website",
     "label": "Concerts, cinemas and events",
     "tools": [],
@@ -468,6 +476,7 @@
   },
   {
     "id": "finance",
+    "firstTask": {"slug": "industry", "module": "account-requests", "title": "Log an account request", "detail": "Record the application reference and review deadline. Decisions need a separate authorized reviewer."},
     "siteKind": "website",
     "label": "Banks and SACCOs",
     "tools": [],
@@ -582,6 +591,7 @@
   },
   {
     "id": "restaurant",
+    "firstTask": {"slug": "industry", "module": "tables", "title": "Set up your first table", "detail": "Add a table and its capacity before seating guests or opening a kitchen ticket."},
     "siteKind": "shop",
     "label": "Restaurants and catering",
     "tools": ["sales", "inventory"],
@@ -681,6 +691,7 @@
   },
   {
     "id": "hospitality",
+    "firstTask": {"slug": "industry", "module": "rooms", "title": "Add your first room", "detail": "Record the room details and nightly rate before taking a reservation."},
     "siteKind": "website",
     "label": "Hotels and guesthouses",
     "tools": [],
@@ -768,6 +779,7 @@
   },
   {
     "id": "manufacturing",
+    "firstTask": {"slug": "industry", "module": "batches", "title": "Create a production order", "detail": "Record the planned output. Link materials to the order before recording production."},
     "siteKind": "website",
     "label": "Manufacturing",
     "tools": ["inventory", "orders"],
@@ -948,6 +960,7 @@
   },
   {
     "id": "logistics",
+    "firstTask": {"slug": "industry", "module": "drivers", "title": "Register your first driver", "detail": "Add a driver before assigning a dispatch job and tracking delivery."},
     "siteKind": "website",
     "label": "Transport and logistics",
     "tools": ["expenses"],
@@ -1058,6 +1071,7 @@
   },
   {
     "id": "construction",
+    "firstTask": {"slug": "industry", "module": "projects", "title": "Create your first project", "detail": "Set a project budget before opening work orders and reviewing cost changes."},
     "siteKind": "website",
     "label": "Construction and trades",
     "tools": ["orders", "expenses"],
@@ -1242,6 +1256,7 @@
   },
   {
     "id": "agriculture",
+    "firstTask": {"slug": "industry", "module": "growing", "title": "Start a growing cycle", "detail": "Record the crop and growing period to connect farm inputs with harvests."},
     "siteKind": "website",
     "label": "Agriculture and farming",
     "tools": ["inventory", "orders"],
@@ -1383,6 +1398,7 @@
   },
   {
     "id": "education",
+    "firstTask": {"slug": "industry", "module": "courses", "title": "Add your first course", "detail": "Set up a course before enrolling learners and scheduling classes."},
     "siteKind": "website",
     "label": "Education and training",
     "tools": ["customers"],
@@ -1532,6 +1548,7 @@
   },
   {
     "id": "healthcare",
+    "firstTask": {"slug": "industry", "module": "appointments", "title": "Schedule an appointment", "detail": "Use an administrative reference. Keep clinical notes and diagnoses out of this workspace."},
     "siteKind": "website",
     "label": "Healthcare administration",
     "tools": ["bookings", "customers"],
@@ -1628,6 +1645,7 @@
   },
   {
     "id": "nonprofit",
+    "firstTask": {"slug": "industry", "module": "programmes", "title": "Set up a programme", "detail": "Start with a programme so you can link donations and track restricted funds."},
     "siteKind": "website",
     "label": "Nonprofits and community groups",
     "tools": ["expenses"],
@@ -1789,6 +1807,7 @@
   },
   {
     "id": "general",
+    "firstTask": {"slug": "customers", "module": "", "title": "Add your first customer", "detail": "Save the customer details you need for repeat work and follow-up."},
     "siteKind": "website",
     "label": "Other businesses",
     "tools": ["bookings", "customers"],

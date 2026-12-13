@@ -6,6 +6,7 @@ import {
   workspaceCanUse,
   workspaceDirectory,
 } from "../src/lib/industries";
+import { guideSteps } from "../src/lib/getting-started";
 import { dailyActions } from "../src/lib/workspace-activity";
 
 test("all business types have usable shortcuts for every team role", () => {
@@ -98,4 +99,42 @@ test("owner shortcuts follow the saved format without changing industry defaults
   expect(workspaceCanUse("online-shop", shop, "Owner")).toBe(true);
   expect(workspaceCanUse("website", shop, "Owner")).toBe(false);
   expect(industryFor("services").siteKind).toBe("website");
+});
+
+test("every industry has a reachable first task and legal structure controls company review", () => {
+  for (const industry of industries) {
+    const { module, slug } = industry.firstTask;
+    expect(workspaceCanUse(slug, industry, "Owner"), industry.id).toBe(true);
+    if (module) expect(industry.modules.map((m) => m.id)).toContain(module);
+    else expect(["customers", "bookings", "inventory"]).toContain(slug);
+    const base = {
+      firstRecord: false,
+      structure: "registered_entity",
+      verification: "company_verification_required",
+      review: "In review",
+      pageLive: false,
+      draft: true,
+      payment: "direct",
+    } as const;
+    const steps = guideSteps(industry, base);
+    expect(steps.find((s) => s.slug === "company-verification")?.status).toBe(
+      "In review",
+    );
+    expect(steps.find((s) => s.slug === "verification")?.done).toBe(true);
+    expect(steps.find((s) => s.slug === "payments")?.done).toBe(false);
+    expect(steps.find((s) => s.slug === "payments")?.optional).toBe(
+      industry.siteKind === "website",
+    );
+    const verified = guideSteps(industry, {
+      ...base,
+      verification: "verified",
+      structure: "individual",
+      payment: "connected",
+      pageLive: true,
+      firstRecord: true,
+      customerAccess: true,
+    });
+    expect(verified.some((s) => s.slug === "company-verification")).toBe(false);
+    expect(verified.every((s) => s.done)).toBe(true);
+  }
 });

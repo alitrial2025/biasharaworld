@@ -1,5 +1,7 @@
 "use client";
 
+import { customerReturn } from "@/lib/storefront";
+import { SetupGuide } from "./setup-guide";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -150,6 +152,7 @@ export function IndustryHome() {
           <p>{state.profile.business}</p>
         </div>
       </div>
+      {role === "Owner" && store.workspace && <SetupGuide key={store.workspace.businessId+industry.id} businessId={store.workspace.businessId} industry={industry.id}/>}
       {actions ? (
         <section className="commerce-home" aria-labelledby="daily-work">
           <div className="commerce-home-heading">
@@ -328,11 +331,13 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
   }, []);
+  const returnTo = customerReturn(pathname);
+  const suffix = returnTo ? "?next=" + encodeURIComponent(returnTo) : "";
   useEffect(() => {
     if (!store.ready) return;
-    if (!store.authenticated) router.replace("/login");
-    else if (!store.workspace && !store.error) router.replace("/onboarding");
-  }, [store.ready, store.authenticated, store.workspace, store.error, router]);
+    if (!store.authenticated) router.replace("/login"+suffix);
+    else if (!store.workspace && !store.error) router.replace("/onboarding"+suffix);
+  }, [store.ready, store.authenticated, store.workspace, store.error, router,suffix]);
   if (!store.ready || !store.authenticated || !store.workspace) {
     return (
       <main id="main-content" className="container section">
@@ -348,7 +353,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             <Button onClick={() => void store.hydrate()}>
               Retry connection
             </Button>
-            <Button href="/login">Sign in</Button>
+            <Button href={"/login"+suffix}>Sign in</Button>
           </>
         )}
       </main>

@@ -792,6 +792,7 @@ export function SettingsPage({ billing, preferred }: { billing?: boolean; prefer
         description="Manage your business profile and workspace preferences."
       />
       <div className="settings-extra-links">
+        {store.workspace?.role === "Owner" && <Link className="text-link" href="/dashboard?setup=1"><T>Business setup and tour</T></Link>}
         {store.workspace && ["Owner", "Manager"].includes(store.workspace.role) && (
           <>
             <Link className="text-link" href="/dashboard/imports">Import business records</Link>

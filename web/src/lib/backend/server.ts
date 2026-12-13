@@ -37,7 +37,7 @@ export async function loadBusiness(user:User, withPageKind = false) {
  ]);
  if(record.error||workspace.error||business.error||page?.error) throw new ApiError('Could not load business records. Please retry.',503);
  // Older storefronts predate the kind field and always represent shops.
- const siteKind = page?.data ? (page.data.kind === 'website' ? 'website' : 'shop') : undefined;
+ const siteKind: 'website'|'shop'|undefined = page?.data ? (page.data.kind === 'website' ? 'website' : 'shop') : undefined;
  return {siteKind,businessId:membership.business_id,role:membership.role,slug:business.data.slug,revision:record.data.revision,updatedAt:record.data.updated_at,state:mergeState(record.data.state as DemoState,workspace.data?.state ?? {})};
 }
 export async function ensureBusiness(user:User,profile:Record<string,string>) {

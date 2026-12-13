@@ -31,6 +31,11 @@ fun LivePaymentSettingsScreen(store: DemoStore, onBack: () -> Unit, onVerify: (c
         if (backend == null || backend.role != "Owner") {
             AppText("Ask the business owner to manage payment methods.")
         } else {
+            val verification = settlement?.optString("verification").orEmpty()
+            if (verification.isNotBlank() && verification != "verified") {
+                AppText("You can save direct methods now. Verify your business before customers can use them.")
+                PrimaryButton("Complete verification", { onVerify(verification == "company_verification_required") }, tone = Green)
+            }
             DirectPaymentSettings(backend)
             AppText("Online checkout", style = MaterialTheme.typography.titleLarge)
             AppText("Connect a Kenyan bank account for settlement from card and M-Pesa payments.")
@@ -41,8 +46,6 @@ fun LivePaymentSettingsScreen(store: DemoStore, onBack: () -> Unit, onVerify: (c
                 "unavailable" -> AppText("Online payment setup is unavailable.")
                 "verification_required" -> {
                     AppText("Complete merchant verification to connect a settlement account.")
-                    val company = settlement?.optString("verification") == "company_verification_required"
-                    PrimaryButton("Complete verification", { onVerify(company) }, tone = Green)
                 }
                 "unconnected" -> {
                     val banks = settlement?.records("banks").orEmpty().map { it.getString("code") to it.getString("name") }

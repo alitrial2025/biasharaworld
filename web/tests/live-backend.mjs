@@ -64,6 +64,15 @@ try{
  const staff=(await req(c)).body.workspace;check('Verified invited email joins the correct business',()=>{assert.equal(staff.businessId,w.businessId);assert.equal(staff.role,'Cashier')});
  r=await command(c,staff,{type:'addProduct',product:{name:'Forbidden',size:'',sku:'NO',category:'Food',price:1,cost:0,stock:0,reorder:1,art:0}});check('Cashier cannot edit inventory',()=>assert.equal(r.status,400));
  w=(await req(a)).body.workspace;
+ const guidePath='/api/getting-started';
+ const staffGuide=await req(c,null,guidePath);
+ const ownerGuide=await req(a,null,guidePath);
+ const otherGuide=await req(b,null,guidePath);
+ check('Only owners see setup and each guide reads its own inventory',()=>{
+  assert.equal(staffGuide.status,403);
+  assert.equal(ownerGuide.body.steps.find(step=>step.slug==='inventory').done,true);
+  assert.equal(otherGuide.body.steps.find(step=>step.slug==='inventory').done,false);
+ });
  const ownerVerification=await req(a,null,'/api/identity-verification');
  const staffVerification=await req(c,null,'/api/identity-verification');
  const fabricated=await req(a,{action:'refresh',status:'Approved'},'/api/identity-verification');
@@ -98,6 +107,12 @@ try{
  assert.equal(companyDeclaration.status,200);
  const companyOwnerApproval=await admin.from('business_identity_verifications').insert({business_id:otherWorkspace.businessId,owner_id:b.id,workflow_id:randomUUID(),session_id:randomUUID(),status:'Approved',checked_at:new Date().toISOString()});
  assert.equal(companyOwnerApproval.error,null);
+ const registeredGuide=await req(b,null,guidePath);
+ check('A registered entity needs a separate company review after owner verification',()=>{
+  assert.equal(registeredGuide.body.steps.find(step=>step.slug==='verification').done,true);
+  assert.equal(registeredGuide.body.steps.find(step=>step.slug==='company-verification').done,false);
+  assert.equal(registeredGuide.body.steps.find(step=>step.slug==='payments').done,false);
+ });
  const companyStatus=await req(b,null,'/api/identity-verification');
  const companySettlement=await admin.from('merchant_payment_accounts').insert({business_id:otherWorkspace.businessId,owner_id:b.id,bank_name:'Fixture',account_last_four:'0001'});
  const companyPublish=await command(b,otherWorkspace,{type:'shop',published:true});
