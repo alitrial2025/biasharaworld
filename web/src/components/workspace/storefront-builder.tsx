@@ -4,6 +4,11 @@ import Link from "next/link";
 import { Copy, ArrowRight, ExternalLink, Globe, Check } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Badge, Button, Field, SelectField } from "@/components/ui";
+import {
+  BusinessWebsite,
+  websiteTemplates,
+} from "@/components/business-website";
+import { industryFor } from "@/lib/industries";
 import { StorefrontDesign } from "@/components/public-shop";
 import { available, cash } from "@/lib/operations";
 import { supabase } from "@/lib/supabase";
@@ -27,7 +32,7 @@ type Setup = StorefrontRecord & {
   verification: string;
   legacySlug: string;
 };
-const steps = [
+const shopSteps = [
   "Username",
   "Design",
   "Brand and story",
@@ -41,6 +46,20 @@ export function StorefrontBuilder() {
   const owner = store.workspace?.role === "Owner";
   const [setup, setSetup] = useState<Setup>();
   const [draft, setDraft] = useState<StorefrontDraft>();
+  const website =
+    (draft?.kind ??
+      (draft ? "shop" : industryFor(state.profile.type).siteKind)) ===
+    "website";
+  const steps = website
+    ? [
+        "Address",
+        "Design",
+        "Brand and story",
+        "Services and links",
+        "Contact",
+        "Preview and publish",
+      ]
+    : shopSteps;
   const [name, setName] = useState("");
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");
@@ -216,8 +235,12 @@ export function StorefrontBuilder() {
       accept({ ...saved, ...result });
       setNotice(
         action === "publish"
-          ? "Your shop is live."
-          : "Your shop is hidden. Your draft and orders are saved.",
+          ? website
+            ? "Your website is live."
+            : "Your shop is live."
+          : website
+            ? "Your website is hidden. Your draft is saved."
+            : "Your shop is hidden. Your draft and orders are saved.",
       );
       await store.hydrate();
     });
@@ -276,22 +299,25 @@ export function StorefrontBuilder() {
     <div className="shop-builder">
       <div className="page-heading">
         <div>
-          <h1>Shop builder</h1>
+          <h1>{website ? "Website builder" : "Shop builder"}</h1>
           <p>
-            Build a website for your business and manage its orders from this
-            workspace.
+            {website
+              ? "Give your business a home on the web. Share your work, services and contact details."
+              : "Build a storefront for your business and manage its orders from this workspace."}
           </p>
         </div>
         {live && (
           <div className="button-row">
             <Button href={draftPath} variant="secondary" icon={ExternalLink}>
-              View live shop
+              {setup?.live?.kind === "website"
+                ? "View live website"
+                : "View live shop"}
             </Button>
           </div>
         )}
       </div>
       {!owner && (
-        <p>Only the business owner can set up and publish the shop.</p>
+        <p>Only the business owner can set up and publish this page.</p>
       )}
       {error && (
         <div role="alert" className="operation-error">
@@ -313,7 +339,7 @@ export function StorefrontBuilder() {
           {notice}
         </p>
       )}
-      {owner && !draft && !error && <p role="status">Loading shop setup…</p>}
+      {owner && !draft && !error && <p role="status">Loading setup…</p>}
       {owner && setup && draft && (
         <>
           <div className="shop-builder-status">
@@ -336,12 +362,15 @@ export function StorefrontBuilder() {
                     await navigator.clipboard.writeText(
                       location.origin + publicPath,
                     );
-                    setNotice("Shop link copied.");
+                    setNotice("Link copied.");
                   })
                 }
               >
                 Copy link
               </Button>
+            )}
+            {setup.live && setup.live.kind !== "website" && publicPath && (
+              <Link href={`/shops?q=@${setup.username}`}>View in Shops</Link>
             )}
             {!setup.live && setup.published && (
               <>
@@ -364,7 +393,10 @@ export function StorefrontBuilder() {
               </>
             )}
           </div>
-          <nav className="shop-builder-steps" aria-label="Shop setup">
+          <nav
+            className="shop-builder-steps"
+            aria-label={website ? "Website setup" : "Shop setup"}
+          >
             {steps.map((label, index) => (
               <button
                 key={label}
@@ -390,12 +422,36 @@ export function StorefrontBuilder() {
             <h2>{steps[step]}</h2>
             {step === 0 && (
               <>
+                <SelectField
+                  label="Public page type"
+                  value={website ? "website" : "shop"}
+                  onChange={(kind) =>
+                    setDraft({
+                      ...draft,
+                      kind: kind === "website" ? "website" : "shop",
+                      catalog: "off",
+                      products: [],
+                    })
+                  }
+                >
+                  <option value="website">Business website</option>
+                  <option value="shop">Online shop</option>
+                </SelectField>
                 <p>
-                  This username becomes your public website address. It stays
-                  with the shop once you publish.
+                  {website
+                    ? "Your website has its own public link, with no basket or listing in Shops."
+                    : "Your shop appears in Shops when published. Choose what to sell on the Catalogue step."}{" "}
+                  This username becomes your public address.
                 </p>
+                {setup.live &&
+                  (setup.live.kind ?? "shop") !== (draft.kind ?? "shop") && (
+                    <p role="status">
+                      Publishing replaces your current page at the same address.
+                      Your existing page stays live while you edit.
+                    </p>
+                  )}
                 <Field
-                  label="Shop username"
+                  label={website ? "Website username" : "Shop username"}
                   value={name}
                   onChange={(event) => {
                     setName(event.target.value.toLowerCase());
@@ -404,11 +460,11 @@ export function StorefrontBuilder() {
                   maxLength={40}
                   required
                   readOnly={Boolean(setup.live)}
-                  placeholder="feeton-collections"
+                  placeholder={website ? "your-business" : "feeton-collections"}
                 />
                 {name && (
                   <p className="shop-url-preview">
-                    biasharaworld.vercel.app/{name.trim()}
+                    {window.location.host}/{name.trim()}
                   </p>
                 )}
                 {!setup.live && (
@@ -441,28 +497,30 @@ export function StorefrontBuilder() {
               <>
                 <fieldset className="shop-template-list">
                   <legend>Choose a layout</legend>
-                  {storefrontTemplates.map((template) => (
-                    <label key={template.id}>
-                      <input
-                        type="radio"
-                        name="template"
-                        value={template.id}
-                        checked={draft.template === template.id}
-                        onChange={() => update("template", template.id)}
-                      />
-                      <span
-                        className={`shop-template-example shop-template-${template.id}`}
-                        aria-hidden="true"
-                      >
-                        <i />
-                        <i />
-                        <i />
-                        <i />
-                      </span>
-                      <strong>{template.label}</strong>
-                      <small>{template.description}</small>
-                    </label>
-                  ))}
+                  {(website ? websiteTemplates : storefrontTemplates).map(
+                    (template) => (
+                      <label key={template.id}>
+                        <input
+                          type="radio"
+                          name="template"
+                          value={template.id}
+                          checked={draft.template === template.id}
+                          onChange={() => update("template", template.id)}
+                        />
+                        <span
+                          className={`shop-template-example shop-template-${template.id}`}
+                          aria-hidden="true"
+                        >
+                          <i />
+                          <i />
+                          <i />
+                          <i />
+                        </span>
+                        <strong>{template.label}</strong>
+                        <small>{template.description}</small>
+                      </label>
+                    ),
+                  )}
                 </fieldset>
                 <SelectField
                   label="Colour palette"
@@ -482,7 +540,7 @@ export function StorefrontBuilder() {
             {step === 2 && (
               <div className="shop-builder-fields">
                 <Field
-                  label="Public shop name"
+                  label={website ? "Public business name" : "Public shop name"}
                   value={draft.name}
                   required
                   maxLength={100}
@@ -528,7 +586,58 @@ export function StorefrontBuilder() {
                 />
               </div>
             )}
-            {step === 3 && (
+            {step === 3 && website && (
+              <div className="shop-builder-fields">
+                <p className="shop-builder-full">
+                  Add an optional button for bookings, enquiries, applications
+                  or another public page.{" "}
+                  {["services", "entertainment"].includes(
+                    industryFor(state.profile.type).id,
+                  ) ? (
+                    <>
+                      Leave both fields empty to show a booking or ticket button
+                      when there is availability in{" "}
+                      <Link href="/dashboard/customer-access">
+                        Customer access
+                      </Link>
+                      . Otherwise visitors will see your contact details.
+                    </>
+                  ) : (
+                    "Leave both fields empty to send visitors to your contact details."
+                  )}
+                </p>
+                <Field
+                  label="Button label"
+                  value={draft.actionLabel ?? ""}
+                  maxLength={48}
+                  placeholder="Book a consultation"
+                  onChange={(e) => update("actionLabel", e.target.value)}
+                />
+                <Field
+                  label="Button link (HTTPS)"
+                  type="url"
+                  value={draft.actionUrl ?? ""}
+                  maxLength={2048}
+                  placeholder="https://"
+                  onChange={(e) => update("actionUrl", e.target.value)}
+                />
+                <label className="shop-builder-full">
+                  <input
+                    type="checkbox"
+                    checked={draft.showServices}
+                    onChange={(e) => update("showServices", e.target.checked)}
+                  />{" "}
+                  Show active services and prices
+                </label>
+                {draft.showServices && (
+                  <p className="shop-builder-full">
+                    {preview.services?.length || 0} public services.{" "}
+                    <Link href="/dashboard/bookings">Manage services</Link>
+                  </p>
+                )}
+              </div>
+            )}
+            {step === 3 && !website && (
               <>
                 <SelectField
                   label="Public product catalogue"
@@ -648,7 +757,15 @@ export function StorefrontBuilder() {
             )}
             {step === 4 && (
               <div className="shop-builder-fields">
-                {draft.catalog !== "off" && (
+                {website && (
+                  <Field
+                    label="Public location"
+                    value={draft.location ?? ""}
+                    maxLength={180}
+                    onChange={(e) => update("location", e.target.value)}
+                  />
+                )}
+                {!website && draft.catalog !== "off" && (
                   <>
                     <SelectField
                       label="Fulfilment branch"
@@ -726,8 +843,14 @@ export function StorefrontBuilder() {
                   onChange={(event) => update("hours", event.target.value)}
                 />
                 <p className="shop-builder-full">
-                  Use the contact details you want customers to see. Orders go
-                  to <Link href="/dashboard/deliveries">Deliveries</Link>.
+                  Use the contact details you want visitors to see.
+                  {!website && (
+                    <>
+                      {" "}
+                      Orders go to{" "}
+                      <Link href="/dashboard/deliveries">Deliveries</Link>.
+                    </>
+                  )}
                 </p>
               </div>
             )}
@@ -738,15 +861,28 @@ export function StorefrontBuilder() {
                   aria-label="Publication checklist"
                 >
                   <h3>Publication checklist</h3>
+                  {website ? (
+                    <p>
+                      Publishing makes this website available at your public
+                      address. It stays out of the Shops directory.
+                    </p>
+                  ) : (
+                    <p>
+                      Publishing makes this storefront and its public catalogue
+                      searchable in <Link href="/shops">Shops</Link>.
+                    </p>
+                  )}
                   <ul>
                     <li>
-                      <span>Shop details</span>
+                      <span>
+                        {website ? "Website details" : "Shop details"}
+                      </span>
                       <strong>
                         {draftIssues.length ? "Needs attention" : "Ready"}
                       </strong>
                     </li>
                     <li>
-                      <span>Store preview</span>
+                      <span>Page preview</span>
                       <strong>
                         {previewReady ? "Ready" : "Choose a design and name"}
                       </strong>
@@ -807,12 +943,20 @@ export function StorefrontBuilder() {
                     </button>
                   </p>
                 )}
-                <StorefrontDesign
-                  design={draft}
-                  key={draft.template}
-                  shop={preview}
-                  preview
-                />
+                {website ? (
+                  <BusinessWebsite
+                    design={draft}
+                    services={preview.services}
+                    preview
+                  />
+                ) : (
+                  <StorefrontDesign
+                    design={draft}
+                    key={draft.template}
+                    shop={preview}
+                    preview
+                  />
+                )}
               </>
             )}
             <div className="button-row">
@@ -849,7 +993,11 @@ export function StorefrontBuilder() {
                     }
                     onClick={() => publish("publish")}
                   >
-                    {live ? "Publish updates" : "Publish shop"}
+                    {live
+                      ? "Publish updates"
+                      : website
+                        ? "Publish website"
+                        : "Publish shop"}
                   </Button>
                   {setup.published && (
                     <Button
@@ -857,7 +1005,9 @@ export function StorefrontBuilder() {
                       disabled={busy}
                       onClick={() => publish("unpublish")}
                     >
-                      Unpublish shop
+                      {setup.live?.kind === "website"
+                        ? "Unpublish website"
+                        : "Unpublish shop"}
                     </Button>
                   )}
                 </>

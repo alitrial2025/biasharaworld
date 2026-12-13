@@ -35,6 +35,7 @@
   ],
   ["payments", "Online payments", "Paystack bank settlement"],
   ["settlements", "Settlement reconciliation", "bank statement CSV matching"],
+  ["website", "Website builder", "public site profile services contact address username"],
   ["online-shop", "Shop builder", "online shop storefront ecommerce website username"],
   ["customer-portal", "Customer portal", "orders account"],
   ["deliveries", "Deliveries", "shipping fulfilment dispatch"],

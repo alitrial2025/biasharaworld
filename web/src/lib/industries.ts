@@ -21,6 +21,7 @@ export type IndustryModule = {
   ownerOnly?: string[];
 };
 export type Industry = {
+  siteKind: "website" | "shop";
   id: string;
   label: string;
   tools: string[];
@@ -71,7 +72,9 @@ export function workspaceCanUse(
   industry: Industry,
   role: string,
 ) {
-  if (["online-shop", "payments", "verification", "company-verification"].includes(slug))
+  if (slug === "website" || slug === "online-shop")
+    return role === "Owner" && (slug === "website") === (industry.siteKind === "website");
+  if (["payments", "verification", "company-verification"].includes(slug))
     return role === "Owner";
   if (["bookings", "customer-service", "industries", "financial-overview", "supplier-network",
        "payment-activity", "settlements", "imports", "team"].includes(slug))

@@ -1,6 +1,7 @@
 [
   {
     "id": "retail",
+    "siteKind": "shop",
     "label": "Retail and kiosks",
     "tools": ["sales", "inventory", "customers"],
     "modules": [],
@@ -8,6 +9,7 @@
   },
   {
     "id": "supermarket",
+    "siteKind": "shop",
     "label": "Supermarkets",
     "tools": ["sales", "inventory", "customers", "orders"],
     "modules": [],
@@ -15,6 +17,7 @@
   },
   {
     "id": "wholesale",
+    "siteKind": "shop",
     "label": "Wholesale and distribution",
     "tools": ["orders", "inventory", "supplier-network"],
     "modules": [],
@@ -22,6 +25,7 @@
   },
   {
     "id": "online",
+    "siteKind": "shop",
     "label": "E-commerce",
     "tools": ["online-shop", "deliveries", "inventory"],
     "modules": [],
@@ -29,6 +33,7 @@
   },
   {
     "id": "services",
+    "siteKind": "website",
     "label": "Professional services",
     "tools": ["bookings", "customers"],
     "modules": [],
@@ -36,6 +41,7 @@
   },
   {
     "id": "insurance",
+    "siteKind": "website",
     "label": "Insurance",
     "tools": [],
     "modules": [
@@ -174,6 +180,7 @@
   },
   {
     "id": "real-estate",
+    "siteKind": "website",
     "label": "Real estate and property management",
     "tools": [],
     "modules": [
@@ -321,6 +328,7 @@
   },
   {
     "id": "entertainment",
+    "siteKind": "website",
     "label": "Concerts, cinemas and events",
     "tools": [],
     "modules": [
@@ -460,6 +468,7 @@
   },
   {
     "id": "finance",
+    "siteKind": "website",
     "label": "Banks and SACCOs",
     "tools": [],
     "modules": [
@@ -573,6 +582,7 @@
   },
   {
     "id": "restaurant",
+    "siteKind": "shop",
     "label": "Restaurants and catering",
     "tools": ["sales", "inventory"],
     "modules": [
@@ -671,6 +681,7 @@
   },
   {
     "id": "hospitality",
+    "siteKind": "website",
     "label": "Hotels and guesthouses",
     "tools": [],
     "modules": [
@@ -757,6 +768,7 @@
   },
   {
     "id": "manufacturing",
+    "siteKind": "website",
     "label": "Manufacturing",
     "tools": ["inventory", "orders"],
     "modules": [
@@ -936,6 +948,7 @@
   },
   {
     "id": "logistics",
+    "siteKind": "website",
     "label": "Transport and logistics",
     "tools": ["expenses"],
     "modules": [
@@ -1045,6 +1058,7 @@
   },
   {
     "id": "construction",
+    "siteKind": "website",
     "label": "Construction and trades",
     "tools": ["orders", "expenses"],
     "modules": [
@@ -1228,6 +1242,7 @@
   },
   {
     "id": "agriculture",
+    "siteKind": "website",
     "label": "Agriculture and farming",
     "tools": ["inventory", "orders"],
     "modules": [
@@ -1368,6 +1383,7 @@
   },
   {
     "id": "education",
+    "siteKind": "website",
     "label": "Education and training",
     "tools": ["customers"],
     "modules": [
@@ -1516,6 +1532,7 @@
   },
   {
     "id": "healthcare",
+    "siteKind": "website",
     "label": "Healthcare administration",
     "tools": ["bookings", "customers"],
     "modules": [
@@ -1611,6 +1628,7 @@
   },
   {
     "id": "nonprofit",
+    "siteKind": "website",
     "label": "Nonprofits and community groups",
     "tools": ["expenses"],
     "modules": [
@@ -1771,6 +1789,7 @@
   },
   {
     "id": "general",
+    "siteKind": "website",
     "label": "Other businesses",
     "tools": ["bookings", "customers"],
     "modules": [],

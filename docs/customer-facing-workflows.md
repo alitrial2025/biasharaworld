@@ -14,6 +14,19 @@ New appointment times, event offers and receipt links require merchant verificat
 
 Rent reminders are prepared for the merchant to share from their mail app or Android share sheet. Receipts reflect payments already recorded by the property manager. Paid ticket holds use payment at the venue. Automated reminder delivery, ticket checkout, cancellation refunds and recurring appointment availability remain separate work in the pilot roadmap.
 
+## Public business websites and shops
+
+Owners can publish one public address per business at `/<username>`. The shared industry catalogue sets the starting format on web and Android. Existing drafts and live pages retain their format. Choose **Public page type** at the address step on web or in the Android profile editor to change it. Saving a draft leaves the current page live. Publishing replaces it at the same address.
+
+| Default | Industries | Customer experience |
+| --- | --- | --- |
+| Shop builder · `/dashboard/online-shop` | Retail, supermarkets, wholesale, e-commerce, restaurants and catering | Find a verified shop in `/shops`, share a product link, or place an order for listed products. Saved shops are local to the browser or Android app. |
+| Website builder · `/dashboard/website` | All other industries | Visit a branded page with optional services, location, hours, contact links and a custom HTTPS button. Websites stay out of the shopping directory and have no checkout. |
+
+With no custom button, professional services sites link to available public appointments and event sites link to published shows with seats. Otherwise the button leads to contact details. Private receipts and individual customer records remain separate.
+
+Apply `20261213090000_shop_directory.sql` before serving the new directory. Both formats require verified merchants for publication. Unpublishing or losing verification removes public access.
+
 ## Release acceptance
 
 Apply the customer access migration to staging with the web and Android changes. Test customer email confirmation, the first booking under concurrent requests, a receipt shared to a different account, and both free and paid ticket flows on a phone. For paid tickets, verify the payment reference at the desk before issuing the barcode. Check access when merchant verification expires and confirm that previously issued records remain readable by the entitled account.

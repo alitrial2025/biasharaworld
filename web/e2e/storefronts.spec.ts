@@ -1,4 +1,10 @@
-import { test, expect, devices } from "@playwright/test";
+import {
+  test,
+  expect,
+  devices,
+  type Page,
+  type Browser,
+} from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import sharp from "sharp";
 import { randomUUID } from "node:crypto";
@@ -29,6 +35,21 @@ test("an owner designs and publishes a shop through the dashboard", async ({
   page,
   browser,
 }) => {
+  await publishPage("retail", page, browser);
+});
+
+test("a service business publishes a website without checkout or a shop listing", async ({
+  page,
+  browser,
+}) => {
+  await publishPage("services", page, browser);
+});
+
+async function publishPage(
+  industry: "services" | "retail",
+  page: Page,
+  browser: Browser,
+) {
   test.setTimeout(base.startsWith("https:") ? 120_000 : 60_000);
   const email = `shop-browser-${randomUUID()}@biashara-test.invalid`;
   const password = randomUUID() + "Aa9!";
@@ -67,9 +88,10 @@ test("an owner designs and publishes a shop through the dashboard", async ({
       type: "createBusiness",
       profile: {
         name: "Store owner",
-        business: "Design test shop",
+        business:
+          industry === "services" ? "Amani Atelier" : "Design test shop",
         location: "Nairobi",
-        type: "retail",
+        type: industry,
       },
     });
     business = workspace.businessId;
@@ -88,6 +110,136 @@ test("an owner designs and publishes a shop through the dashboard", async ({
         checked_at: new Date().toISOString(),
       });
     expect(verification.error).toBeNull();
+
+    await page.addInitScript(
+      ({ key, value }) => localStorage.setItem(key, value),
+      { key: storageKey, value: JSON.stringify(session) },
+    );
+    if (industry === "services") {
+      const { result } = await post("/api/workspace", {
+        revision: workspace.revision,
+        requestId: randomUUID(),
+        command: {
+          type: "saveService",
+          name: "Private fitting",
+          active: true,
+          priceMinor: 150000,
+          duration: 45,
+        },
+      });
+      await page.goto("/dashboard");
+      await expect(
+        page.getByRole("link", { name: "Shops", exact: true }),
+      ).toHaveCount(0);
+      await page
+        .getByRole("link", { name: "Website builder", exact: true })
+        .click();
+      await expect(page).toHaveURL(base + "/dashboard/website");
+      await page.getByLabel("Website username").fill(username);
+      await page
+        .getByRole("button", { name: "Save username and continue" })
+        .click();
+      await page.getByRole("radio", { name: /Studio/ }).check();
+      const next = page.getByRole("button", { name: "Save and continue" });
+      await next.click();
+      await page
+        .getByLabel("Homepage headline")
+        .fill("Tailored to your story.");
+      await page
+        .getByLabel("About the business")
+        .fill(
+          "Our Nairobi studio creates made-to-measure pieces in handpicked fabrics, from the first sketch to the final fitting.",
+        );
+      await page
+        .getByLabel("Upload cover image")
+        .setInputFiles("public/images/textiles.webp");
+      await expect(
+        page.getByText(
+          "Image added to your draft. Save or publish to apply it.",
+        ),
+      ).toBeVisible();
+      await next.click();
+      await expect(page.getByLabel("Public product catalogue")).toHaveCount(0);
+      await page.getByLabel("Show active services and prices").check();
+      await page.getByLabel("Button label").fill("Book a fitting");
+      await page
+        .getByLabel("Button link (HTTPS)")
+        .fill("https://example.org/fittings");
+      await next.click();
+      await expect(page.getByLabel("Order fulfilment")).toHaveCount(0);
+      await page.getByLabel("Public location").fill("Westlands, Nairobi");
+      await page.getByLabel("Public email address").fill("studio@example.org");
+      await page.getByLabel("Opening hours").fill("Mon – Sat, 9 am – 6 pm");
+      await next.click();
+      await expect(page.locator(".business-website")).toBeVisible();
+      await page
+        .getByRole("button", { name: "Publish website", exact: true })
+        .click();
+      await page.getByRole("link", { name: "View live website" }).click();
+      await expect(page).toHaveURL(base + "/" + username);
+      await expect(
+        page.getByRole("link", { name: "Book a fitting" }),
+      ).toHaveAttribute("href", "https://example.org/fittings");
+      await expect(
+        page.getByText("Private fitting", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: "studio@example.org" }),
+      ).toHaveAttribute("href", "mailto:studio@example.org");
+      await expect(page.locator(".storefront, #order")).toHaveCount(0);
+      const listed = await page.request.get("/api/shops?saved=" + username);
+      expect((await listed.json()).shops).toEqual([]);
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({
+        path: test.info().outputPath("website.png"),
+        fullPage: true,
+      });
+      await page.setViewportSize({ width: 320, height: 740 });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(320);
+      await page.screenshot({
+        path: test.info().outputPath("website-mobile.png"),
+        fullPage: true,
+      });
+      expect(
+        (await page.request.get("/api/shop/" + workspace.slug)).status(),
+      ).toBe(404);
+      await post("/api/customer-access", {
+        action: "addSlot",
+        serviceId: result.id,
+        memberId: 1,
+        startsAt: new Date(Date.now() + 86400_000).toISOString(),
+      });
+      const current = await (
+        await fetch(base + "/api/storefront", {
+          headers: { Authorization: "Bearer " + session.access_token },
+        })
+      ).json();
+      const saved = await post("/api/storefront", {
+        action: "save",
+        username,
+        revision: current.revision,
+        draft: {
+          ...current.draft,
+          catalog: "all",
+          actionLabel: "",
+          actionUrl: "",
+        },
+      });
+      expect(saved.draft.catalog).toBe("off");
+      await post("/api/storefront", {
+        action: "publish",
+        revision: saved.revision,
+        requestId: randomUUID(),
+      });
+      await page.reload();
+      await page.getByRole("link", { name: "Book an appointment" }).click();
+      await expect(page).toHaveURL(
+        base + "/portal/" + workspace.slug + "/services",
+      );
+      return;
+    }
 
     const stocked = await post("/api/workspace", {
       revision: workspace.revision,
@@ -120,10 +272,6 @@ test("an owner designs and publishes a shop through the dashboard", async ({
     expect(legacyResponse.status()).toBe(200);
     expect(await legacyResponse.text()).toContain("Design test shop");
 
-    await page.addInitScript(
-      ({ key, value }) => localStorage.setItem(key, value),
-      { key: storageKey, value: JSON.stringify(session) },
-    );
     await page.goto("/dashboard");
     await page.getByRole("button", { name: /Search anything/ }).click();
     const search = page.getByRole("dialog", { name: "Search workspace" });
@@ -287,10 +435,16 @@ test("an owner designs and publishes a shop through the dashboard", async ({
           mobile.getByRole("link", { name: "My orders" }),
         ).toBeVisible();
         await mobile.getByLabel("Quantity for Handmade gift").fill("2");
-        await expect(mobile.locator("#order .order-line")).toContainText("2 × Handmade gift");
-        await expect(mobile.locator("#order .order-line strong")).toHaveText("KES 250");
+        await expect(mobile.locator("#order .order-line")).toContainText(
+          "2 × Handmade gift",
+        );
+        await expect(mobile.locator("#order .order-line strong")).toHaveText(
+          "KES 250",
+        );
         await mobile.getByLabel("Remove one Handmade gift").click();
-        await expect(mobile.locator("#order .order-total strong")).toHaveText("KES 125");
+        await expect(mobile.locator("#order .order-total strong")).toHaveText(
+          "KES 125",
+        );
         await expect(
           mobile.getByRole("link", { name: "Basket (1)" }),
         ).toBeVisible();
@@ -301,12 +455,31 @@ test("an owner designs and publishes a shop through the dashboard", async ({
         ).toBe(true);
       }
 
+      await mobile.getByRole("link", { name: "Shops", exact: true }).click();
+      await mobile.getByLabel("Search shops").fill("Handmade gift");
+      await mobile.getByRole("button", { name: "Pickup", exact: true }).click();
+      await mobile.getByRole("button", { name: "Save @" + username }).click();
+      await mobile.getByRole("button", { name: /^Saved/ }).click();
+      await mobile.reload();
+      await expect(mobile.getByText("Saved in this browser")).toBeVisible();
+      await expect(
+        mobile.getByRole("button", { name: "Unsave @" + username }),
+      ).toBeVisible();
+      expect(
+        await mobile.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+      ).toBe(true);
       await mobile
         .getByRole("link", { name: "Handmade gift", exact: true })
         .click();
       await expect(mobile).toHaveURL(
         base + "/" + username + "?product=" + productId,
       );
+      await expect(
+        mobile.getByRole("button", { name: "Share product" }),
+      ).toBeVisible();
+      await mobile.getByRole("button", { name: "Unsave @" + username }).click();
       await expect(
         mobile.getByRole("heading", { name: "Handmade gift" }),
       ).toBeVisible();
@@ -336,18 +509,33 @@ test("an owner designs and publishes a shop through the dashboard", async ({
       await expect(mobile).toHaveURL(base + `/portal/${slug}`);
       await mobile.goto(base + "/" + username);
       await mobile.getByLabel("Quantity for Handmade gift").fill("1");
-      await mobile.getByLabel("Pickup instructions or contact number").fill("Contact at the desk");
+      await mobile
+        .getByLabel("Pickup instructions or contact number")
+        .fill("Contact at the desk");
       const shopApi = base + "/api/shop/" + slug;
       let confirmedOrderId: number | undefined;
-      await mobile.route(shopApi, async (route) => {
-        if (route.request().method() !== "POST") return route.continue();
-        const response = await route.fetch();
-        if (response.ok()) confirmedOrderId = (await response.json()).id;
-        await route.fulfill({ status: 503, contentType: "application/json", body: "{}" });
-      }, { times: 1 });
+      await mobile.route(
+        shopApi,
+        async (route) => {
+          if (route.request().method() !== "POST") return route.continue();
+          const response = await route.fetch();
+          if (response.ok()) confirmedOrderId = (await response.json()).id;
+          await route.fulfill({
+            status: 503,
+            contentType: "application/json",
+            body: "{}",
+          });
+        },
+        { times: 1 },
+      );
       await mobile.getByRole("button", { name: "Send order" }).click();
-      await expect(mobile.locator("#order").getByRole("alert")).toContainText("Retry to check the same order");
-      const retry = mobile.waitForResponse((response) => response.url() === shopApi && response.request().method() === "POST");
+      await expect(mobile.locator("#order").getByRole("alert")).toContainText(
+        "Retry to check the same order",
+      );
+      const retry = mobile.waitForResponse(
+        (response) =>
+          response.url() === shopApi && response.request().method() === "POST",
+      );
       await mobile.getByRole("button", { name: "Retry order" }).click();
       const retried = await retry;
       expect(retried.status()).toBe(200);
@@ -405,7 +593,7 @@ test("an owner designs and publishes a shop through the dashboard", async ({
     }
     await admin.auth.admin.deleteUser(owner);
   }
-});
+}
 
 test("a phone gets a useful 404 for missing pages and shop links", async ({
   browser,

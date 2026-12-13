@@ -37,6 +37,7 @@ test("all business types have usable shortcuts for every team role", () => {
               "company-verification",
               "verification",
               "online-shop",
+              "website",
               ...(role === "Manager"
                 ? []
                 : [
@@ -62,5 +63,22 @@ test("all business types have usable shortcuts for every team role", () => {
         ).not.toContain(slug);
       }
     }
+  }
+});
+
+test("the industry determines the owner’s default public page", () => {
+  for (const industry of industries) {
+    const shop = [
+      "retail",
+      "supermarket",
+      "online",
+      "wholesale",
+      "restaurant",
+    ].includes(industry.id);
+    const tools = searchWorkspace(industry, "Owner", "builder").map(
+      (tool) => tool.slug,
+    );
+    expect(tools, industry.id).toContain(shop ? "online-shop" : "website");
+    expect(tools, industry.id).not.toContain(shop ? "website" : "online-shop");
   }
 });

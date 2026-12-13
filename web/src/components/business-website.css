@@ -1,0 +1,209 @@
+.business-website {
+  background: #fffefa;
+  color: var(--site-tone);
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+  font:
+    450 1rem/1.6 var(--font-inter),
+    sans-serif;
+  color-scheme: light;
+}
+.shop-builder .business-website {
+  width: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.business-website :is(h1, h2, h3, p, a) {
+  color: inherit;
+  margin: 0;
+}
+.business-website :is(header, footer, section, .website-credit) {
+  padding-inline: max(6%, (100% - 1280px)/2);
+}
+.business-website header,
+.business-website header div,
+.business-website nav,
+.business-website a,
+.business-website footer p,
+.website-credit,
+.business-website p.website-place,
+.website-cta {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.business-website :is(header, .website-credit) {
+  justify-content: space-between;
+  padding-block: 22px;
+  flex-wrap: wrap;
+}
+.business-website header div {
+  font: 750 clamp(1.2rem, 2.1cqw, 2rem) / 1.15 var(--font-manrope);
+  letter-spacing: -0.055em;
+}
+.business-website header span {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  background: center/contain no-repeat;
+}
+.business-website nav {
+  font-weight: 600;
+  gap: 26px;
+}
+.business-website nav a {
+  padding-block: 8px;
+}
+.business-website a[href]:hover {
+  text-decoration: underline;
+}
+.business-website svg {
+  flex: none;
+}
+.business-website .website-hero {
+  background: var(--site-tint);
+  padding-block: clamp(50px, 6cqw, 96px);
+  display: grid;
+  gap: 7%;
+  grid-template-columns: 1.25fr 1fr;
+  align-items: center;
+}
+.business-website h1 {
+  font: 650 clamp(2.7rem, 5.8cqw, 6.3rem) / 1.04 var(--font-inter);
+  letter-spacing: -0.068em;
+  text-wrap: balance;
+}
+.business-website .website-hero p {
+  font-size: clamp(1rem, 1.48cqw, 1.25rem);
+  max-width: 52ch;
+  margin-block: 24px;
+  white-space: pre-line;
+}
+.business-website p.website-place {
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  font-weight: 650;
+  text-transform: uppercase;
+  margin: 0 0 24px;
+}
+.business-website .website-cta {
+  display: inline-flex;
+  background: var(--site-tone);
+  color: white;
+  padding: 14px 24px;
+  font-weight: 600;
+  border-radius: 99px;
+  max-width: 100%;
+}
+.business-website .website-portrait {
+  aspect-ratio: 0.95;
+  background: var(--site-tone) var(--site-image) center 33% / cover;
+  border-radius: 50% 50% 12px 12px;
+  display: grid;
+  place-items: center;
+  color: var(--site-tint);
+}
+.business-website .website-portrait b {
+  font: italic 400 18cqw/1 var(--font-editorial);
+  border: 1px solid;
+  border-radius: 50%;
+  width: 1.45em;
+  text-align: center;
+  line-height: 1.45;
+}
+.website-market .website-hero {
+  grid-template-columns: 1fr;
+  background:
+    linear-gradient(90deg, #031911df, #03191142),
+    var(--site-image) center 35% / cover var(--site-tone);
+  color: white;
+  padding-block: 10%;
+}
+.website-market .website-hero > div {
+  max-width: 760px;
+}
+.website-market .website-cta {
+  background: white;
+  color: var(--site-tone);
+}
+.website-directory .website-hero {
+  grid-template-columns: 1fr auto;
+  gap: 4%;
+  padding-block: 5%;
+}
+.website-directory .website-portrait {
+  width: 22cqw;
+  aspect-ratio: 1;
+  border-radius: 20px;
+}
+.website-directory h1 {
+  font-size: clamp(2.1rem, 4cqw, 4rem);
+}
+.business-website :is(.website-services, footer) {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: 30px;
+  padding-block: clamp(42px, 6cqw, 88px);
+}
+.business-website h2 {
+  font: italic 400 clamp(2.7rem, 5cqw, 5rem) / 1 var(--font-editorial);
+  letter-spacing: -0.035em;
+}
+.business-website article {
+  border-bottom: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  display: flex;
+  gap: 18px;
+  align-items: baseline;
+  padding: 16px 0;
+  flex-wrap: wrap;
+}
+.business-website article h3 {
+  margin-right: auto;
+  font-size: 1.26rem;
+}
+.business-website footer {
+  background: var(--site-tone);
+  color: white;
+}
+.business-website footer div {
+  display: grid;
+  align-content: center;
+  gap: 14px;
+}
+.business-website footer a {
+  font-size: clamp(1.15rem, 2cqw, 2rem);
+  letter-spacing: -0.025em;
+  min-height: 44px;
+}
+.website-credit {
+  font-size: 0.86rem;
+  font-weight: 550;
+}
+@container (max-width: 700px) {
+  .business-website :is(.website-hero, .website-services, footer) {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+  .business-website .website-portrait {
+    width: 100%;
+    max-height: 430px;
+    aspect-ratio: 1.2;
+  }
+  .business-website .website-portrait b {
+    font-size: 32cqw;
+  }
+  .website-market .website-hero {
+    background-image:
+      linear-gradient(90deg, #031911ed, #03191185), var(--site-image);
+  }
+  .website-directory .website-portrait {
+    display: none;
+  }
+  .business-website header {
+    padding-block: 15px;
+  }
+  .business-website nav {
+    font-size: 0.91rem;
+  }
+}

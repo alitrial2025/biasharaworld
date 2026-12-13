@@ -691,3 +691,36 @@
     max-inline-size: 100%;
   }
 }
+
+.storefront-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.storefront-actions button {
+  background: none;
+  border: 0;
+  color: var(--shop-ink);
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  border-radius: 32px;
+}
+.storefront-actions button:hover,
+.storefront-actions button[aria-pressed="true"] {
+  background: var(--shop-wash);
+}
+@media (max-width: 700px) {
+  .storefront-bar nav {
+    gap: 0 12px;
+    font-size: .95rem;
+  }
+  .storefront-actions {
+    order: 1;
+    margin-inline-start: auto;
+  }
+}

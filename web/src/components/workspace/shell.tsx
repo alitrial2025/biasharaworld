@@ -20,6 +20,7 @@ import {
   FileCheck,
   FileSearch,
   FileText,
+  Globe,
   GraduationCap,
   Hammer,
   HandHeart,
@@ -34,6 +35,7 @@ import {
   Settings,
   ShieldCheck,
   ShoppingBag,
+  Store,
   Sparkles,
   Sprout,
   Ticket,
@@ -453,6 +455,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
         <div className="sidebar-bottom">
           <nav>
             {role === "Owner" &&
+              industry.siteKind === "shop" &&
               !curated &&
               !links.some(({ slug }) => slug === "online-shop") && (
                 <Link
@@ -468,6 +471,19 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                   </span>
                 </Link>
               )}
+            {industry.siteKind === "website" ? (
+              role === "Owner" && <Link href="/dashboard/website"
+                className={pathname === "/dashboard/website" ? "active" : ""}
+                onClick={() => setMobile(false)}>
+                <Globe size={18} />
+                <span><T>Website builder</T></span>
+              </Link>
+            ) : (
+              <Link href="/shops" onClick={() => setMobile(false)}>
+                <Store size={18} />
+                <span><T>Shops</T></span>
+              </Link>
+            )}
             <Link
               href="/dashboard/settings"
               className={pathname === "/dashboard/settings" ? "active" : ""}

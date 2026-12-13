@@ -107,7 +107,7 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
     fun navigateRoute(target: String) {
         routes =
             when {
-                routeScreen(target) in listOf(Screen.HOME, Screen.SALES, Screen.STOCK, Screen.MORE, Screen.SEARCH) ->
+                routeScreen(target) in listOf(Screen.HOME, Screen.SALES, Screen.STOCK, Screen.MORE, Screen.SEARCH, Screen.SHOPS) ->
                     arrayListOf(target)
                 target in routes -> ArrayList(routes.take(routes.indexOf(target) + 1))
                 else -> ArrayList(routes + target)
@@ -122,7 +122,7 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
     val focused = screen in listOf(Screen.NEW_SALE, Screen.ASSISTANT, Screen.SETUP)
     val openTool: (String) -> Unit = { target ->
         if (target == "checkout") navigate(Screen.NEW_SALE)
-        else if (target == "online-shop" && store.real) navigate(Screen.SHOP_SETUP)
+        else if (target in listOf("online-shop", "website") && store.real) navigate(Screen.SHOP_SETUP)
         else navigateRoute(Screen.FEATURE.name + "/" + target)
     }
     val openWorkspace: (String, String) -> Unit = { slug, module ->
@@ -172,7 +172,7 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
             containerColor = Canvas,
             contentWindowInsets =
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-            bottomBar = { if (!focused) BottomBar(screen, navigate, store.real) },
+            bottomBar = { if (!focused) BottomBar(screen, navigate, store.real, industry.siteKind, role) },
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
                 val backend=model.backend
@@ -218,6 +218,12 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
                             Screen.HOME -> if (store.real) {
                                 LiveIndustryHome(store, catalog, industry, role, openWorkspace)
                             } else DashboardScreen(store, navigate, { openTool("branches") })
+                            Screen.SHOPS -> model.backend?.let { backend ->
+                                ShopsScreen(
+                                    load = backend::browseShops,
+                                    manage = if (role == "Owner") ({ navigate(Screen.SHOP_SETUP) }) else null,
+                                )
+                            }
                             Screen.SEARCH -> WorkspaceSearchScreen(store, catalog, industry, role, openWorkspace)
                             Screen.INDUSTRY -> model.backend?.let { backend ->
                                 key(industry.id, role, industryModule, industryAttention) {
@@ -231,7 +237,7 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
                                 NewSaleScreen(store, back, { navigate(Screen.SALES) }, openTool)
                             Screen.STOCK -> InventoryScreen(store, android.net.Uri.decode(route.substringAfter('/', "")))
                             Screen.MORE -> if (store.real) {
-                                LiveWorkspaceMore(store, role, openWorkspace)
+                                LiveWorkspaceMore(store, role, industry, openWorkspace)
                             } else MoreScreen(store, navigate)
                             Screen.CUSTOMERS -> CustomersScreen(store, back, android.net.Uri.decode(route.substringAfter('/', "")))
                             Screen.SUPPLIERS ->
@@ -284,7 +290,7 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
                                 LiveServiceBookingsScreen(store, back, bookingsToday, publicPage)
                             }
                             Screen.CUSTOMER_ACCESS -> LiveCustomerAccessScreen(store, industry.id, back)
-                            Screen.SHOP_SETUP -> LiveShopSetupScreen(store, back) { openTool("deliveries") }
+                            Screen.SHOP_SETUP -> LiveShopSetupScreen(store, back, industry.siteKind) { openTool("deliveries") }
                             Screen.CUSTOMER_SERVICE -> LiveCustomerServiceScreen(store, back)
                             Screen.FINANCIAL_OVERVIEW -> LiveFinancialOverviewScreen(store, back) { navigate(Screen.SETTLEMENT_RECONCILIATION) }
                             Screen.ASSISTANT -> AssistantScreen(store, back, catalog.dailyActions(industry, role).orEmpty(), openWorkspace, industry.id, role)
@@ -314,7 +320,7 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
 }
 
 @Composable
-private fun BottomBar(screen: Screen, navigate: (Screen) -> Unit, live: Boolean) {
+private fun BottomBar(screen: Screen, navigate: (Screen) -> Unit, live: Boolean, siteKind: String, role: String) {
     val active =
         when (screen) {
             Screen.HOME -> Screen.HOME
@@ -327,8 +333,13 @@ private fun BottomBar(screen: Screen, navigate: (Screen) -> Unit, live: Boolean)
     Column(Modifier.fillMaxWidth().background(Surface).navigationBarsPadding()) {
         HorizontalDivider(color = Line)
         Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
-            val tabs = if (live) listOf(
+            val tabs = if (live) listOfNotNull(
                 Triple("Home", Icons.Outlined.Home, Screen.HOME),
+                when {
+                    siteKind == "shop" -> Triple("Shops", Icons.Outlined.Storefront, Screen.SHOPS)
+                    role == "Owner" -> Triple("Website", Icons.Outlined.Language, Screen.SHOP_SETUP)
+                    else -> null
+                },
                 Triple("Search", Icons.Outlined.Search, Screen.SEARCH),
                 Triple("More", Icons.Outlined.MoreHoriz, Screen.MORE),
             ) else listOf(

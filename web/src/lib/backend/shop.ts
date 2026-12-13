@@ -53,6 +53,8 @@ export function publicShop(
   state: DemoState,
   storefront?: StorefrontDraft | null,
 ) {
+  if (storefront?.kind === "website")
+    throw new ApiError("This business does not have a public shop.", 404);
   const shop = state.operations.shop;
   return {
     name: shop.name,

@@ -812,7 +812,9 @@ export function SettingsPage({ billing, preferred }: { billing?: boolean; prefer
           <Link className="text-link" href="/dashboard/payments">Online payments</Link>
         )}
         {store.workspace?.role === "Owner" && (
-          <Link className="text-link" href="/dashboard/online-shop"><T>Shop builder</T></Link>
+          industryFor(state.profile.type).siteKind === "website" ?
+            <Link className="text-link" href="/dashboard/website"><T>Website builder</T></Link> :
+            <Link className="text-link" href="/dashboard/online-shop"><T>Shop builder</T></Link>
         )}
         <Link className="text-link" href="/dashboard/preferences">
           <T>Language, theme & reading size →</T>

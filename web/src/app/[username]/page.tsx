@@ -1,3 +1,4 @@
+import { BusinessWebsite } from "@/components/business-website";
 import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
@@ -57,6 +58,15 @@ export default async function StorefrontPage({
   const productId = shopProductQuery((await searchParams).product);
   if (shop.username !== username)
     redirect(`/${shop.username}${productId ? `?product=${productId}` : ""}`);
+  if (shop.design.kind === "website")
+    return (
+      <main id="main-content">
+        <BusinessWebsite
+          design={shop.design}
+          services={shop.catalog.services}
+        />
+      </main>
+    );
   return (
     <PublicShop
       slug={shop.slug}

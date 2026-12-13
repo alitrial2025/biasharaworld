@@ -222,6 +222,9 @@ export function SiteHeader() {
             ))}
           </T>
 
+          <Link href="/shops" className="nav-link" onClick={() => { setOpen(null); setMobile(false); }}>
+            <T>Shops</T>
+          </Link>
           <Link
             href="/pricing"
             className="nav-link"
@@ -274,6 +277,7 @@ export function SiteFooter() {
               [
                 "Product",
                 ["Features", "/features"],
+                ["Shops", "/shops"],
                 ["Pricing", "/pricing"],
                 ["Web workspace", "/dashboard"],
                 ["Android app", "/download"],

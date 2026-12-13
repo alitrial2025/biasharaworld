@@ -612,6 +612,14 @@ main:has(+ .site-footer) .btn {
     padding: 6%;
   }
 }
+@media (min-width: 1001px) and (max-width: 1200px) {
+  .site-nav, .nav-inner, .nav-auth { gap: 16px; }
+  .nav-link, .nav-auth > a:not(.btn) { font-size: 0.96rem; }
+}
+@media (max-width: 1000px) {
+  .site-nav { top: 80px; background: var(--paper); }
+  .mobile-auth { flex-wrap: wrap; }
+}
 @media (max-width: 760px) {
   .site-header {
     height: 68px;

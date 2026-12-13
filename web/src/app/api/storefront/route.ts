@@ -122,14 +122,15 @@ export async function POST(request: Request) {
     const draft = action.action === "save" ? action.draft : saved?.draft;
     if (!draft) throw new ApiError("Save your shop setup first.", 409);
     const changes =
-      action.action === "save"
-        ? { ...draft, products: [...new Set(draft.products)] }
-        : draft;
+      draft.kind === "website"
+        ? { ...draft, catalog: "off" as const, products: [], fee: 0 }
+        : { ...draft, products: [...new Set(draft.products)] };
     let businessState = workspace.state;
     if (action.action === "publish") {
       const issues = storefrontIssues(changes);
       if (issues.length) throw new ApiError(issues[0], 400);
       if (
+        changes.kind !== "website" &&
         !workspace.state.operations.branches.some(
           (branch) => branch.id === changes.branch,
         )
@@ -166,7 +167,10 @@ export async function POST(request: Request) {
           published: true,
           name: changes.name,
           description: changes.description,
-          branch: changes.branch,
+          branch:
+            changes.kind === "website"
+              ? workspace.state.operations.activeBranch
+              : changes.branch,
           hidden,
           fee: changes.fulfillment === "delivery" ? changes.fee : 0,
         },

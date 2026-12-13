@@ -90,6 +90,7 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
         token: String? = null,
         auth: Boolean = false,
         accept: String = "application/json",
+        image: StorefrontImage? = null,
     ): String {
         val local = BuildConfig.DEBUG && BuildConfig.APPLICATION_ID == "com.biashara.app.local" &&
             base == (if (auth) "http://127.0.0.1:54321" else "http://127.0.0.1:3000")
@@ -103,6 +104,13 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
             connection.setRequestProperty("Accept",accept)
             if(auth)connection.setRequestProperty("apikey",BuildConfig.SUPABASE_PUBLISHABLE_KEY)
             token?.let { connection.setRequestProperty("Authorization","Bearer $it") }
+            if (image != null) {
+                connection.instanceFollowRedirects = false
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=${image.boundary}")
+                connection.setFixedLengthStreamingMode(image.length)
+                connection.outputStream.use(image::writeTo)
+            }
             if(body!=null){connection.doOutput=true;connection.setRequestProperty("Content-Type","application/json");connection.outputStream.use{it.write(body.toString().toByteArray(Charsets.UTF_8))}}
             val status=connection.responseCode
             val raw=(if(status in 200..299)connection.inputStream else connection.errorStream)?.bufferedReader()?.use{it.readText()}?:"{}"
@@ -160,6 +168,25 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
         vault.write(verified)
         session = verified
     }
+
+    suspend fun browseShops(query: String, filter: String, saved: List<String>?, after: String?): JSONObject {
+        val params = android.net.Uri.Builder()
+            .appendQueryParameter("q", query)
+            .appendQueryParameter("filter", filter)
+        if (saved != null) params.appendQueryParameter("saved", saved.joinToString(","))
+        if (after != null) params.appendQueryParameter("after", after)
+        return http(BuildConfig.API_URL, "/api/shops?${params.build().encodedQuery}")
+    }
+
+    suspend fun uploadStorefrontImage(resolver: android.content.ContentResolver, uri: Uri): String =
+        withContext(Dispatchers.IO) {
+            require(uri.scheme == "content") { "Choose a photo from your device." }
+            val mime = resolver.getType(uri)
+            val file = resolver.openInputStream(uri)?.use { readStorefrontImage(mime, it) }
+                ?: throw IllegalArgumentException("Could not read this photo.")
+            val result = httpText(BuildConfig.API_URL, "/api/storefront-media", "POST", token = token(), image = file)
+            JSONObject(result).getString("path")
+        }
 
     suspend fun storefront(command: JSONObject? = null) =
         http(BuildConfig.API_URL, "/api/storefront", if (command == null) "GET" else "POST", command, token())

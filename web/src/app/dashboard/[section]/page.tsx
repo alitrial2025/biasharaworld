@@ -29,6 +29,7 @@ const titles: Record<string, string> = {
   industry: "Industry operations",
   "customer-access": "Customer access",
   "online-shop": "Shop builder",
+  website: "Website builder",
   sales: "Sales",
   inventory: "Inventory",
   customers: "Customers",
@@ -70,6 +71,7 @@ export default async function Page({
   const { section } = await params;
   const { q, module, view, plan } = await searchParams;
   switch (section) {
+    case "website":
     case "online-shop":
       return <StorefrontBuilder />;
     case "customer-access":

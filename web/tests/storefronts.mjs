@@ -12,6 +12,7 @@ const users = [];
 const shops = [];
 const username = "shop-test-" + randomUUID().slice(0, 12);
 const route = "/api/storefront";
+const directory = "/api/shops?saved=" + username;
 
 async function actor(create = false) {
   const email = `storefront-${randomUUID()}@biashara-test.invalid`;
@@ -149,6 +150,7 @@ try {
     false,
   );
   await expect(null, "/" + username, undefined, 404);
+  assert.deepEqual((await expect(null, directory)).shops, []);
   await publish(owner, shop.revision, "publish", 403);
   await expect(owner, "/api/identity-verification", {
     action: "declare",
@@ -163,6 +165,23 @@ try {
     checked_at: new Date().toISOString(),
   });
   assert.equal(verified.error, null);
+  for (const [name, active] of [
+    ["Custom wrapping", true],
+    ["Secret wrapping", false],
+  ]) {
+    const { workspace } = await expect(owner, "/api/workspace");
+    await expect(owner, "/api/workspace", {
+      requestId: randomUUID(),
+      revision: workspace.revision,
+      command: {
+        type: "saveService",
+        name,
+        duration: 15,
+        priceMinor: 5000,
+        active,
+      },
+    });
+  }
   const selected = await product(owner, "Display only this gift");
   const hidden = await product(owner, "Keep this gift private");
   shop = await expect(owner, route, {
@@ -172,6 +191,32 @@ try {
   });
   const live = await publish(owner, shop.revision);
   assert.ok(live.published);
+  const listed = await expect(null, directory + "&q=display&filter=pickup");
+  assert.deepEqual(listed, {
+    shops: [
+      {
+        username,
+        name: draft.name,
+        headline: draft.headline,
+        palette: draft.palette,
+        image: draft.cover,
+        fulfillment: "pickup",
+        products: 1,
+        services: 0,
+        product: { id: selected, name: "Display only this gift" },
+      },
+    ],
+    next: null,
+  });
+  for (const search of [
+    "q=keep",
+    "q=wrapping",
+    "filter=delivery",
+    "filter=services",
+  ])
+    assert.deepEqual((await expect(null, directory + "&" + search)).shops, []);
+  await expect(null, "/api/shops?filter=invalid", undefined, 400);
+  await expect(null, "/api/shops?saved=dashboard", undefined, 400);
   const page = await expect(null, "/" + username);
   assert.match(page, /storefront-market/);
   assert.match(page, /Independent makers/);
@@ -221,6 +266,7 @@ try {
     },
   });
   assert.match(await expect(null, "/" + username), /Independent makers/);
+  assert.deepEqual((await expect(null, directory + "&q=private")).shops, []);
   assert.ok(
     !(await expect(null, "/" + username)).includes("Private studio draft"),
   );
@@ -229,11 +275,21 @@ try {
   shop = await expect(owner, route, {
     ...save,
     revision: shop.revision,
-    draft: { ...shop.draft, catalog: "off", template: "directory" },
+    draft: {
+      ...shop.draft,
+      catalog: "off",
+      template: "directory",
+      showServices: true,
+    },
   });
   shop = await publish(owner, shop.revision);
   assert.match(await expect(null, "/" + username), /storefront-directory/);
   assert.deepEqual((await expect(null, checkout)).products, []);
+  assert.deepEqual(
+    (await expect(null, directory + "&filter=products")).shops,
+    [],
+  );
+  assert.deepEqual((await expect(null, directory + "&q=display")).shops, []);
   await expect(
     buyer,
     checkout,
@@ -241,15 +297,28 @@ try {
     400,
   );
 
+  const serviceMatch = await expect(
+    null,
+    directory + "&filter=services&q=wrapping",
+  );
+  assert.equal(serviceMatch.shops[0].services, 1);
+  assert.deepEqual((await expect(null, directory + "&q=secret")).shops, []);
   const direct = await owner.client
     .from("business_storefronts")
     .select("draft");
   assert.ok(direct.error || !direct.data.length);
+  const revoked = await admin
+    .from("business_identity_verifications")
+    .delete()
+    .eq("business_id", owner.business);
+  assert.equal(revoked.error, null);
+  assert.deepEqual((await expect(null, directory)).shops, []);
   await publish(owner, shop.revision, "unpublish");
   await expect(null, "/" + username, undefined, 404);
+  assert.deepEqual((await expect(null, directory)).shops, []);
   await expect(null, checkout, undefined, 404);
   console.log(
-    "Storefront checks passed for username races, drafts, verification, all three layouts, product visibility, checkout and unpublishing.",
+    "Storefront checks passed for username races, drafts, verification, all three layouts, directory visibility, product and service search, checkout and unpublishing.",
   );
 } finally {
   for (const id of shops.reverse()) {

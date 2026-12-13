@@ -351,7 +351,3 @@
   max-inline-size: min(calc(100% - 28px), 560px);
   z-index: 1;
 }
-
-@media (max-width: 900px) {
-  .nav-auth > .site-signout { display: none; }
-}

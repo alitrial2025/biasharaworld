@@ -6492,6 +6492,8 @@ input[type="number"] {
   .container {
     width: calc(100% - 40px);
   }
+}
+@media (max-width: 1000px) {
   .site-header {
     height: 72px;
   }
@@ -6501,7 +6503,8 @@ input[type="number"] {
   .nav-auth {
     margin-left: auto;
   }
-  .nav-auth > a:not(.btn) {
+  .nav-auth > a:not(.btn),
+  .nav-auth > .site-signout {
     display: none;
   }
   .mobile-menu {
@@ -6554,6 +6557,8 @@ input[type="number"] {
     padding-top: 20px;
     margin-top: 15px;
   }
+}
+@media (max-width: 760px) {
   .hero-section {
     padding-top: 45px;
   }

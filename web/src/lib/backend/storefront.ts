@@ -1,3 +1,4 @@
+import { industryFor } from "../industries";
 import type { DemoState } from "../data";
 import { available } from "../operations";
 import type {
@@ -9,10 +10,13 @@ import type {
 import { storefrontDraft } from "../storefront";
 import { admin, ApiError } from "./server";
 import { shopRecord } from "./shop";
+import { publicEvents, publicServices } from "./customer-access";
 
 export function initialStorefront(state: DemoState): StorefrontDraft {
   const shop = state.operations.shop;
+  const kind = industryFor(state.profile.type).siteKind;
   return {
+    kind,
     template: "",
     palette: "forest",
     name: (shop.name || state.profile.business).slice(0, 100),
@@ -20,7 +24,8 @@ export function initialStorefront(state: DemoState): StorefrontDraft {
     description: shop.description.slice(0, 600),
     cover: "",
     logo: "",
-    catalog: shop.hidden.length ? "selected" : "all",
+    catalog:
+      kind === "website" ? "off" : shop.hidden.length ? "selected" : "all",
     products: state.products
       .filter((product) => !shop.hidden.includes(product.id))
       .map((product) => product.id),
@@ -113,6 +118,12 @@ export async function storefrontByUsername(username: string) {
   const shop = await shopRecord(business.data.slug);
   const config = result.data.live;
   const design: PublicStorefront = {
+    kind: config.kind ?? "shop",
+    ...(config.kind === "website" && {
+      location: config.location,
+      actionLabel: config.actionLabel,
+      actionUrl: config.actionUrl,
+    }),
     template: config.template,
     palette: config.palette,
     name: config.name,
@@ -127,6 +138,29 @@ export async function storefrontByUsername(username: string) {
     whatsapp: config.whatsapp,
     hours: config.hours,
   };
+  if (design.kind === "website" && !design.actionUrl) {
+    // Only link to published availability, never private records or rent links.
+    const industry = industryFor(shop.state.profile.type).id;
+    const current = { ...shop, active: true };
+    try {
+      if (
+        industry === "services" &&
+        (await publicServices(current)).slots.length
+      ) {
+        design.actionLabel = "Book an appointment";
+        design.actionUrl = `/portal/${business.data.slug}/services`;
+      } else if (
+        industry === "entertainment" &&
+        (await publicEvents(current)).shows.some((show) => show.seats.length)
+      ) {
+        design.actionLabel = "Find tickets";
+        design.actionUrl = `/portal/${business.data.slug}/events`;
+      }
+    } catch (error) {
+      // A temporary calendar outage should leave visitors a way to get in touch.
+      if (!(error instanceof ApiError) || error.status !== 503) throw error;
+    }
+  }
   return {
     slug: business.data.slug as string,
     username,

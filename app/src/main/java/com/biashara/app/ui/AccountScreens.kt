@@ -44,6 +44,14 @@ fun AccountScreen(backend: LiveBackend) {
     val catalog = rememberIndustryCatalog()
     val focus = LocalFocusManager.current
 
+    var shops by rememberSaveable { mutableStateOf(false) }
+    if (shops && !backend.authenticated && !backend.recovery) {
+        BackHandler { shops = false }
+        Box(Modifier.fillMaxSize().background(Canvas).safeDrawingPadding().imePadding()) {
+            ShopsScreen(load = backend::browseShops, back = { shops = false })
+        }
+        return
+    }
     val recovery = backend.recovery
     val restoring = backend.authenticated && !backend.workspaceLoaded && !recovery
     val onboard = backend.authenticated && backend.workspaceLoaded && !backend.hasBusiness && !recovery
@@ -196,6 +204,9 @@ fun AccountScreen(backend: LiveBackend) {
                     }
                     TextButton(onClick = { switchMode(AccountMode.FORGOT) }, enabled = !backend.busy) {
                         AppText("Forgot password?")
+                    }
+                    TextButton(onClick = { shops = true }, enabled = !backend.busy) {
+                        AppText("Browse shops")
                     }
                 } else {
                     TextButton(onClick = { switchMode(AccountMode.SIGN_IN) }, enabled = !backend.busy) {

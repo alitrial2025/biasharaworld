@@ -22,6 +22,7 @@ import {
   Minus,
 } from "lucide-react";
 import { Brand, Button, Field, SelectField } from "./ui";
+import { SaveShop, ShareShop } from "./shop-actions";
 import { supabase } from "@/lib/supabase";
 import { cash } from "@/lib/operations";
 import type { DirectPaymentMethod } from "@/lib/direct-payments";
@@ -624,6 +625,11 @@ export function PublicShop({
         missingProduct={productId !== undefined && !product}
         header={
           <nav aria-label="Shop navigation">
+            <Link href="/shops"><ArrowLeft size={16} /> Shops</Link>
+            <div className="storefront-actions">
+              {username && <SaveShop username={username} />}
+              <ShareShop path={returnPath} title={product?.name || shop.name} product={!!product} />
+            </div>
             {!!quantity && (
               <a className="storefront-basket" href="#order">
                 <ShoppingBag size={17} /> Basket ({quantity})

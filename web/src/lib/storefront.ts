@@ -93,6 +93,21 @@ const imageURL = z.union([
 
 export const storefrontDraft = z
   .object({
+    kind: z.enum(["shop", "website"]).optional(),
+    location: line(180).optional(),
+    actionLabel: line(48).optional(),
+    actionUrl: z
+      .union([
+        z.literal(""),
+        z
+          .url({ protocol: /^https$/ })
+          .max(2048)
+          .refine((value) => {
+            const url = new URL(value);
+            return !url.username && !url.password;
+          }),
+      ])
+      .optional(),
     template: z.enum(["", "market", "studio", "directory"]),
     palette: z.enum(["forest", "clay", "plum", "ocean"]),
     name: line(100),
@@ -134,6 +149,10 @@ export type StorefrontRecord = {
 };
 export type PublicStorefront = Pick<
   StorefrontDraft,
+  | "kind"
+  | "location"
+  | "actionLabel"
+  | "actionUrl"
   | "template"
   | "palette"
   | "name"
@@ -206,8 +225,11 @@ export function storefrontPublication(
 
 export function storefrontIssues(draft: StorefrontDraft) {
   return [
-    !draft.template && "Choose a storefront design.",
-    !draft.name && "Enter the public shop name.",
+    !draft.template && "Choose a design.",
+    draft.kind === "website" &&
+      Boolean(draft.actionLabel) !== Boolean(draft.actionUrl) &&
+      "Enter both the button label and its HTTPS link.",
+    !draft.name && "Enter the public business name.",
     !draft.description && "Write a short description of your business.",
     !draft.email &&
       !draft.phone &&
@@ -227,6 +249,7 @@ export function customerReturn(value: unknown) {
   if (typeof value !== "string") return "";
   if (
     value === "/dashboard/online-shop" ||
+    value === "/dashboard/website" ||
     value === "/dashboard/customer-access"
   )
     return value;

@@ -3,6 +3,7 @@ package com.biashara.app.ui
 enum class Screen {
     HOME,
     SEARCH,
+    SHOPS,
     INDUSTRY,
     TEAM,
     SALES,

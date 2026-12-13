@@ -200,14 +200,16 @@ internal fun WorkspaceSearchScreen(
 }
 
 @Composable
-internal fun LiveWorkspaceMore(store: DemoStore, role: String, open: (String, String) -> Unit) {
+internal fun LiveWorkspaceMore(store: DemoStore, role: String, industry: Industry, open: (String, String) -> Unit) {
     Page {
         PageTitle("Settings", store.businessName)
         SurfaceCard {
             TextButton(onClick = { open("settings", "") }) { AppText("Business profile") }
             TextButton(onClick = { open("preferences", "") }) { AppText("Preferences") }
             if (role == "Owner") {
-                TextButton(onClick = { open("online-shop", "") }) { AppText("Shop builder") }
+                if (industry.siteKind == "website") {
+                    TextButton(onClick = { open("website", "") }) { AppText("Website builder") }
+                } else TextButton(onClick = { open("online-shop", "") }) { AppText("Shop builder") }
                 TextButton(onClick = { open("payments", "") }) { AppText("Payment methods") }
             }
             TextButton(onClick = { open("subscription", "") }) { AppText("Plan and subscription") }
