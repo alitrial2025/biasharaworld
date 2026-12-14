@@ -21,6 +21,7 @@ import { TicketCamera } from "./ticket-camera";
 import {
   industryActionReference,
   industryFor,
+  openStatuses,
   ticketBars,
   workspaceCanUse,
   type Industry,
@@ -28,6 +29,7 @@ import {
 } from "@/lib/industries";
 import { downloadTicketImage, showtimeLabel } from "@/lib/ticket-image";
 import { kesMinor } from "@/lib/settlements";
+import { LocalButton } from "@/components/locale";
 import { useDemo } from "@/lib/store";
 import { workspaceRequest } from "@/lib/workspace-request";
 
@@ -120,6 +122,8 @@ function IndustryRecords({
   attention: boolean;
 }) {
   const router = useRouter();
+  const {state} = useDemo();
+  const [lookup, setLookup] = useState("");
   const [data, setData] = useState<Records>();
   const [loadedAt, setLoadedAt] = useState(() => Date.now());
   const [error, setError] = useState("");
@@ -297,9 +301,14 @@ function IndustryRecords({
 
   const nameOf = (value: string | number) =>
     index.byId.get(String(value))?.name ?? String(value);
-  const action = dailyActions(industry.id, role)?.find(
-    (item) => item.queue?.module === selectedModule.id,
-  );
+  const query = lookup.trim().toLowerCase();
+  const suggestions = query ? state.products.filter(product =>
+    [product.sku, product.name, product.barcode].some(value => value?.toLowerCase().includes(query))
+  ).slice(0,4) : [];
+  const active = openStatuses(selectedModule);
+  const action = selectedModule.work
+    ? { slug: "industry", label: "Open work", queue: {module: selectedModule.id, statuses: active} }
+    : dailyActions(industry.id, role)?.find((item) => item.queue?.module === selectedModule.id);
   const today = kenyaDate.format(loadedAt);
   const loadTime = new Date(loadedAt).toISOString();
   const matchQueue =
@@ -316,7 +325,13 @@ function IndustryRecords({
           .includes(term)),
   );
 
+  if (matchQueue && selectedModule.work) {
+    const date = (r: RecordView) => String(r.values.due ?? r.values.start ?? "");
+    matches.sort((a,b) => date(a).localeCompare(date(b)));
+  }
+
   function resetRecordView() {
+    setLookup("");
     setFilter("");
     setLimit(30);
     setNext(undefined);
@@ -492,11 +507,23 @@ function IndustryRecords({
               </form>
             </details>
           )}
+          {selectedModule.work && (
+            <div className="queue-intro">
+              <strong>{selectedModule.label}</strong>
+              <p>{selectedModule.work}</p>
+              {writableFields.filter(field => field.module).map(field => (
+                <Link key={field.key} className="text-link" href={`/dashboard/industry?module=${field.module}`} onClick={resetRecordView}>
+                  View {industry.modules.find(item => item.id === field.module)?.label.toLowerCase()} →
+                </Link>
+              ))}
+            </div>
+          )}
           {!matchQueue && !(industry.id === "finance" && role === "Owner") && (
             <form
               className="panel industry-form workspace-stack"
               key={selectedModule.id}
               onSubmit={create}
+              onReset={() => setLookup("")}
             >
               <h2>Add {selectedModule.label.toLowerCase()} record</h2>
               <div className="industry-fields">
@@ -533,6 +560,28 @@ function IndustryRecords({
                           </option>
                         ))}
                     </SelectField>
+                  ) : field.inventory ? (
+                    <div key={field.key}>
+                      <Field label={field.label} name={field.key} required maxLength={240}
+                        autoComplete="off" onChange={(event) => setLookup(event.currentTarget.value)}
+                        hint="Search inventory by name, SKU or barcode, or enter your own reference."/>
+                      {suggestions.map(product => (
+                        <LocalButton type="button" key={product.id} className="queue-product"
+                          onClick={event => {
+                            const form = event.currentTarget.form!;
+                            const item = form.elements.namedItem(field.key) as HTMLInputElement;
+                            item.value = [product.name,product.sku].filter(Boolean).join(" · ").slice(0,240);
+                            const target = selectedModule.id === "customer-holds" ? "price" :
+                              selectedModule.id === "price-audits" ? "till" : undefined;
+                            if (target) (form.elements.namedItem(target) as HTMLInputElement).value = product.price.toFixed(2);
+                            setLookup("");
+                            item.focus();
+                          }}>
+                          <strong>{product.name}</strong>
+                          <small>{product.sku} · {recordMoney.format(product.price)}</small>
+                        </LocalButton>
+                      ))}
+                    </div>
                   ) : (
                     <Field
                       key={field.key}
@@ -550,7 +599,7 @@ function IndustryRecords({
                               : "text"
                       }
                       inputMode={field.type === "money" ? "decimal" : undefined}
-                      min={field.type === "count" ? 1 : undefined}
+                      min={field.type === "count" ? (field.allowZero ? 0 : 1) : undefined}
                     />
                   ),
                 )}
@@ -572,7 +621,7 @@ function IndustryRecords({
                 href={`/dashboard/industry?module=${selectedModule.id}`}
                 aria-current={!attention ? "page" : undefined}
               >
-                All records
+                {selectedModule.work && !(industry.id === "finance" && role === "Owner") ? "All records & add" : "All records"}
               </Link>
             </nav>
           )}
@@ -586,7 +635,7 @@ function IndustryRecords({
             }}
           />
           <div className="industry-records">
-            {!matches.length && <p className="muted">No matching records.</p>}
+            {!matches.length && <p className="muted">{matchQueue && selectedModule.work && !term ? "No open work." : "No matching records."}</p>}
             {matches.slice(0, limit).map((record) => (
               <article className="panel industry-record workspace-stack" key={record.id}>
                 <header>
@@ -598,6 +647,10 @@ function IndustryRecords({
                       ? "Reservation expired"
                       : record.status}
                   </Badge>
+                  {selectedModule.work && active.includes(record.status) &&
+                    typeof record.values.due === "string" && record.values.due <= today && (
+                      <Badge tone="amber">{record.values.due === today ? "Due today" : "Overdue"}</Badge>
+                    )}
                   {industry.id === "finance" &&
                     ["Submitted", "In review"].includes(record.status) &&
                     typeof record.values.reviewDue === "string" &&

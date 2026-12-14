@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { dailyActions, type DailyAction } from "@/lib/workspace-activity";
-import { industryFor, type IndustryRecord } from "@/lib/industries";
+import { industryFor, openStatuses, type IndustryRecord } from "@/lib/industries";
 import {
   applyIndustryCommand,
   industryCommand,
@@ -144,17 +144,27 @@ export async function GET(request: Request) {
       const queues = (dailyActions(industry.id, role) ?? []).flatMap(
         (action) => (action.queue ? [action.queue] : []),
       );
-      const summary = await readWorkspace(context, { queues });
-      if (!("counts" in summary))
-        throw new ApiError("Could not load your industry summary.", 503);
-      return json({ sector: industry.id, counts: summary.counts });
+      for (const definition of industry.modules) {
+        if (definition.work) queues.push({ module: definition.id, statuses: openStatuses(definition) });
+      }
+      // The database caps each count query at three queues.
+      const groups = [];
+      for (let i = 0; i < queues.length; i += 3)
+        groups.push(readWorkspace(context, { queues: queues.slice(i, i + 3) }));
+      const counts: Record<string, number> = {};
+      for (const summary of await Promise.all(groups)) {
+        if (!("counts" in summary))
+          throw new ApiError("Could not load your industry summary.", 503);
+        Object.assign(counts, summary.counts);
+      }
+      return json({ sector: industry.id, counts });
     }
     const data = manage ? await readWorkspace(context) : { records: [] };
     if (!("records" in data))
       throw new ApiError("Could not load your industry records.", 503);
     const records = data.records.map(({ createdBy, reviewerId, ...record }) => {
       const submittedAt =
-        industry.id === "finance" ? Date.parse(record.createdAt) : NaN;
+        industry.id === "finance" && record.module !== "loan-checks" ? Date.parse(record.createdAt) : NaN;
       const values =
         record.values.reviewDue === undefined && Number.isFinite(submittedAt)
           ? {

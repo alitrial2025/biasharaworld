@@ -94,6 +94,27 @@ class IndustryRecordsUiTest {
     }
 
     @Test
+    fun industryWorkQueuesOpenTheCorrectModuleAndRespectRoles() {
+        val store = DemoStore(real = true)
+        var destination = "" to ""
+        val role = mutableStateOf("Manager")
+        compose.setContent {
+            BiasharaTheme {
+                val catalog = rememberIndustryCatalog()
+                LiveIndustryHome(store, catalog, catalog.industry("retail"), role.value) { slug, module ->
+                    destination = slug to module
+                }
+            }
+        }
+        compose.onNodeWithText("Customer holds").performClick()
+        assertEquals("industry" to "customer-holds", destination)
+        compose.onNodeWithText("Supplier returns").assertExists()
+        compose.onNodeWithText("Table reservations").assertDoesNotExist()
+        compose.runOnIdle { role.value = "Cashier" }
+        compose.onNodeWithText("Customer holds").assertDoesNotExist()
+    }
+
+    @Test
     fun managerSeesWorkSummaryAndCanLoadMoreRecords() {
         val fields = JSONArray()
             .put(json("key" to "description", "label" to "Description", "kind" to "text", "required" to true))

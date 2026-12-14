@@ -162,7 +162,7 @@ try {
   await expect(viewer, summaryPath, undefined, 403);
   assert.deepEqual(await expect(insurer, summaryPath), {
     sector: "insurance",
-    counts: { claims: 0, premiums: 0, policies: 0 },
+    counts: { claims: 0, premiums: 0, policies: 0, "claim-evidence": 0 },
   });
   const policy = await add(insurer, "insurance", "policies", "POL-01", {
     holder: "Customer A",
@@ -209,6 +209,13 @@ try {
     summary: "Damage",
   });
   await move(insurer, "insurance", claim, "In review");
+  const evidence = await add(insurer, "insurance", "claim-evidence", "DOC-1", {
+    claim: claim.id, document: "Incident report", due: today,
+  });
+  await move(insurer, "insurance", { ...claim, status: "In review" }, "Approved", 409);
+  assert.equal((await expect(insurer, summaryPath)).counts["claim-evidence"], 1);
+  await move(insurer, "insurance", evidence, "Received", 200, "FILE-01");
+  await move(insurer, "insurance", { ...evidence, status: "Received" }, "Checked", 200, "CASE-01");
   const renewal = await add(insurer, "insurance", "renewals", "Renewal-01", {
     policy: policy.id,
     end: "2028-01-01",
@@ -236,6 +243,7 @@ try {
     sector: "insurance",
     counts: {
       claims: 1,
+      "claim-evidence": 0,
       premiums: 0,
       policies: 1 + Number("2028-01-01" <= dateOffset(30)),
     },
@@ -515,6 +523,14 @@ try {
     403,
     "Review complete",
   );
+  const document = await add(manager, "finance", "loan-checks", "DOC-1", {
+    loan: loan.id, document: "Supporting statement", due: today,
+  });
+  await move(owner, "finance", review, "Approved", 409, "Review complete");
+  await move(manager, "finance", document, "Submitted", 200, "FILE-1");
+  const submitted = await getRecord(owner, "DOC-1");
+  await move(manager, "finance", submitted, "Checked", 403, "CHK-1");
+  await move(owner, "finance", submitted, "Checked", 200, "CHK-1");
   await move(owner, "finance", review, "Approved", 200, "Review complete");
   const decided = await getRecord(manager, "LOAN-1");
   assert.equal(decided.status, "Approved");
@@ -623,6 +639,24 @@ try {
       if (definition.id === "courses")
         await move(sharedOwner, sector.id, record, "Open");
       records.set(definition.id, record);
+    }
+    if (sector.id === "wholesale") {
+      const order = await add(sharedOwner, sector.id, "trade-orders", "Bulk 1", {
+        buyer: "B-1", item: "COFFEE", quantity: 5, price: 55075, due: today,
+      });
+      assert.equal(order.values.total, 275375);
+      await move(sharedOwner, sector.id, order, "Confirmed", 200, "PO-1");
+      const load = { order: order.id, vehicle: "V-1", due: today, quantity: 3 };
+      const first = await add(sharedOwner, sector.id, "load-outs", "Load A", load);
+      await add(sharedOwner, sector.id, "load-outs", "Too much", load, 409);
+      const last = await add(sharedOwner, sector.id, "load-outs", "Load B", { ...load, quantity: 2 });
+      for (const entry of [first, last]) {
+        assert.equal((await getRecord(sharedOwner, order.name)).status, "Confirmed");
+        await move(sharedOwner, sector.id, entry, "Dispatched", 200, "WB-" + entry.name);
+        await move(sharedOwner, sector.id, { ...entry, status: "Dispatched" }, "Delivered", 200, "POD-" + entry.name);
+      }
+      assert.equal((await getRecord(sharedOwner, order.name)).status, "Fulfilled");
+      assert.equal((await expect(sharedOwner, summaryPath)).counts["trade-orders"], 0);
     }
     if (sector.id === "restaurant") {
       const table = records.get("tables");

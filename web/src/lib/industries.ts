@@ -8,6 +8,8 @@ export type IndustryField = {
   type: "text" | "date" | "datetime" | "count" | "money" | "reference";
   module?: string;
   optional?: boolean;
+  allowZero?: boolean;
+  inventory?: boolean;
   readOnly?: boolean;
   statuses?: string[];
 };
@@ -16,10 +18,15 @@ export type IndustryModule = {
   label: string;
   name: string;
   fields: IndustryField[];
+  work?: string;
   flow: Record<string, string[]>;
   references?: Record<string, string>;
   ownerOnly?: string[];
 };
+export function openStatuses(module: IndustryModule) {
+  return Object.keys(module.flow).filter(status => module.flow[status].length > 0);
+}
+
 export type Industry = {
   firstTask: { slug: string; module: string; title: string; detail: string };
   siteKind: "website" | "shop";

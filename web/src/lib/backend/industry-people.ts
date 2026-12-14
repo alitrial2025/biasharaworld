@@ -10,7 +10,7 @@ const kenyaDay = new Intl.DateTimeFormat("en-CA", {
 });
 const referenceCode = /^[a-z0-9][a-z0-9._/-]{0,47}$/i;
 
-function requireCode(value: unknown, label: string) {
+export function requireCode(value: unknown, label: string) {
   if (typeof value !== "string" || !referenceCode.test(value))
     throw new ApiError(`Use a short ${label} code without names or notes.`);
 }

@@ -128,6 +128,13 @@ export async function verifyHospitalityWorkflows({
   );
   await move(hotel, "hospitality", stay, "Checked in");
   await move(hotel, "hospitality", room, "Out of service", 409);
+  const extra = await add(hotel, "hospitality", "guest-extras", "Extra-1", {
+    stay: stay.id, item: "Breakfast", price: 20000, quantity: 2,
+  });
+  assert.equal(extra.values.total, 40000);
+  await move(hotel, "hospitality", { ...stay, status: "Checked in" }, "Checked out", 409);
+  await move(hotel, "hospitality", extra, "Posted", 200, "FOLIO-1");
+  await move(hotel, "hospitality", { ...extra, status: "Posted" }, "Settled", 200, "RCPT-1");
   await move(
     hotel,
     "hospitality",

@@ -225,7 +225,7 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
                             Screen.SEARCH -> WorkspaceSearchScreen(store, catalog, industry, role, openWorkspace)
                             Screen.INDUSTRY -> model.backend?.let { backend ->
                                 key(industry.id, role, industryModule, industryAttention) {
-                                    LiveIndustryRecordsScreen(backend, industry, role, industryModule, industryAttention,
+                                    LiveIndustryRecordsScreen(backend, industry, role, industryModule, industryAttention, store.products,
                                         catalog.dailyActions(industry, role).orEmpty(), back, { navigate(Screen.CUSTOMER_ACCESS) })
                                 }
                             }

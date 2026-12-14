@@ -16,6 +16,7 @@ internal data class IndustryField(
     val optional: Boolean,
     val readOnly: Boolean,
     val statuses: List<String>?,
+    val inventory: Boolean = false,
 )
 
 internal data class IndustryModule(
@@ -26,7 +27,9 @@ internal data class IndustryModule(
     val flow: JSONObject,
     val references: JSONObject?,
     val ownerOnly: List<String>,
+    val work: String = "",
 ) {
+    val openStatuses by lazy { flow.keys().asSequence().filter { flow.getJSONArray(it).length() > 0 }.toList() }
     val writableFields get() = fields.filterNot { it.readOnly }
 }
 
@@ -92,9 +95,9 @@ internal class IndustryCatalog(workspaces: JSONArray, tools: JSONArray, private 
                     module.getJSONArray("fields").objects().map { field ->
                         IndustryField(field.getString("key"), field.getString("label"), field.getString("type"),
                             field.optString("module"), field.optBoolean("optional"), field.optBoolean("readOnly"),
-                            field.optJSONArray("statuses")?.strings())
+                            field.optJSONArray("statuses")?.strings(), field.optBoolean("inventory"))
                     }, module.getJSONObject("flow"), module.optJSONObject("references"),
-                    module.optJSONArray("ownerOnly")?.strings().orEmpty())
+                    module.optJSONArray("ownerOnly")?.strings().orEmpty(), module.optString("work"))
             }, data.getString("siteKind"), data.optJSONObject("firstTask")?.optString("title").orEmpty(),
             data.optJSONObject("firstTask")?.optString("detail").orEmpty())
     }

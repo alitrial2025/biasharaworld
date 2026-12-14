@@ -71,6 +71,17 @@ import { useDemo } from "@/lib/store";
 
 const icons: Record<string, typeof Package> = {
   industry: ClipboardList,
+  "customer-holds": ShoppingBag,
+  "supplier-returns": Truck,
+  "shelf-runs": Boxes,
+  "price-audits": ScanLine,
+  "trade-orders": FileText,
+  parcels: Package,
+  engagements: FileCheck,
+  opportunities: Users,
+  tables: Utensils,
+  funds: HandHeart,
+  enrolments: GraduationCap,
   reports: BarChart3,
   sales: ShoppingBag,
   inventory: Package,
@@ -130,14 +141,17 @@ export function IndustryHome() {
   const industry = industryFor(state.profile.type, store.workspace?.siteKind);
   const role = store.workspace?.role ?? "";
   const actions = dailyActions(industry.id, role, industry.siteKind);
+  const work = industry.modules.filter(
+    (module) => module.work && ["Owner", "Manager"].includes(role),
+  );
   const summary = useIndustrySummary(
     store.workspace?.businessId,
     industry.id,
     role,
-    !!actions?.some((action) => action.queue),
+    !!actions?.some((action) => action.queue) || work.length > 0,
   );
   const businessWide =
-    industry.modules.length > 0 || industry.id === "services";
+    !["retail", "supermarket", "wholesale", "online"].includes(industry.id);
   const branch = state.operations.branches.find(
     (item) => item.id === state.operations.activeBranch,
   );
@@ -153,7 +167,7 @@ export function IndustryHome() {
         </div>
       </div>
       {role === "Owner" && store.workspace && <SetupGuide key={store.workspace.businessId+industry.id} businessId={store.workspace.businessId} industry={industry.id}/>}
-      {actions ? (
+      {actions && (
         <section className="commerce-home" aria-labelledby="daily-work">
           <div className="commerce-home-heading">
             <h2 id="daily-work">
@@ -192,14 +206,6 @@ export function IndustryHome() {
               );
             })}
           </div>
-          {summary.error && (
-            <p role="status">
-              <T>{summary.error}</T>{" "}
-              <LocalButton className="text-button" onClick={summary.retry}>
-                <T>Retry</T>
-              </LocalButton>
-            </p>
-          )}
           <div className="commerce-home-links">
             <Link className="text-link" href="/dashboard/assistant">
               <Sparkles size={16} />
@@ -211,14 +217,43 @@ export function IndustryHome() {
             </Link>
           </div>
         </section>
-      ) : (
+      )}
+      {work.length > 0 && (
+        <section className="work-queues" aria-labelledby="queue-title">
+          <div className="commerce-home-heading">
+            <h2 id="queue-title"><T>Work queues</T></h2>
+            <p><T>All branches</T></p>
+          </div>
+          <div className="queue-list">
+            {work.map((module) => {
+              const count = summary.counts?.[module.id];
+              const Icon = icons[module.fields.find(field => field.module)?.module ?? module.id] ?? ClipboardList;
+              return (
+                <Link key={module.id} className="queue-entry" href={`/dashboard/industry?module=${module.id}${count ? "&view=attention" : ""}`}>
+                  <Icon aria-hidden size={20} />
+                  <div><strong>{module.label}</strong><p>{module.work}</p></div>
+                  {count !== undefined && <span className="queue-count">{count} open</span>}
+                  <ArrowRight aria-hidden size={17} />
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+      {summary.error && (
+        <p role="status">
+          <T>{summary.error}</T>{" "}
+          <LocalButton className="text-button" onClick={summary.retry}><T>Retry</T></LocalButton>
+        </p>
+      )}
+      {!actions && (
         <>
           {workspaceCanUse("industry", industry, role) &&
-            role !== "Cashier" && (
+            industry.modules.some(module => !module.work) && role !== "Cashier" && (
               <section aria-label={industry.label}>
                 <h2>{industry.label}</h2>
                 <div className="industry-links">
-                  {industry.modules.map((module) => (
+                  {industry.modules.filter(module => !module.work).map((module) => (
                     <Link
                       className="card industry-link"
                       href={`/dashboard/industry?module=${module.id}`}

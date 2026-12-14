@@ -1,3 +1,4 @@
+import { validateWork } from "./industry-work";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
@@ -102,13 +103,14 @@ function valuesFor(
         type,
         module: target,
         optional,
+        allowZero,
         statuses,
       }: IndustryField) => {
         const value = input[key];
         if (optional && (value === undefined || value === "")) return [];
         const parsed = (
           type === "count"
-            ? z.number().int().min(1).max(1e6)
+            ? z.number().int().min(allowZero ? 0 : 1).max(1e6)
             : type === "money"
               ? z.number().int().min(0).max(1e12)
               : type === "date"
@@ -364,6 +366,7 @@ export function applyIndustryCommand(
       }
     }
     validate?.({ ...context, record });
+    if (definition.work) validateWork({ ...context, record });
     records.unshift(record);
   } else if (input.action === "admit") {
     requireRule(
@@ -510,6 +513,7 @@ export function applyIndustryCommand(
     });
     if (industry.id === "finance" && input.status === "In review")
       note = "Assigned to the business owner for independent review.";
+    validateWork({ ...context, record, nextStatus: input.status, reference: input.reference });
     record.status = input.status;
   }
   // Older records still have their current status even when their earlier history was not captured.

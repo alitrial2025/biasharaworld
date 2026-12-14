@@ -37,6 +37,7 @@ import com.biashara.app.BuildConfig
 import com.biashara.app.data.activityCount
 import com.biashara.app.data.workspaceZone
 import com.biashara.app.data.DemoStore
+import com.biashara.app.data.Product
 import com.biashara.app.data.LiveBackend
 import com.biashara.app.data.json
 import com.biashara.app.data.minorMoney
@@ -92,7 +93,8 @@ internal fun LiveIndustryHome(
 ) {
     val actions = catalog.dailyActions(industry, role)
     var retry by remember { mutableIntStateOf(0) }
-    val summary = rememberIndustrySummary(store.backend, industry.id, role, actions?.any { it.queue != null } == true, retry)
+    val work = industry.modules.filter { it.work.isNotBlank() && role in listOf("Owner", "Manager") }
+    val summary = rememberIndustrySummary(store.backend, industry.id, role, work.isNotEmpty() || actions?.any { it.queue != null } == true, retry)
     val uri = LocalUriHandler.current
     Page {
         SurfaceCard(color = Forest) {
@@ -113,7 +115,7 @@ internal fun LiveIndustryHome(
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     AppText("Daily work", style = MaterialTheme.typography.titleLarge)
                     AppText(
-                        if (industry.modules.isNotEmpty() || industry.id == "services") "All branches"
+                        if (industry.id !in listOf("retail","supermarket","wholesale","online")) "All branches"
                         else store.operations.branchName,
                         color = Muted,
                     )
@@ -143,10 +145,6 @@ internal fun LiveIndustryHome(
                     }
                 }
             }
-            if (summary.failed) {
-                AppText("Could not load current work counts.", color = Muted)
-                TextButton(onClick = { retry++ }) { AppText("Retry") }
-            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = { open("assistant", "") }) { AppText("BiasharaAI") }
                 TextButton(onClick = {
@@ -154,12 +152,38 @@ internal fun LiveIndustryHome(
                     uri.openUri("$host/contact")
                 }) { AppText("Contact support") }
             }
-            return@Page
         }
-        if (industry.allows("industry", role) && role != "Cashier") {
+        if (work.isNotEmpty()) {
+            AppText("Work queues", style = MaterialTheme.typography.titleLarge)
+            SurfaceCard {
+                work.forEachIndexed { index, module ->
+                    if (index > 0) HorizontalDivider(color = Line)
+                    val count = summary.count(module.id)
+                    TextButton(
+                        onClick = { open(if ((count ?: 0) > 0) "industry/attention" else "industry", module.id) },
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(vertical = 8.dp),
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            AppText(module.label, style = MaterialTheme.typography.titleMedium)
+                            AppText(module.work, color = Muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        count?.let { AppText("$it open", color = Green) }
+                        AppIcon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.padding(start = 6.dp).size(16.dp))
+                    }
+                }
+            }
+        }
+        if (summary.failed) {
+            AppText("Could not load current work counts.", color = Muted)
+            TextButton(onClick = { retry++ }) { AppText("Retry") }
+        }
+        if (actions != null) return@Page
+        if (industry.allows("industry", role) && role != "Cashier" && industry.modules.any { it.work.isBlank() }) {
             AppText(industry.label, style = MaterialTheme.typography.titleMedium)
             SurfaceCard {
-                industry.modules.forEach { module ->
+                industry.modules.filter { it.work.isBlank() }.forEach { module ->
                     TextButton(onClick = { open("industry", module.id) }) { AppText(module.label) }
                 }
             }
@@ -231,7 +255,7 @@ internal fun LiveWorkspaceMore(store: DemoStore, role: String, industry: Industr
 @Composable
 internal fun LiveIndustryRecordsScreen(
     backend: LiveBackend, industry: Industry, role: String, initialModule: String,
-    initialAttention: Boolean, queues: List<DailyAction>, back: () -> Unit, customerAccess: () -> Unit,
+    initialAttention: Boolean, products: List<Product>, queues: List<DailyAction>, back: () -> Unit, customerAccess: () -> Unit,
 ) {
     var data by remember { mutableStateOf<JSONObject?>(null) }
     var selected by rememberSaveable { mutableStateOf(initialModule) }
@@ -381,7 +405,10 @@ internal fun LiveIndustryRecordsScreen(
             ToolSelect("Record type", module.id, industry.modules.map { it.id to it.label }) {
                 selected = it; filter = ""; attention = false; limit = 30
             }
-            val priority = queues.firstOrNull { it.module == module.id }
+            val priority = queues.firstOrNull { it.module == module.id } ?: if (module.work.isNotBlank()) {
+                AppText(module.work, color = Muted)
+                DailyAction("industry", "Open work", null, null, ActivityQueue(module.id, module.openStatuses, null, 0, null), null)
+            } else null
             val matchQueue = if (attention) priority?.queue?.matcher(LocalDate.now(workspaceZone)) else null
             if (priority != null) {
                 val view = if (attention) priority.label else "All records"
@@ -393,7 +420,7 @@ internal fun LiveIndustryRecordsScreen(
             if (module.id == "seats") {
                 PrimaryButton("Add numbered seats", { addingSeats = true }, enabled = !busy, tone = Green)
             }
-            if (matchQueue == null && (industry.id != "finance" || role == "Manager")) {
+            if ((matchQueue == null || module.work.isNotBlank()) && (industry.id != "finance" || role == "Manager")) {
                 PrimaryButton("Add record", { adding = true }, enabled = !busy, tone = Green)
             }
             OutlinedTextField(filter, { filter = it; limit = 30 }, label = { AppText("Search ${module.label.lowercase()}") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -408,8 +435,12 @@ internal fun LiveIndustryRecordsScreen(
                         (byId[value]?.optString("name") ?: value).contains(term, true)
                     } })
             }
-            if (matches.isEmpty()) AppText("No matching records.", color = Muted)
-            matches.take(limit).forEach { record ->
+            val ordered = if (module.work.isNotBlank() && attention) matches.sortedBy {
+                val fields = it.getJSONObject("values")
+                fields.optString("due", fields.optString("start"))
+            } else matches
+            if (matches.isEmpty()) AppText(if (attention && filter.isBlank()) "No open work." else "No matching records.", color = Muted)
+            ordered.take(limit).forEach { record ->
                 val status = record.getString("status")
                 val fields = record.getJSONObject("values")
                 SurfaceCard {
@@ -418,6 +449,10 @@ internal fun LiveIndustryRecordsScreen(
                         runCatching { !Instant.parse(it).isAfter(Instant.now()) }.getOrDefault(false)
                     }
                     AppText(if (expired) "Reservation expired" else status, color = Green)
+                    if (module.work.isNotBlank() && status in module.openStatuses && fields.has("due")) {
+                        val due = fields.getString("due")
+                        if (due <= today) AppText(if (due < today) "Overdue" else "Due today", color = Coral)
+                    }
                     if (industry.id == "finance" && status in listOf("Submitted", "In review") &&
                         fields.optString("reviewDue").let { it.isNotEmpty() && it < today }
                     ) AppText("Overdue", color = Coral)
@@ -480,7 +515,7 @@ internal fun LiveIndustryRecordsScreen(
             confirmButton = { TextButton(onClick = { history = null }) { AppText("Close") } },
         )
     }
-    if (adding) IndustryRecordDialog(module, records, error, busy, { adding = false }) { name, values ->
+    if (adding) IndustryRecordDialog(module, products, records, error, busy, { adding = false }) { name, values ->
         save(json("action" to "create", "name" to name, "module" to module.id, "values" to values)) { adding = false }
     }
     action?.let { (record, status) ->
@@ -642,6 +677,7 @@ private fun SeatRangeDialog(
 @Composable
 private fun IndustryRecordDialog(
     module: IndustryModule,
+    products: List<Product>,
     records: List<JSONObject>,
     serverError: String,
     busy: Boolean,
@@ -685,6 +721,20 @@ private fun IndustryRecordDialog(
                                 "count" -> KeyboardType.Number
                                 else -> KeyboardType.Text
                             }))
+                        if (field.inventory && products.isNotEmpty()) {
+                            AppText("Search inventory by name, SKU or barcode, or enter your own reference.", color = Muted, fontSize = 12.sp)
+                            val query = value.trim()
+                            if (query.isNotBlank()) products.asSequence().filter { product ->
+                                product.name.contains(query, true) || product.sku.contains(query, true) || product.barcode.contains(query)
+                            }.take(4).forEach { product ->
+                                TextButton(onClick = {
+                                    fields[field.key] = listOf(product.name,product.sku).filter { it.isNotBlank() }.joinToString(" · ").take(240)
+                                    val price = java.math.BigDecimal.valueOf(product.priceMinor, 2).toPlainString()
+                                    if (module.id == "customer-holds") fields["price"] = price
+                                    if (module.id == "price-audits") fields["till"] = price
+                                }) { AppText("${product.name} · ${product.sku} · ${minorMoney(product.priceMinor)}") }
+                            }
+                        }
                     }
                 }
                 if (error.isNotBlank() || serverError.isNotBlank()) AppText(error.ifBlank { serverError }, color = Coral)

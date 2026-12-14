@@ -5,7 +5,120 @@
     "siteKind": "shop",
     "label": "Retail and kiosks",
     "tools": ["sales", "inventory", "customers"],
-    "modules": [],
+    "modules": [
+      {
+        "id": "customer-holds",
+        "label": "Customer holds",
+        "name": "Hold number",
+        "work": "Set aside an item and match collection to a till receipt. Holds do not change stock.",
+        "fields": [
+          {
+            "key": "buyer",
+            "label": "Customer reference",
+            "type": "text"
+          },
+          {
+            "key": "item",
+            "label": "Product or SKU",
+            "type": "text",
+            "inventory": true
+          },
+          {
+            "key": "quantity",
+            "label": "Units",
+            "type": "count"
+          },
+          {
+            "key": "price",
+            "label": "Price per unit (KES)",
+            "type": "money"
+          },
+          {
+            "key": "due",
+            "label": "Collect by",
+            "type": "date"
+          },
+          {
+            "key": "total",
+            "label": "Hold value (KES)",
+            "type": "money",
+            "readOnly": true
+          }
+        ],
+        "flow": {
+          "Held": [
+            "Collected",
+            "Cancelled"
+          ],
+          "Collected": [],
+          "Cancelled": []
+        },
+        "references": {
+          "Collected": "Sale receipt reference"
+        }
+      },
+      {
+        "id": "supplier-returns",
+        "label": "Supplier returns",
+        "name": "Return number",
+        "work": "Track damaged goods until the supplier issues a credit. Record stock adjustments in inventory.",
+        "fields": [
+          {
+            "key": "supplier",
+            "label": "Supplier",
+            "type": "text"
+          },
+          {
+            "key": "item",
+            "label": "Product or SKU",
+            "type": "text",
+            "inventory": true
+          },
+          {
+            "key": "quantity",
+            "label": "Units",
+            "type": "count"
+          },
+          {
+            "key": "price",
+            "label": "Credit per unit (KES)",
+            "type": "money"
+          },
+          {
+            "key": "reason",
+            "label": "Reason for return",
+            "type": "text"
+          },
+          {
+            "key": "due",
+            "label": "Credit due",
+            "type": "date"
+          },
+          {
+            "key": "total",
+            "label": "Expected credit (KES)",
+            "type": "money",
+            "readOnly": true
+          }
+        ],
+        "flow": {
+          "Requested": [
+            "Sent back",
+            "Rejected"
+          ],
+          "Sent back": [
+            "Credited",
+            "Rejected"
+          ],
+          "Credited": [],
+          "Rejected": []
+        },
+        "references": {
+          "Sent back": "Dispatch reference",
+          "Credited": "Credit note number"
+        }
+      }
+    ],
     "aliases": ["Retail shop", "Retail", "Kiosk"]
   },
   {
@@ -14,7 +127,114 @@
     "siteKind": "shop",
     "label": "Supermarkets",
     "tools": ["sales", "inventory", "customers", "orders"],
-    "modules": [],
+    "modules": [
+      {
+        "id": "shelf-runs",
+        "label": "Shelf replenishment",
+        "name": "Run number",
+        "work": "Assign a shelf gap to a team member and verify the refill.",
+        "fields": [
+          {
+            "key": "aisle",
+            "label": "Aisle or shelf",
+            "type": "text"
+          },
+          {
+            "key": "item",
+            "label": "Product or SKU",
+            "type": "text",
+            "inventory": true
+          },
+          {
+            "key": "quantity",
+            "label": "Units to refill",
+            "type": "count"
+          },
+          {
+            "key": "staff",
+            "label": "Team member",
+            "type": "text"
+          },
+          {
+            "key": "due",
+            "label": "Refill by",
+            "type": "date"
+          }
+        ],
+        "flow": {
+          "Assigned": [
+            "Refilled",
+            "Cancelled"
+          ],
+          "Refilled": [
+            "Checked",
+            "Cancelled"
+          ],
+          "Checked": [],
+          "Cancelled": []
+        },
+        "references": {
+          "Checked": "Shelf check reference"
+        }
+      },
+      {
+        "id": "price-audits",
+        "label": "Shelf price checks",
+        "name": "Check number",
+        "work": "Compare the shelf label with the till price. Record corrections before closing a mismatch.",
+        "fields": [
+          {
+            "key": "aisle",
+            "label": "Aisle or shelf",
+            "type": "text"
+          },
+          {
+            "key": "item",
+            "label": "Product or SKU",
+            "type": "text",
+            "inventory": true
+          },
+          {
+            "key": "shelf",
+            "label": "Shelf price (KES)",
+            "type": "money"
+          },
+          {
+            "key": "till",
+            "label": "Till price (KES)",
+            "type": "money"
+          },
+          {
+            "key": "due",
+            "label": "Check by",
+            "type": "date"
+          },
+          {
+            "key": "gap",
+            "label": "Price difference (KES)",
+            "type": "money",
+            "readOnly": true
+          }
+        ],
+        "flow": {
+          "Flagged": [
+            "Corrected",
+            "Cancelled"
+          ],
+          "Corrected": [
+            "Verified",
+            "Cancelled"
+          ],
+          "Verified": [],
+          "Cancelled": [],
+          "Matched": []
+        },
+        "references": {
+          "Corrected": "Correction reference",
+          "Verified": "Till recheck reference"
+        }
+      }
+    ],
     "aliases": ["Mini market", "Minimarket", "Supermarket"]
   },
   {
@@ -23,7 +243,115 @@
     "siteKind": "shop",
     "label": "Wholesale and distribution",
     "tools": ["orders", "inventory", "supplier-network"],
-    "modules": [],
+    "modules": [
+      {
+        "id": "trade-orders",
+        "label": "Trade orders",
+        "name": "Trade order number",
+        "work": "Quote a bulk order and approve the agreed pack price before allocating deliveries.",
+        "fields": [
+          {
+            "key": "buyer",
+            "label": "Trade customer",
+            "type": "text"
+          },
+          {
+            "key": "item",
+            "label": "Product or SKU",
+            "type": "text",
+            "inventory": true
+          },
+          {
+            "key": "quantity",
+            "label": "Packs ordered",
+            "type": "count"
+          },
+          {
+            "key": "price",
+            "label": "Price per pack (KES)",
+            "type": "money"
+          },
+          {
+            "key": "due",
+            "label": "Deliver by",
+            "type": "date"
+          },
+          {
+            "key": "total",
+            "label": "Order value (KES)",
+            "type": "money",
+            "readOnly": true
+          }
+        ],
+        "flow": {
+          "Quoted": [
+            "Confirmed",
+            "Cancelled"
+          ],
+          "Confirmed": [
+            "Cancelled"
+          ],
+          "Fulfilled": [],
+          "Cancelled": []
+        },
+        "references": {
+          "Confirmed": "Customer purchase order"
+        }
+      },
+      {
+        "id": "load-outs",
+        "label": "Split deliveries",
+        "name": "Load number",
+        "work": "Allocate a confirmed order across loads. The final delivery completes the order.",
+        "fields": [
+          {
+            "key": "order",
+            "label": "Trade order",
+            "type": "reference",
+            "module": "trade-orders",
+            "statuses": [
+              "Confirmed"
+            ]
+          },
+          {
+            "key": "quantity",
+            "label": "Packs in load",
+            "type": "count"
+          },
+          {
+            "key": "vehicle",
+            "label": "Vehicle or carrier",
+            "type": "text"
+          },
+          {
+            "key": "due",
+            "label": "Delivery date",
+            "type": "date"
+          },
+          {
+            "key": "total",
+            "label": "Load value (KES)",
+            "type": "money",
+            "readOnly": true
+          }
+        ],
+        "flow": {
+          "Allocated": [
+            "Dispatched",
+            "Cancelled"
+          ],
+          "Dispatched": [
+            "Delivered"
+          ],
+          "Delivered": [],
+          "Cancelled": []
+        },
+        "references": {
+          "Dispatched": "Waybill number",
+          "Delivered": "Proof of delivery"
+        }
+      }
+    ],
     "aliases": ["Wholesale"]
   },
   {
@@ -32,7 +360,104 @@
     "siteKind": "shop",
     "label": "E-commerce",
     "tools": ["online-shop", "deliveries", "inventory"],
-    "modules": [],
+    "modules": [
+      {
+        "id": "parcels",
+        "label": "Parcel tracking",
+        "name": "Tracking number",
+        "work": "Track a parcel from packing to proof of delivery. Use the original shop order number.",
+        "fields": [
+          {
+            "key": "order",
+            "label": "Shop order number",
+            "type": "text"
+          },
+          {
+            "key": "carrier",
+            "label": "Courier",
+            "type": "text"
+          },
+          {
+            "key": "packages",
+            "label": "Package count",
+            "type": "count"
+          },
+          {
+            "key": "due",
+            "label": "Promised date",
+            "type": "date"
+          }
+        ],
+        "flow": {
+          "Packed": [
+            "In transit",
+            "Cancelled"
+          ],
+          "In transit": [
+            "Delivered",
+            "Cancelled"
+          ],
+          "Delivered": [],
+          "Cancelled": []
+        },
+        "references": {
+          "Delivered": "Delivery confirmation"
+        }
+      },
+      {
+        "id": "exchanges",
+        "label": "Return requests",
+        "name": "Return number",
+        "work": "Check returned items against a delivered parcel before recording a replacement or refund.",
+        "fields": [
+          {
+            "key": "parcel",
+            "label": "Delivered parcel",
+            "type": "reference",
+            "module": "parcels",
+            "statuses": [
+              "Delivered"
+            ]
+          },
+          {
+            "key": "item",
+            "label": "Item or SKU",
+            "type": "text",
+            "inventory": true
+          },
+          {
+            "key": "reason",
+            "label": "Reason",
+            "type": "text"
+          },
+          {
+            "key": "due",
+            "label": "Respond by",
+            "type": "date"
+          }
+        ],
+        "flow": {
+          "Requested": [
+            "Received",
+            "Declined"
+          ],
+          "Received": [
+            "Inspected",
+            "Declined"
+          ],
+          "Inspected": [
+            "Resolved",
+            "Declined"
+          ],
+          "Resolved": [],
+          "Declined": []
+        },
+        "references": {
+          "Resolved": "Refund or replacement reference",
+          "Declined": "Reason for declining"
+        }
+      }
+    ],
     "aliases": ["Online store"]
   },
   {
@@ -41,7 +466,125 @@
     "siteKind": "website",
     "label": "Professional services",
     "tools": ["bookings", "customers"],
-    "modules": [],
+    "modules": [
+      {
+        "id": "engagements",
+        "label": "Client engagements",
+        "name": "Job number",
+        "work": "Agree the fee and scope, then track the work through client sign-off.",
+        "fields": [
+          {
+            "key": "client",
+            "label": "Client reference",
+            "type": "text"
+          },
+          {
+            "key": "scope",
+            "label": "Scope of work",
+            "type": "text"
+          },
+          {
+            "key": "staff",
+            "label": "Lead professional",
+            "type": "text"
+          },
+          {
+            "key": "amount",
+            "label": "Agreed fee (KES)",
+            "type": "money"
+          },
+          {
+            "key": "due",
+            "label": "Delivery date",
+            "type": "date"
+          }
+        ],
+        "flow": {
+          "Proposed": [
+            "Accepted",
+            "Cancelled"
+          ],
+          "Accepted": [
+            "In progress",
+            "Cancelled"
+          ],
+          "In progress": [
+            "Signed off",
+            "Cancelled"
+          ],
+          "Signed off": [],
+          "Cancelled": []
+        },
+        "references": {
+          "Accepted": "Agreement reference",
+          "Signed off": "Client acceptance reference"
+        }
+      },
+      {
+        "id": "time-entries",
+        "label": "Billable time",
+        "name": "Entry number",
+        "work": "Log staff time against an active job. Review its value before linking an invoice.",
+        "fields": [
+          {
+            "key": "job",
+            "label": "Engagement",
+            "type": "reference",
+            "module": "engagements",
+            "statuses": [
+              "Accepted",
+              "In progress"
+            ]
+          },
+          {
+            "key": "staff",
+            "label": "Team member",
+            "type": "text"
+          },
+          {
+            "key": "task",
+            "label": "Work completed",
+            "type": "text"
+          },
+          {
+            "key": "worked",
+            "label": "Work date",
+            "type": "date"
+          },
+          {
+            "key": "minutes",
+            "label": "Minutes",
+            "type": "count"
+          },
+          {
+            "key": "price",
+            "label": "Hourly rate (KES)",
+            "type": "money"
+          },
+          {
+            "key": "total",
+            "label": "Billable value (KES)",
+            "type": "money",
+            "readOnly": true
+          }
+        ],
+        "flow": {
+          "Logged": [
+            "Reviewed",
+            "Voided"
+          ],
+          "Reviewed": [
+            "Invoiced",
+            "Voided"
+          ],
+          "Invoiced": [],
+          "Voided": []
+        },
+        "references": {
+          "Invoiced": "Invoice number"
+        }
+      }
+    ],
     "aliases": ["Service business", "Services"]
   },
   {
@@ -180,6 +723,54 @@
           "Withdrawn": [],
           "Closed": []
         }
+      },
+      {
+        "id": "claim-evidence",
+        "label": "Claim evidence",
+        "name": "Evidence reference",
+        "work": "Follow up missing documents before a claim decision. Keep files in the authorised system.",
+        "fields": [
+          {
+            "key": "claim",
+            "label": "Claim",
+            "type": "reference",
+            "module": "claims",
+            "statuses": [
+              "Filed",
+              "In review"
+            ]
+          },
+          {
+            "key": "document",
+            "label": "Document type",
+            "type": "text"
+          },
+          {
+            "key": "due",
+            "label": "Request deadline",
+            "type": "date"
+          }
+        ],
+        "flow": {
+          "Requested": [
+            "Received",
+            "Waived"
+          ],
+          "Received": [
+            "Checked",
+            "Waived"
+          ],
+          "Checked": [],
+          "Waived": []
+        },
+        "references": {
+          "Received": "Secure file reference",
+          "Checked": "Review reference",
+          "Waived": "Reason for waiver"
+        },
+        "ownerOnly": [
+          "Waived"
+        ]
       }
     ],
     "aliases": []
@@ -329,6 +920,57 @@
           "In progress": ["Resolved"],
           "Resolved": []
         }
+      },
+      {
+        "id": "repair-visits",
+        "label": "Repair visits",
+        "name": "Visit number",
+        "work": "Assign a contractor and approve the estimate before recording completed repairs.",
+        "fields": [
+          {
+            "key": "repair",
+            "label": "Maintenance request",
+            "type": "reference",
+            "module": "maintenance",
+            "statuses": [
+              "Open",
+              "In progress"
+            ]
+          },
+          {
+            "key": "contractor",
+            "label": "Contractor",
+            "type": "text"
+          },
+          {
+            "key": "due",
+            "label": "Visit date",
+            "type": "date"
+          },
+          {
+            "key": "amount",
+            "label": "Estimated cost (KES)",
+            "type": "money"
+          }
+        ],
+        "flow": {
+          "Scheduled": [
+            "Authorised",
+            "Cancelled"
+          ],
+          "Authorised": [
+            "Completed",
+            "Cancelled"
+          ],
+          "Completed": [],
+          "Cancelled": []
+        },
+        "references": {
+          "Completed": "Work completion reference"
+        },
+        "ownerOnly": [
+          "Authorised"
+        ]
       }
     ],
     "aliases": []
@@ -470,6 +1112,57 @@
           "Refund recorded": "External refund reference"
         },
         "ownerOnly": ["Refund recorded"]
+      },
+      {
+        "id": "crew-shifts",
+        "label": "Event crew",
+        "name": "Shift number",
+        "work": "Assign crew to a scheduled event and prevent overlapping shifts for the same person.",
+        "fields": [
+          {
+            "key": "event",
+            "label": "Event",
+            "type": "reference",
+            "module": "events",
+            "statuses": [
+              "Scheduled"
+            ]
+          },
+          {
+            "key": "staff",
+            "label": "Crew reference",
+            "type": "text"
+          },
+          {
+            "key": "position",
+            "label": "Role or station",
+            "type": "text"
+          },
+          {
+            "key": "start",
+            "label": "Shift start (EAT)",
+            "type": "datetime"
+          },
+          {
+            "key": "end",
+            "label": "Shift end (EAT)",
+            "type": "datetime"
+          }
+        ],
+        "flow": {
+          "Planned": [
+            "Checked in",
+            "Cancelled"
+          ],
+          "Checked in": [
+            "Checked out"
+          ],
+          "Checked out": [],
+          "Cancelled": []
+        },
+        "references": {
+          "Checked out": "Supervisor reference"
+        }
       }
     ],
     "aliases": ["Cinema", "Concerts", "Events"]
@@ -585,6 +1278,55 @@
           "Declined": [],
           "Withdrawn": []
         }
+      },
+      {
+        "id": "loan-checks",
+        "label": "Loan file checks",
+        "name": "Checklist reference",
+        "work": "Track required evidence before independent review. Use internal references only.",
+        "fields": [
+          {
+            "key": "loan",
+            "label": "Loan review",
+            "type": "reference",
+            "module": "loan-reviews",
+            "statuses": [
+              "Submitted",
+              "In review"
+            ]
+          },
+          {
+            "key": "document",
+            "label": "Evidence type",
+            "type": "text"
+          },
+          {
+            "key": "due",
+            "label": "Review by",
+            "type": "date"
+          }
+        ],
+        "flow": {
+          "Requested": [
+            "Submitted",
+            "Withdrawn"
+          ],
+          "Submitted": [
+            "Checked",
+            "Withdrawn"
+          ],
+          "Checked": [],
+          "Withdrawn": []
+        },
+        "references": {
+          "Submitted": "Secure evidence reference",
+          "Checked": "Review note reference",
+          "Withdrawn": "Withdrawal reason"
+        },
+        "ownerOnly": [
+          "Checked",
+          "Withdrawn"
+        ]
       }
     ],
     "aliases": ["Bank", "Banking", "SACCO"]
@@ -685,6 +1427,58 @@
           "Seated": ["Cleared"],
           "Cleared": []
         }
+      },
+      {
+        "id": "table-bookings",
+        "label": "Table reservations",
+        "name": "Reservation number",
+        "work": "Prevent double bookings against a table’s capacity and reservation times.",
+        "fields": [
+          {
+            "key": "table",
+            "label": "Table",
+            "type": "reference",
+            "module": "tables",
+            "statuses": [
+              "Available"
+            ]
+          },
+          {
+            "key": "guest",
+            "label": "Guest reference",
+            "type": "text"
+          },
+          {
+            "key": "party",
+            "label": "Guests",
+            "type": "count"
+          },
+          {
+            "key": "start",
+            "label": "Arrival (EAT)",
+            "type": "datetime"
+          },
+          {
+            "key": "end",
+            "label": "Table release (EAT)",
+            "type": "datetime"
+          }
+        ],
+        "flow": {
+          "Booked": [
+            "Confirmed",
+            "Cancelled"
+          ],
+          "Confirmed": [
+            "Honoured",
+            "Cancelled"
+          ],
+          "Honoured": [],
+          "Cancelled": []
+        },
+        "references": {
+          "Honoured": "Seating reference"
+        }
       }
     ],
     "aliases": []
@@ -772,6 +1566,60 @@
           "Checked in": ["Checked out"],
           "Checked out": [],
           "Cancelled": []
+        }
+      },
+      {
+        "id": "guest-extras",
+        "label": "Guest extras",
+        "name": "Charge number",
+        "work": "Post extras to a checked-in stay. Match each charge to a folio before checkout.",
+        "fields": [
+          {
+            "key": "stay",
+            "label": "Guest stay",
+            "type": "reference",
+            "module": "stays",
+            "statuses": [
+              "Checked in"
+            ]
+          },
+          {
+            "key": "item",
+            "label": "Extra service",
+            "type": "text"
+          },
+          {
+            "key": "quantity",
+            "label": "Units",
+            "type": "count"
+          },
+          {
+            "key": "price",
+            "label": "Unit rate (KES)",
+            "type": "money"
+          },
+          {
+            "key": "total",
+            "label": "Charge value (KES)",
+            "type": "money",
+            "readOnly": true
+          }
+        ],
+        "flow": {
+          "Pending": [
+            "Posted",
+            "Voided"
+          ],
+          "Posted": [
+            "Settled"
+          ],
+          "Settled": [],
+          "Voided": []
+        },
+        "references": {
+          "Posted": "Folio reference",
+          "Settled": "Receipt reference",
+          "Voided": "Void reason"
         }
       }
     ],
@@ -954,6 +1802,53 @@
           "Verified": [],
           "Voided": []
         }
+      },
+      {
+        "id": "batch-shipments",
+        "label": "Batch shipments",
+        "name": "Shipment number",
+        "work": "Allocate verified output to customers without exceeding the released batch yield.",
+        "fields": [
+          {
+            "key": "batch",
+            "label": "Released batch",
+            "type": "reference",
+            "module": "batches",
+            "statuses": [
+              "Released"
+            ]
+          },
+          {
+            "key": "buyer",
+            "label": "Customer reference",
+            "type": "text"
+          },
+          {
+            "key": "quantity",
+            "label": "Units shipped",
+            "type": "count"
+          },
+          {
+            "key": "due",
+            "label": "Dispatch by",
+            "type": "date"
+          }
+        ],
+        "flow": {
+          "Allocated": [
+            "Dispatched",
+            "Cancelled"
+          ],
+          "Dispatched": [
+            "Delivered"
+          ],
+          "Delivered": [],
+          "Cancelled": []
+        },
+        "references": {
+          "Dispatched": "Dispatch note",
+          "Delivered": "Delivery receipt"
+        }
       }
     ],
     "aliases": []
@@ -1065,6 +1960,63 @@
         "references": {
           "Released": "Release reason"
         }
+      },
+      {
+        "id": "trip-spend",
+        "label": "Trip expenses",
+        "name": "Expense number",
+        "work": "Review driver costs against a dispatch and match reimbursements to a receipt.",
+        "fields": [
+          {
+            "key": "dispatch",
+            "label": "Dispatch",
+            "type": "reference",
+            "module": "dispatch",
+            "statuses": [
+              "Dispatched",
+              "Exception",
+              "Delivered"
+            ]
+          },
+          {
+            "key": "item",
+            "label": "Expense category",
+            "type": "text"
+          },
+          {
+            "key": "amount",
+            "label": "Claimed cost (KES)",
+            "type": "money"
+          },
+          {
+            "key": "receipt",
+            "label": "Expense receipt number",
+            "type": "text"
+          },
+          {
+            "key": "due",
+            "label": "Review by",
+            "type": "date"
+          }
+        ],
+        "flow": {
+          "Submitted": [
+            "Cleared",
+            "Rejected"
+          ],
+          "Cleared": [
+            "Reimbursed"
+          ],
+          "Reimbursed": [],
+          "Rejected": []
+        },
+        "references": {
+          "Reimbursed": "Reimbursement reference",
+          "Rejected": "Rejection reason"
+        },
+        "ownerOnly": [
+          "Cleared"
+        ]
       }
     ],
     "aliases": []
@@ -1250,6 +2202,64 @@
           "Rejected": "Rejection reason",
           "Paid": "Payment reference"
         }
+      },
+      {
+        "id": "site-hours",
+        "label": "Site labour",
+        "name": "Timesheet number",
+        "work": "Check hours by worker and project, then reconcile the labour cost to payroll.",
+        "fields": [
+          {
+            "key": "project",
+            "label": "Project",
+            "type": "reference",
+            "module": "projects",
+            "statuses": [
+              "Active"
+            ]
+          },
+          {
+            "key": "staff",
+            "label": "Worker reference",
+            "type": "text"
+          },
+          {
+            "key": "worked",
+            "label": "Work date",
+            "type": "date"
+          },
+          {
+            "key": "minutes",
+            "label": "Minutes worked",
+            "type": "count"
+          },
+          {
+            "key": "price",
+            "label": "Hourly rate (KES)",
+            "type": "money"
+          },
+          {
+            "key": "total",
+            "label": "Labour cost (KES)",
+            "type": "money",
+            "readOnly": true
+          }
+        ],
+        "flow": {
+          "Logged": [
+            "Checked",
+            "Voided"
+          ],
+          "Checked": [
+            "Reconciled",
+            "Voided"
+          ],
+          "Reconciled": [],
+          "Voided": []
+        },
+        "references": {
+          "Reconciled": "Payroll reference"
+        }
       }
     ],
     "aliases": []
@@ -1391,6 +2401,65 @@
         },
         "references": {
           "Handed over": "Buyer and handoff reference"
+        }
+      },
+      {
+        "id": "produce-orders",
+        "label": "Produce orders",
+        "name": "Sale number",
+        "work": "Split a packed harvest among buyers and track collection against the original lot quantity.",
+        "fields": [
+          {
+            "key": "lot",
+            "label": "Harvest lot",
+            "type": "reference",
+            "module": "harvest-lots",
+            "statuses": [
+              "Packed",
+              "Handed over"
+            ]
+          },
+          {
+            "key": "buyer",
+            "label": "Buyer reference",
+            "type": "text"
+          },
+          {
+            "key": "quantity",
+            "label": "Quantity in lot units",
+            "type": "count"
+          },
+          {
+            "key": "price",
+            "label": "Price per lot unit (KES)",
+            "type": "money"
+          },
+          {
+            "key": "due",
+            "label": "Collection date",
+            "type": "date"
+          },
+          {
+            "key": "total",
+            "label": "Sale value (KES)",
+            "type": "money",
+            "readOnly": true
+          }
+        ],
+        "flow": {
+          "Allocated": [
+            "Collected",
+            "Cancelled"
+          ],
+          "Collected": [
+            "Paid"
+          ],
+          "Paid": [],
+          "Cancelled": []
+        },
+        "references": {
+          "Collected": "Collection note",
+          "Paid": "Payment reference"
         }
       }
     ],
@@ -1542,6 +2611,66 @@
         "references": {
           "Received": "Payment reference"
         }
+      },
+      {
+        "id": "assessments",
+        "label": "Learner assessments",
+        "name": "Result reference",
+        "work": "Check marks and calculate the percentage for an enrolled learner before releasing results.",
+        "fields": [
+          {
+            "key": "enrolment",
+            "label": "Enrolment",
+            "type": "reference",
+            "module": "enrolments",
+            "statuses": [
+              "Enrolled",
+              "Completed"
+            ]
+          },
+          {
+            "key": "exam",
+            "label": "Assessment name",
+            "type": "text"
+          },
+          {
+            "key": "score",
+            "label": "Marks earned",
+            "type": "count",
+            "allowZero": true
+          },
+          {
+            "key": "maximum",
+            "label": "Maximum marks",
+            "type": "count"
+          },
+          {
+            "key": "due",
+            "label": "Release by",
+            "type": "date"
+          },
+          {
+            "key": "percent",
+            "label": "Result (%)",
+            "type": "count",
+            "readOnly": true
+          }
+        ],
+        "flow": {
+          "Draft": [
+            "Moderated",
+            "Voided"
+          ],
+          "Moderated": [
+            "Published",
+            "Voided"
+          ],
+          "Published": [],
+          "Voided": []
+        },
+        "references": {
+          "Published": "Release reference"
+        }
       }
     ],
     "aliases": []
@@ -1638,6 +2767,49 @@
         },
         "references": {
           "Received": "Payment reference"
+        }
+      },
+      {
+        "id": "visit-reviews",
+        "label": "Visit follow-ups",
+        "name": "Follow-up reference",
+        "work": "Track administrative callbacks after a visit. Use references only and omit clinical information.",
+        "fields": [
+          {
+            "key": "visit",
+            "label": "Appointment",
+            "type": "reference",
+            "module": "appointments",
+            "statuses": [
+              "Completed",
+              "No show"
+            ]
+          },
+          {
+            "key": "staff",
+            "label": "Staff reference",
+            "type": "text"
+          },
+          {
+            "key": "due",
+            "label": "Contact by",
+            "type": "date"
+          }
+        ],
+        "flow": {
+          "Pending": [
+            "Attempted",
+            "Cancelled"
+          ],
+          "Attempted": [
+            "Closed",
+            "Cancelled"
+          ],
+          "Closed": [],
+          "Cancelled": []
+        },
+        "references": {
+          "Closed": "Administrative outcome code"
         }
       }
     ],
@@ -1801,6 +2973,73 @@
           "Recorded": "Expense reference",
           "Reversed": "Reversal reference"
         }
+      },
+      {
+        "id": "grant-reports",
+        "label": "Funder reports",
+        "name": "Report reference",
+        "work": "Prepare a report for a restricted fund with a snapshot of receipts, spending and available funds.",
+        "fields": [
+          {
+            "key": "fund",
+            "label": "Restricted fund",
+            "type": "reference",
+            "module": "funds",
+            "statuses": [
+              "Open",
+              "Closed"
+            ]
+          },
+          {
+            "key": "start",
+            "label": "Period start",
+            "type": "date"
+          },
+          {
+            "key": "end",
+            "label": "Period end",
+            "type": "date"
+          },
+          {
+            "key": "due",
+            "label": "Submit by",
+            "type": "date"
+          },
+          {
+            "key": "received",
+            "label": "Total receipts at submission (KES)",
+            "type": "money",
+            "readOnly": true
+          },
+          {
+            "key": "spent",
+            "label": "Total spending at submission (KES)",
+            "type": "money",
+            "readOnly": true
+          },
+          {
+            "key": "available",
+            "label": "Balance at submission (KES)",
+            "type": "money",
+            "readOnly": true
+          }
+        ],
+        "flow": {
+          "Draft": [
+            "Submitted",
+            "Cancelled"
+          ],
+          "Submitted": [
+            "Accepted",
+            "Cancelled"
+          ],
+          "Accepted": [],
+          "Cancelled": []
+        },
+        "references": {
+          "Submitted": "Submission reference",
+          "Accepted": "Funder acknowledgement"
+        }
       }
     ],
     "aliases": []
@@ -1811,7 +3050,108 @@
     "siteKind": "website",
     "label": "Other businesses",
     "tools": ["bookings", "customers"],
-    "modules": [],
+    "modules": [
+      {
+        "id": "opportunities",
+        "label": "Sales opportunities",
+        "name": "Opportunity number",
+        "work": "Qualify leads, estimate value and capture the agreement when a customer accepts.",
+        "fields": [
+          {
+            "key": "client",
+            "label": "Customer reference",
+            "type": "text"
+          },
+          {
+            "key": "scope",
+            "label": "Requested work",
+            "type": "text"
+          },
+          {
+            "key": "amount",
+            "label": "Expected value (KES)",
+            "type": "money"
+          },
+          {
+            "key": "due",
+            "label": "Follow up by",
+            "type": "date"
+          }
+        ],
+        "flow": {
+          "New": [
+            "Qualified",
+            "Lost"
+          ],
+          "Qualified": [
+            "Quoted",
+            "Lost"
+          ],
+          "Quoted": [
+            "Won",
+            "Lost"
+          ],
+          "Won": [],
+          "Lost": []
+        },
+        "references": {
+          "Won": "Order or agreement reference",
+          "Lost": "Reason lost"
+        }
+      },
+      {
+        "id": "milestones",
+        "label": "Delivery milestones",
+        "name": "Milestone number",
+        "work": "Break a won opportunity into deliverables within its agreed value.",
+        "fields": [
+          {
+            "key": "deal",
+            "label": "Won opportunity",
+            "type": "reference",
+            "module": "opportunities",
+            "statuses": [
+              "Won"
+            ]
+          },
+          {
+            "key": "task",
+            "label": "Deliverable",
+            "type": "text"
+          },
+          {
+            "key": "staff",
+            "label": "Responsible person",
+            "type": "text"
+          },
+          {
+            "key": "due",
+            "label": "Due date",
+            "type": "date"
+          },
+          {
+            "key": "amount",
+            "label": "Milestone value (KES)",
+            "type": "money"
+          }
+        ],
+        "flow": {
+          "Planned": [
+            "In progress",
+            "Cancelled"
+          ],
+          "In progress": [
+            "Accepted",
+            "Cancelled"
+          ],
+          "Accepted": [],
+          "Cancelled": []
+        },
+        "references": {
+          "Accepted": "Acceptance reference"
+        }
+      }
+    ],
     "aliases": ["Other", "General"]
   }
 ]

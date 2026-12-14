@@ -1012,3 +1012,51 @@ test("mobile billing keeps a pending checkout separate from a saved preference",
   await expect(page.getByRole("button",{name:"Pay KES 990 for Growth"})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
+
+test("retail work queues retain a hold and reconcile collection on mobile",async ({page},info)=>{
+  await page.setViewportSize({width:375,height:812});
+  const client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {auth:{persistSession:false,autoRefreshToken:false}});
+  const login = await client.auth.signInWithPassword({email,password});
+  if(login.error) throw login.error;
+  const actor=login.data.session!;
+  const headers = {Authorization:"Bearer "+actor.access_token};
+  const initial = await page.request.get(base+"/api/workspace",{headers});
+  const {workspace} = await initial.json();
+  const product = {name:"Canvas tote",size:"Medium",sku:"TOTE-1",category:"Bags",price:540.25,cost:230,stock:5,reorder:1,art:0};
+  const added = await page.request.post(base+"/api/workspace",{headers,data:{
+    revision:workspace.revision,requestId:randomUUID(),command:{type:"addProduct",product},
+  }});
+  expect(added.status()).toBe(200);
+  await page.addInitScript(({ key, value }) => localStorage.setItem(key,value),{key:storageKey,value:JSON.stringify(actor)});
+  await page.goto("/dashboard");
+  const work=page.getByRole("region",{name:"Work queues"});
+  const holds=work.getByRole("link",{name:/Customer holds/});
+  await expect(holds).toContainText("0 open");
+  await expect(work).not.toContainText("Table reservations");
+  await holds.click();
+  await page.getByLabel("Hold number").fill("HOLD-73");
+  await page.getByLabel("Customer reference").fill("C-440");
+  await page.getByLabel("Product or SKU").fill("TOTE-1");
+  await page.getByRole("button",{name:/Canvas tote/}).click();
+  await page.getByLabel("Units",{exact:true}).fill("3");
+  await expect(page.getByLabel("Price per unit (KES)")).toHaveValue("540.25");
+  await page.getByLabel("Collect by").fill("2025-06-14");
+  await page.getByRole("button",{name:"Save record"}).click();
+  await expect(page.getByText("Overdue")).toBeVisible();
+  await page.goto("/dashboard");
+  await expect(holds).toContainText("1 open");
+  await work.screenshot({path:info.outputPath("retail-work.png")});
+  await holds.click();
+  await expect(page).toHaveURL(/module=customer-holds&view=attention$/);
+  const record=page.locator(".industry-record");
+  await expect(record).toContainText("1,620.75");
+  await expect(record).toContainText("Canvas tote");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await page.locator(".industry-page").screenshot({path:info.outputPath("hold.png")});
+  await record.getByRole("button",{name:"Mark as collected"}).click();
+  await page.getByLabel("Sale receipt reference").fill("RCPT-73");
+  await record.getByRole("button",{name:"Confirm",exact:true}).click();
+  await expect(page.getByText("No open work.")).toBeVisible();
+  await page.goto("/dashboard");
+  await expect(holds).toContainText("0 open");
+});
