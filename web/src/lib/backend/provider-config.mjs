@@ -60,9 +60,11 @@ export function diditConfig(kind) {
   const ownerWorkflow = process.env.DIDIT_WORKFLOW_ID?.trim();
   const envWorkflow = kind === "business" ? process.env.DIDIT_COMPANY_WORKFLOW_ID?.trim() : ownerWorkflow;
   const workflow = z.uuid().safeParse(envWorkflow);
-  if (!apiKey || !secret || !workflow.success || (kind === "business" && workflow.data === ownerWorkflow)) return null;
+  if (!apiKey || !secret || !workflow.success) return null;
+  if (kind === "business" && (!z.uuid().safeParse(ownerWorkflow).success ||
+    workflow.data.toLowerCase() === ownerWorkflow?.toLowerCase())) return null;
   const mode = apiKey.startsWith("sk_test_") ? "sandbox" : apiKey.startsWith("sk_live_") ? "live" : null;
   const expected = expectedDiditEnvironment();
   if (mode && expected && mode !== expected) return null;
-  return { apiKey, workflowId: workflow.data, secret };
+  return { apiKey, workflowId: workflow.data.toLowerCase(), secret };
 }

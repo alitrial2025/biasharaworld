@@ -57,7 +57,7 @@ async function paymentStatus(id: string, verified: boolean) {
   if (account.error) return "unknown";
   if (!account.data) return "none";
   const code = account.data.subaccount_code;
-  if (!code) return "pending";
+  if (!code) return "unknown";
   return (await settlementVerified(code)) ? "connected" : "pending";
 }
 

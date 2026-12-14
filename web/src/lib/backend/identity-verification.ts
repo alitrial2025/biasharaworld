@@ -50,7 +50,7 @@ export async function requestDiditSession({ apiKey, workflowId, vendorData, kind
   const endpoint = sessionId ? `${sessionId}/decision/` : "";
   const details = kind === "business" ? { expected_details: { registry_country: "KE" } } : {};
   const origin = appOrigin();
-  const callback = origin ? { callback: `${origin}/dashboard/${kind === "business" ? "company-verification" : "verification"}` } : {};
+  const callback = origin ? { callback: `${origin}/dashboard/${kind === "business" ? "company-verification" : "verification"}?didit=return` } : {};
   let session: Session;
   try {
     const response = await fetch(`https://verification.didit.me/v3/session/${endpoint}`, {
@@ -66,7 +66,7 @@ export async function requestDiditSession({ apiKey, workflowId, vendorData, kind
   } catch {
     throw new ApiError("Could not reach the verification service. Try again shortly.", 503);
   }
-  if (session.session_kind !== kind || session.workflow_id !== workflowId || session.vendor_data !== vendorData ||
+  if (session.session_kind !== kind || session.workflow_id.toLowerCase() !== workflowId || session.vendor_data !== vendorData ||
       !matchesDiditSessionEnvironment(session.environment, Boolean(sessionId) || session.status === "Approved") ||
       (sessionId && session.session_id !== sessionId) || (kind === "user" && session.status === "Awaiting User")) {
     throw new ApiError("Could not confirm this verification session.", 503);
@@ -88,7 +88,8 @@ export async function ownerVerification(businessId: string, ownerId: string, act
     .eq("business_id", businessId).eq("owner_id", ownerId).maybeSingle<Stored>();
   if (error) throw new ApiError("Could not load the verification status.", 503);
   if (!action || (!data && action === "refresh")) {
-    return { enabled: true, status: data?.status ?? null, next: null };
+    return { enabled: true, status: data?.status ?? null, next: null, checkedAt: data?.checked_at ?? null,
+      needsSupport: !!data && data.workflow_id !== workflowId };
   }
   if (data && data.workflow_id !== workflowId) {
     throw new ApiError("This session uses an earlier workflow. Contact support for help.", 409);
@@ -109,7 +110,7 @@ export async function ownerVerification(businessId: string, ownerId: string, act
       .select("session_id").maybeSingle();
   if (saved.error) throw new ApiError("Could not save the verification status. Please try again.", 503);
   if (!saved.data) throw new ApiError("Another request updated this verification. Refresh the status.", 409);
-  return verified;
+  return { ...verified, checkedAt: observedAt };
 }
 
 export async function refreshVerificationFromWebhook(sessionId: string) {

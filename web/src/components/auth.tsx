@@ -160,7 +160,7 @@ export function AuthPage({
         if (error) throw error;
         store.session(result.user.id);
         await store.hydrate();
-        toast("Welcome back");
+        if (!destination && !preferred) toast("Welcome back");
         router.push(afterLogin());
       }
     } catch (e) {

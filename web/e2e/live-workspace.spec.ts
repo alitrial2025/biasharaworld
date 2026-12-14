@@ -126,6 +126,8 @@ test('pricing preserves the selected plan through sign-in and only saves on conf
   await expect(page).toHaveURL(/signup\?plan=growth$/);
   await expect(page.locator('.selected-plan')).toContainText('Growth');
   await page.getByRole('link', { name: 'Log in', exact: true }).click();
+  await expect(page).toHaveURL(/login[?]plan=growth$/);
+  await expect(page.getByRole("button", {name: "Continue to workspace"})).toBeVisible();
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Continue to workspace' }).click();
@@ -979,4 +981,34 @@ test("an expired session retains a safe verification return link", async ({page}
   await page.route("**/api/workspace",route=>route.fulfill({status:401,json:{error:"Your session expired. Please sign in again."}}));
   await page.goto("/dashboard/company-verification");
   await expect(page.getByRole("link",{name:"Sign in"})).toHaveAttribute("href","/login?next=%2Fdashboard%2Fcompany-verification");
+});
+
+test("mobile billing keeps a pending checkout separate from a saved preference", async ({page},testInfo)=>{
+  await page.setViewportSize({width:375,height:820});
+  let checked=false;
+  await page.route("**/api/subscription", async route=>{
+    const body=route.request().postDataJSON();
+    if(body?.action==="refresh") checked=true;
+    const result={plans:[{id:"starter",label:"Starter"},{id:"growth",label:"Growth"},{id:"business",label:"Business"}]};
+    await route.fulfill({json:{...result,
+      subscription:checked?{activePlan:"growth",requestedPlan:null,status:"active",periodEndsAt:"2030-01-01T00:00:00Z"}:
+        {activePlan:null,requestedPlan:"business",status:"pilot",periodEndsAt:null},
+      billing:{enabled:true,test:true,pending:checked?null:{plan:"growth",ready:true,amountMinor:99000},
+        lastPayment:checked?{plan:"growth",amountMinor:99000,paidAt:"2029-12-01T00:00:00Z"}:null}
+    }});
+  });
+  await page.goto("/dashboard/subscription");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password",{exact:true}).fill(password);
+  await page.getByRole("button",{name:"Continue to workspace"}).click();
+  await expect(page.getByRole("button",{name:"Resume checkout"})).toBeVisible();
+  await expect(page.getByText(/Requested plan.*Business/)).toBeVisible();
+  await expect(page.getByText(/Growth.*KES 990 pending/)).toBeVisible();
+  await expect(page.locator(".toast")).toHaveCount(0);
+  await page.locator(".settings-panel").screenshot({path:testInfo.outputPath("pending-billing.png")});
+  await page.getByRole("button",{name:"Check payment status"}).click();
+  await expect(page.getByText(/Last payment.*Growth/)).toBeVisible();
+  await expect(page.getByRole("button",{name:"Resume checkout"})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Pay KES 990 for Growth"})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });

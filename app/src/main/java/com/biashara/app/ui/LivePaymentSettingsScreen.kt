@@ -59,10 +59,13 @@ fun LivePaymentSettingsScreen(store: DemoStore, onBack: () -> Unit, onVerify: (c
                     AppText("Paystack verifies the account. BiasharaOS saves the bank name and last four digits.")
                     PrimaryButton("Connect bank account", {
                         val details = json("bankCode" to bankCode, "accountNumber" to accountNumber)
-                        accountNumber = ""
-                        backend.action { settlement = backend.paymentSettlement(details) }
+                        backend.action {
+                            settlement = backend.paymentSettlement(details)
+                            accountNumber = ""
+                        }
                     }, enabled = bankCode.isNotBlank() && accountNumber.length in 6..24 && !backend.busy, tone = Green)
                 }
+                "review" -> AppText("Bank setup is not confirmed. Check again shortly. Contact support before resubmitting.")
                 "pending", "connected" -> {
                     val current = settlement
                     AppText("${current?.optString("bankName")} · ending ${current?.optString("lastFour")}")

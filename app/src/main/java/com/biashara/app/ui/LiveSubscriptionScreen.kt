@@ -30,14 +30,26 @@ internal fun LiveSubscriptionScreen(store: DemoStore, back: () -> Unit) {
     var error by remember(backend?.slug) { mutableStateOf("") }
     var notice by remember(backend?.slug) { mutableStateOf("") }
 
-    suspend fun request(plan: String? = null) {
+    var returned by remember { mutableStateOf(false) }
+    val launch = rememberProviderBrowser("checkout.paystack.com") { returned = true }
+
+    suspend fun request(plan: String? = null, billing: Boolean = false) {
         if (backend == null || busy) return
         busy = true
         error = ""
         notice = ""
         try {
-            data = backend.subscription(plan)
-            if (plan != null) notice = "Plan request saved."
+            val current = data?.optJSONObject("subscription")
+            val end = current?.takeUnless { it.isNull("periodEndsAt") }?.optString("periodEndsAt")
+            val response = if (billing) backend.planCheckout(plan, end) else backend.subscription(plan)
+            data = response
+            if (billing && plan != null) {
+                if (!launch(response.getString("checkoutUrl"))) {
+                    error = "Could not open Paystack. Check the payment status before retrying."
+                }
+            } else if (billing) notice = if (response.optJSONObject("billing")?.optJSONObject("pending") != null)
+                "Payment is still pending." else "Subscription status updated."
+            else if (plan != null) notice = "Plan request saved."
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: BackendException) {
@@ -50,6 +62,12 @@ internal fun LiveSubscriptionScreen(store: DemoStore, back: () -> Unit) {
     }
 
     LaunchedEffect(backend, backend?.slug, backend?.role) { request() }
+    LaunchedEffect(returned, busy) {
+        if (returned && !busy && backend?.role == "Owner") {
+            returned = false
+            scope.launch { request(billing = true) }
+        }
+    }
     Page {
         PageTitle("Plan and subscription", onBack = back)
         val result = data
@@ -60,6 +78,8 @@ internal fun LiveSubscriptionScreen(store: DemoStore, back: () -> Unit) {
             }
         } else {
             val plans = result.records("plans")
+            val billing = result.optJSONObject("billing")?.takeIf { backend?.role == "Owner" && it.optBoolean("enabled") }
+            val pending = billing?.optJSONObject("pending")
             val subscription = result.getJSONObject("subscription")
             val active = subscription.optString("activePlan")
             val requested = subscription.optString("requestedPlan")
@@ -77,7 +97,7 @@ internal fun LiveSubscriptionScreen(store: DemoStore, back: () -> Unit) {
                         style = MaterialTheme.typography.titleLarge,
                     )
                     when (status) {
-                        "pilot" -> AppText("Your business has pilot access while subscription billing is being set up.")
+                        "pilot" -> AppText("Your business has pilot access.")
                         "expired" -> AppText("Starter plan limits apply until a plan is activated.")
                         "active" -> if (!subscription.isNull("periodEndsAt")) {
                             val until = runCatching {
@@ -95,6 +115,23 @@ internal fun LiveSubscriptionScreen(store: DemoStore, back: () -> Unit) {
                 else "Only the business owner can request a plan change.",
                 color = Muted,
             )
+            if (billing != null) SurfaceCard {
+                AppText(if (billing.optBoolean("test")) "Test checkout" else "Pay for BiasharaOS", style = MaterialTheme.typography.titleMedium)
+                AppText("One calendar month through Paystack. No automatic renewal. Shop payments stay separate.")
+                billing.optJSONObject("lastPayment")?.let { paid ->
+                    val day = OffsetDateTime.parse(paid.getString("paidAt")).atZoneSameInstant(ZoneId.of("Africa/Nairobi")).toLocalDate()
+                    AppText("Last payment · KES ${paid.getLong("amountMinor") / 100} · $day")
+                }
+                if (pending != null) {
+                    val label = plans.firstOrNull { it.optString("id") == pending.optString("plan") }?.optString("label")
+                    AppText("$label · KES ${pending.getLong("amountMinor") / 100} pending. Check the status if you already paid.")
+                    if (pending.optBoolean("ready")) PrimaryButton("Resume checkout", {
+                        scope.launch { request(pending.getString("plan"), billing = true) }
+                    }, enabled = !busy, tone = Green)
+                    else AppText("Checkout is not confirmed. Contact support if this persists.")
+                }
+                TextButton(enabled = !busy, onClick = { scope.launch { request(billing = true) } }) { AppText("Check payment status") }
+            }
             for (plan in plans) {
                 val id = plan.getString("id")
                 val label = plan.getString("label")
@@ -105,7 +142,13 @@ internal fun LiveSubscriptionScreen(store: DemoStore, back: () -> Unit) {
                         AppText("${plan.getInt("branchLimit")} branches · ${plan.getInt("teamLimit")} team seats")
                         if (plan.getBoolean("advancedReports")) AppText("Advanced reports")
                         if (plan.getBoolean("csvExports")) AppText("CSV exports")
-                        if (backend?.role == "Owner" && id != active && id != requested) {
+                        if (billing != null && pending == null && plan.getInt("monthlyKes") > 0 &&
+                            (status != "active" || subscription.isNull("periodEndsAt") || active == id)) {
+                            PrimaryButton("Pay KES ${plan.getInt("monthlyKes")} for $label", {
+                                scope.launch { request(id, billing = true) }
+                            }, enabled = !busy, tone = Green)
+                        }
+                        if (backend?.role == "Owner" && (id != active || status == "expired") && id != requested) {
                             TextButton(enabled = !busy, onClick = { scope.launch { request(id) } }) {
                                 AppText("Request $label")
                             }

@@ -111,6 +111,7 @@ export async function companyVerification(businessId: string, ownerId: string, a
     status: data?.status ?? null,
     next,
     starting: !!data && !data.session_id,
+    checkedAt: data?.session_id ? data.checked_at : null,
     kenyaRegistryPassed: data?.kenya_registry_passed ?? false,
     representativeReview: data?.session_id ? await representativeReview(data, identity.data.session_id) : null,
   };

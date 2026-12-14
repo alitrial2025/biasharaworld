@@ -16,6 +16,7 @@ type Settlement = {
     | "unavailable"
     | "verification_required"
     | "unconnected"
+    | "review"
     | "pending"
     | "connected";
   verification?:
@@ -407,6 +408,9 @@ export function PaymentSettingsPage() {
           <p>
             {settlement.bankName} · ending {settlement.lastFour}
           </p>
+        )}
+        {settlement?.status === "review" && (
+          <p role="status">Bank setup has not been confirmed. Check again shortly. If this persists, <Link href="/contact">contact support</Link> before resubmitting.</p>
         )}
         {settlement?.status === "pending" && (
           <p role="status">

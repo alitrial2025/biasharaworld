@@ -38,7 +38,16 @@ export type Subscription = {
   periodEndsAt: string | null;
 };
 
+export type PlanBilling = {
+  enabled: boolean;
+  test?: boolean;
+  lastPayment?: { plan: SubscriptionPlanId; amountMinor: number; paidAt: string } | null;
+  pending?: { plan: "growth" | "business"; amountMinor: number; ready: boolean } | null;
+};
+
 export type SubscriptionResponse = {
+  billing?: PlanBilling;
+  checkoutUrl?: string;
   subscription: Subscription;
   plans: typeof subscriptionPlans;
 };

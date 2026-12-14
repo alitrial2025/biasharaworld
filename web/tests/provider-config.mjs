@@ -27,6 +27,13 @@ test("Didit separates hosted credentials and requires live production decisions"
     assert.equal(matchesDiditSessionEnvironment(undefined, true), false);
     assert.equal(matchesDiditSessionEnvironment("live", true), true);
 
+    process.env.DIDIT_WORKFLOW_ID = "aaaaaaaa-1111-4111-8111-111111111111";
+    process.env.DIDIT_COMPANY_WORKFLOW_ID = process.env.DIDIT_WORKFLOW_ID.toUpperCase();
+    assert.equal(diditConfig("business"), null);
+    delete process.env.DIDIT_WORKFLOW_ID;
+    assert.equal(diditConfig("business"), null);
+    process.env.DIDIT_WORKFLOW_ID = fixtures.DIDIT_WORKFLOW_ID;
+    process.env.DIDIT_COMPANY_WORKFLOW_ID = fixtures.DIDIT_COMPANY_WORKFLOW_ID;
     process.env.DIDIT_API_KEY = "legacy-fixture";
     assert.ok(diditConfig("user"));
 

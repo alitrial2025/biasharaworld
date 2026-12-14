@@ -12,6 +12,7 @@ import { supabase } from "@/lib/supabase";
 type Status = {
   enabled: boolean;
   status?: string | null;
+  checkedAt?: string | null;
   next?: string | null;
   requiresOwner?: boolean;
   needsStructure?: boolean;
@@ -94,10 +95,9 @@ export function IdentityVerificationPage({
       if (!controller.signal.aborted) setError("");
       if (controller.signal.aborted) return;
       setResult(status);
-      const returned = new URLSearchParams(window.location.search).has(
-        "verificationSessionId",
-      );
-      if (returned && status.enabled && status.status) {
+      const params = new URLSearchParams(window.location.search);
+      const returned = params.get("didit") === "return" || params.has("verificationSessionId") || params.has("session_id");
+      if (returned && status.enabled && status.status && !status.needsSupport) {
         const updated = await requestVerification(
           company,
           { action: "refresh" },
@@ -117,6 +117,7 @@ export function IdentityVerificationPage({
     setError("");
     try {
       setResult(await requestVerification(company, action));
+      if (action.action === "start") setConsent(false);
     } catch (failure) {
       setError(
         failure instanceof Error
@@ -311,12 +312,12 @@ export function IdentityVerificationPage({
             {result?.needsSupport && (
               <p>
                 <Link href="/contact">Contact support</Link> to update your
-                company verification.
+                verification session.
               </p>
             )}
             {result?.starting && (
               <p role="status">
-                Your company session is being prepared.{" "}
+                Your company session is being prepared. If this persists, <Link href="/contact">contact support</Link>.{" "}
                 <button
                   type="button"
                   className="text-link"
@@ -332,6 +333,11 @@ export function IdentityVerificationPage({
                 {result.status ?? "Not started"}
               </p>
             )}
+            {result?.checkedAt && <p>
+              Last checked · <time dateTime={result.checkedAt}>{new Date(result.checkedAt).toLocaleString("en-KE", {
+                dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Nairobi"
+              })} EAT</time>
+            </p>}
             {canStart && (
               <>
                 <p>
@@ -365,7 +371,7 @@ export function IdentityVerificationPage({
             {!verified && !ownerPassed && result?.next && (
               <Button href={result.next}>Continue on Didit</Button>
             )}
-            {ready && result.status && !verified && !ownerPassed && (
+            {ready && result.status && (
               <Button
                 variant="secondary"
                 disabled={busy}

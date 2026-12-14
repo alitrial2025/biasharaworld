@@ -6,7 +6,14 @@ The owner can save an M-Pesa Till, M-Pesa PayBill, or bank transfer destination 
 
 The buyer transfers the exact amount using their M-Pesa or banking app. The merchant checks the incoming payment in the receiving account and records the method and transaction reference under **Customer deliveries**. The receipt records the transfer without adding it to the cash register. Orders can be paid once. A pending provider checkout keeps its payment path until reconciled. Direct destinations apply to new order payments.
 
-**BiasharaOS subscriptions** bill merchants for the software through a separate subscription record. Business type chooses the industry workspace. The same Starter, Growth, and Business plans apply across sectors and control feature access and usage limits. Owners can request a plan in **Subscription**. Pilot access continues until activation. Automated subscription collection requires a separate billing integration.
+## BiasharaOS software plans
+
+The business owner opens **Plan and subscription** in Android More or **Plan & billing** in web Settings. Saving a preference always leaves access unchanged. Pilot access continues until activation. Starter is free. The optional Paystack checkout buys one calendar month of Growth (KES 990) or Business (KES 2,490). An early renewal extends the same plan from its existing end date in Kenya time. After expiry, Starter limits apply. There is no recurring debit, automatic plan switch or proration. Shop settlement and KYC govern customer payments independently of software billing.
+
+1. Apply `20261214090000_subscription_checkout.sql` after the business subscriptions migration. Configure the same Paystack webhook as order payments. Leave `PAYSTACK_SUBSCRIPTIONS=false` while configuring. Set it to `true` in the isolated test environment to exercise the flow. Confirm pricing, refund procedures and the distribution channel's billing requirements before enabling live collection.
+2. Test the platform checkout without a merchant subaccount. Only the server can set the amount or extend access. Confirm the webhook and **Check payment status** both reconcile the same reference once. Verify repeated notifications, cancelled checkouts and expiry. A return URL alone cannot activate a plan.
+3. If checkout is pending, check its status before resuming the original session. For a payment stuck in preparation or a mismatched transaction, an authorised operator should match the `plan-` reference in `subscription_checkouts` to the correct Paystack account, mode, amount and KES transaction. Never release a reservation until the provider confirms the original request cannot settle. Escalate disputes and refunds for manual reconciliation.
+4. From `web`, run `npm run providers:check -- --probe` against the configured environment. For local regression testing use a local build and local Supabase variables with `node tests/provider-flows.mjs`. The test launches its own loopback server with simulated providers and disposable accounts.
 
 ## Paystack checkout and settlement
 

@@ -9,15 +9,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.platform.LocalUriHandler
 import com.biashara.app.data.DemoStore
 import org.json.JSONObject
 
 @Composable
 fun LiveVerificationScreen(store: DemoStore, onBack: () -> Unit, company: Boolean = false, open: (String, String) -> Unit, siteKind: String) {
     val backend = store.backend
-    val uriHandler = LocalUriHandler.current
     var result by remember(company) { mutableStateOf<JSONObject?>(null) }
+    var browserError by remember(company) { mutableStateOf(false) }
+    val launch = rememberProviderBrowser("verify.didit.me") {
+        if (backend?.role == "Owner") backend.action {
+            result = backend.identityVerification("refresh", company)
+        }
+    }
     var consent by remember(company) { mutableStateOf(false) }
     var legalStructure by remember { mutableStateOf("") }
     val structures = listOf("individual" to "Individual or sole proprietor", "registered_entity" to "Company or other registered entity")
@@ -63,7 +67,7 @@ fun LiveVerificationScreen(store: DemoStore, onBack: () -> Unit, company: Boolea
                     }, enabled = legalStructure.isNotEmpty() && !backend.busy, tone = Green)
                 }
                 !current.optBoolean("enabled") -> AppText("$title is unavailable right now.")
-                current.optBoolean("needsSupport") -> AppText("Contact support to update your company verification.")
+                current.optBoolean("needsSupport") -> AppText("Contact support to update your verification session.")
                 current.optBoolean("starting") -> {
                     AppText("Your company session is being prepared. Contact support if this status persists.")
                     PrimaryButton("Reload status", {
@@ -82,11 +86,17 @@ fun LiveVerificationScreen(store: DemoStore, onBack: () -> Unit, company: Boolea
                             AppText("I agree to continue to Didit for ${if (company) "company" else "identity"} verification.")
                         }
                         PrimaryButton("Start verification", {
-                            backend.action { result = backend.identityVerification("start", company) }
+                            backend.action {
+                                result = backend.identityVerification("start", company)
+                                consent = false
+                            }
                         }, enabled = consent && !backend.busy, tone = Green)
                     }
                     if (!current.isNull("next")) {
-                        PrimaryButton("Continue on Didit", { uriHandler.openUri(current.getString("next")) }, tone = Green)
+                        PrimaryButton("Continue on Didit", {
+                            browserError = !launch(current.getString("next"))
+                        }, enabled = !backend.busy, tone = Green)
+                        if (browserError) AppText("Could not open verification. Refresh the status and try again.", color = Coral)
                     }
                     if (status.isNotBlank()) PrimaryButton(if (current.isNull("next") &&
                         status in listOf("Not Started", "In Progress", "Awaiting User", "Resubmitted")) "Resume verification" else "Refresh status", {
@@ -101,6 +111,20 @@ fun LiveVerificationScreen(store: DemoStore, onBack: () -> Unit, company: Boolea
                         "Declined" -> AppText("The representative review was declined. Contact support to request a review.")
                     }
                     if (status == "Declined") AppText("Contact support to ask about the result or request another review.")
+                }
+            }
+            if (current != null && !current.isNull("checkedAt")) {
+                val checked = runCatching {
+                    java.time.OffsetDateTime.parse(current.getString("checkedAt"))
+                        .atZoneSameInstant(java.time.ZoneId.of("Africa/Nairobi"))
+                        .format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm"))
+                }.getOrNull()
+                if (checked != null) AppText("Last checked · $checked EAT", color = Muted)
+                if (current.optString("merchantStatus") in listOf("verified", "company_verification_required") &&
+                    (!company || current.optString("merchantStatus") == "verified") && !current.optBoolean("needsSupport")) {
+                    PrimaryButton("Refresh status", {
+                        backend.action { result = backend.identityVerification("refresh", company) }
+                    }, enabled = !backend.busy, tone = Green)
                 }
             }
             if (backend.error.isNotBlank()) AppText(backend.error)

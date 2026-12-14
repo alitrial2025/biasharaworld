@@ -52,7 +52,8 @@ export async function customerOrderPayment(user: User, slug: string, orderId: nu
   if (existing) {
     if (action === "refresh" && !existing.paid_at) await reconcilePayment(existing.reference);
     const recorded = (await orderPayment(business.id, orderId)) ?? existing;
-    if (!recorded.paid_at && (!paystackConfig() || await merchantVerificationStatus(business.id) !== "verified")) {
+    if (!recorded.paid_at && (!paystackConfig() || await merchantVerificationStatus(business.id) !== "verified" ||
+      await merchantSettlementCode(business.id) !== recorded.subaccount_code || !await settlementVerified(recorded.subaccount_code))) {
       return { status: "suspended", checkoutUrl: null, receiptId: null };
     }
     return paymentStatus(recorded);

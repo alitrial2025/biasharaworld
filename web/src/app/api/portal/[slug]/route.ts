@@ -1,7 +1,7 @@
 import { admin, ApiError, fail, identity, json } from "@/lib/backend/server";
 import { shopRecord } from "@/lib/backend/shop";
 import { merchantSettlementCode } from "@/lib/backend/payments/customer-orders";
-import { checkoutChannels, paystackConfig } from "@/lib/backend/payments/paystack";
+import { checkoutChannels, paystackConfig, settlementVerified } from "@/lib/backend/payments/paystack";
 import { paymentMethods } from "@/lib/payment-methods";
 import { merchantVerificationStatus } from "@/lib/backend/merchant-verification";
 import { orderProgress } from "@/lib/order-progress";
@@ -42,8 +42,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
       await merchantVerificationStatus(id).then((status) => status === "verified").catch(() => false);
     const pending = new Set<number>(access.data.pending_payments);
     const methods: DirectPaymentMethod[] = verified ? access.data.direct_methods : [];
-    const settlement = verified && paystackConfig() && (!methods.length || pending.size)
+    const code = verified && paystackConfig() && (!methods.length || pending.size)
       ? await merchantSettlementCode(id).catch(() => null) : null;
+    // A stored subaccount code can still be unverified or deactivated.
+    const settlement = code && await settlementVerified(code).catch(() => false);
     const orders = deliveries.filter((order) =>
       ownedOrders.has(order.id) || (legacyOrders.has(order.id) && !assignedElsewhere.has(order.id)),
     ).map((order) => {

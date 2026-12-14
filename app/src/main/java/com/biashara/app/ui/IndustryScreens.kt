@@ -213,6 +213,8 @@ internal fun LiveWorkspaceMore(store: DemoStore, role: String, industry: Industr
                 if (industry.siteKind == "website") {
                     TextButton(onClick = { open("website", "") }) { AppText("Website builder") }
                 } else TextButton(onClick = { open("online-shop", "") }) { AppText("Shop builder") }
+                TextButton(onClick = { open("verification", "") }) { AppText("Owner identity verification") }
+                TextButton(onClick = { open("company-verification", "") }) { AppText("Kenyan company verification") }
                 TextButton(onClick = { open("payments", "") }) { AppText("Payment methods") }
             }
             TextButton(onClick = { open("subscription", "") }) { AppText("Plan and subscription") }

@@ -17,7 +17,7 @@ const checkoutShape = z.object({ authorization_url: z.url(), reference: z.string
 const transaction = z.object({
   status: z.string(), domain: z.string(), reference: z.string(), amount: z.number().int(), currency: z.string(),
   id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER), channel: z.string(), paid_at: z.iso.datetime({ offset: true }).nullable(),
-  subaccount: z.object({ subaccount_code: subaccountCode }).partial().nullable().optional(),
+  subaccount: z.looseObject({ subaccount_code: subaccountCode.optional() }).nullable().optional(),
 });
 
 export class PaystackError extends ApiError {
@@ -61,7 +61,7 @@ export async function kenyanSettlementBanks() {
 
 export async function createSettlementSubaccount(name: string, bankCode: string, accountNumber: string, businessId: string) {
   const { data } = await request("/subaccount", {
-    business_name: name, bank_code: bankCode, account_number: accountNumber, percentage_charge: 0,
+    business_name: name, settlement_bank: bankCode, account_number: accountNumber, percentage_charge: 0,
     description: `BiasharaOS merchant ${businessId}`,
   });
   return subaccountShape.parse(data).subaccount_code;
@@ -92,12 +92,27 @@ export async function initializeCheckout(input: { email: string; amount: number;
     currency: "KES", channels: input.channels, bearer: "subaccount",
     callback_url: `${config.origin}/portal/${encodeURIComponent(input.slug)}?paymentOrder=${input.orderId}`,
   });
-  const checkout = checkoutShape.parse(data);
-  if (checkout.reference !== input.reference) throw new PaystackError();
-  return hostedCheckoutUrl(checkout.authorization_url);
+  const checkout = checkoutShape.safeParse(data);
+  if (!checkout.success || checkout.data.reference !== input.reference) throw new PaystackError();
+  return hostedCheckoutUrl(checkout.data.authorization_url);
 }
 
 export async function verifyCheckout(reference: string) {
   const { data } = await request(`/transaction/verify/${encodeURIComponent(reference)}`);
-  return transaction.parse(data);
+  const checked = transaction.safeParse(data);
+  if (!checked.success) throw new PaystackError();
+  return checked.data;
+}
+
+// Platform subscriptions are one-off charges. No merchant subaccount or reusable authorization.
+export async function initializePlanCheckout(email: string, reference: string, amount: number) {
+  const config = paystackConfig();
+  if (!config) throw new ApiError("Subscription checkout is unavailable.", 503);
+  const { data } = await request("/transaction/initialize", {
+    email, reference, amount, currency: "KES", channels: ["card", "mobile_money"],
+    callback_url: config.origin + "/dashboard/subscription",
+  });
+  const checkout = checkoutShape.safeParse(data);
+  if (!checkout.success || checkout.data.reference !== reference) throw new PaystackError();
+  return hostedCheckoutUrl(checkout.data.authorization_url);
 }

@@ -10208,3 +10208,16 @@ input[type="number"] {
 .customer-order-timeline { margin: 12px 0; }
 .customer-order-timeline summary { cursor: pointer; }
 .storefront-order-confirmation a { font-weight: 650; text-decoration: underline; }
+
+.plan-checkout {
+  display: grid;
+  gap: 12px;
+  margin: 20px 0;
+  padding: clamp(16px, 3vw, 24px);
+  background: #e7f4e9;
+  border-radius: 16px;
+}
+.plan-checkout h3, .plan-checkout p { margin: 0; }
+.plan-checkout a { text-decoration: underline; }
+.plan-checkout .button-row { flex-wrap: wrap; }
+[data-theme="dark"] .plan-checkout { background: #173d30; }

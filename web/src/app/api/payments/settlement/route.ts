@@ -20,7 +20,8 @@ export async function GET(request: Request) {
       .eq("business_id", workspace.businessId).maybeSingle();
     if (error) throw new ApiError("Could not check the settlement account.", 503);
     if (!data) return json({ status: "unconnected", banks: await kenyanSettlementBanks() });
-    const verified = data.subaccount_code && await settlementVerified(data.subaccount_code);
+    if (!data.subaccount_code) return json({ status: "review", bankName: data.bank_name, lastFour: data.account_last_four });
+    const verified = await settlementVerified(data.subaccount_code);
     return json({ status: verified ? "connected" : "pending", bankName: data.bank_name, lastFour: data.account_last_four });
   } catch (error) { return fail(error); }
 }
