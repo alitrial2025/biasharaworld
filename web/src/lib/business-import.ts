@@ -6,7 +6,7 @@ export const importHeaders = {
 } as const;
 export type ImportKind = keyof typeof importHeaders;
 
-function csvCells(row: string): string[] {
+export function csvCells(row: string): string[] {
   const fields: string[] = [];
   let offset = 0;
   do {

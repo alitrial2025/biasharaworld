@@ -1,6 +1,17 @@
+import {
+  apartmentCommand,
+  rentRoll,
+  rollCsv,
+  updatePortfolio,
+} from "@/lib/backend/apartments";
+import { requireSubscriptionFeature } from "@/lib/backend/subscriptions";
 import { createHash } from "node:crypto";
 import { dailyActions, type DailyAction } from "@/lib/workspace-activity";
-import { industryFor, openStatuses, type IndustryRecord } from "@/lib/industries";
+import {
+  industryFor,
+  openStatuses,
+  type IndustryRecord,
+} from "@/lib/industries";
 import {
   applyIndustryCommand,
   industryCommand,
@@ -101,7 +112,7 @@ async function readWorkspace(
   return data as IndustryRead;
 }
 
-const maxCommandBytes = 12_000;
+const maxCommandBytes = 120_000;
 
 async function readCommand(request: Request): Promise<unknown> {
   if (Number(request.headers.get("content-length")) > maxCommandBytes)
@@ -138,14 +149,33 @@ export async function GET(request: Request) {
     const { user, industry, role, manage, scan } = context;
     if (!manage && !scan)
       throw new ApiError("Your role cannot view industry records.", 403);
-    if (new URL(request.url).searchParams.get("view") === "summary") {
+    const view = new URL(request.url).searchParams.get("view");
+    if (view === "apartments" || view === "rent-roll") {
+      if (!manage || industry.id !== "real-estate")
+        throw new ApiError(
+          "Apartment management requires a property workspace and manager access.",
+          403,
+        );
+      if (view === "rent-roll")
+        await requireSubscriptionFeature(context.businessId, "csvExports");
+      const data = await readWorkspace(context);
+      if (!("records" in data))
+        throw new ApiError("Could not load apartments.", 503);
+      const roll = rentRoll(data.records, data.revision);
+      return json(view === "rent-roll" ? { csv: rollCsv(roll) } : roll);
+    }
+    if (view === "summary") {
       if (!manage)
         throw new ApiError("Your role cannot view industry records.", 403);
       const queues = (dailyActions(industry.id, role) ?? []).flatMap(
         (action) => (action.queue ? [action.queue] : []),
       );
       for (const definition of industry.modules) {
-        if (definition.work) queues.push({ module: definition.id, statuses: openStatuses(definition) });
+        if (definition.work)
+          queues.push({
+            module: definition.id,
+            statuses: openStatuses(definition),
+          });
       }
       // The database caps each count query at three queues.
       const groups = [];
@@ -164,7 +194,9 @@ export async function GET(request: Request) {
       throw new ApiError("Could not load your industry records.", 503);
     const records = data.records.map(({ createdBy, reviewerId, ...record }) => {
       const submittedAt =
-        industry.id === "finance" && record.module !== "loan-checks" ? Date.parse(record.createdAt) : NaN;
+        industry.id === "finance" && record.module !== "loan-checks"
+          ? Date.parse(record.createdAt)
+          : NaN;
       const values =
         record.values.reviewDue === undefined && Number.isFinite(submittedAt)
           ? {
@@ -190,7 +222,19 @@ export async function POST(request: Request) {
     const context = await access(request);
     const { user, businessId, businessType, role, industry, manage, scan } =
       context;
-    const input = industryCommand.parse(await readCommand(request));
+    const raw = await readCommand(request);
+    const input =
+      typeof raw === "object" &&
+      raw &&
+      "action" in raw &&
+      raw.action === "apartments"
+        ? apartmentCommand.parse(raw)
+        : industryCommand.parse(raw);
+    if (
+      input.action !== "apartments" &&
+      Buffer.byteLength(JSON.stringify(raw)) > 12_000
+    )
+      throw new ApiError("The record is too large.", 413);
     if (input.sector !== industry.id)
       throw new ApiError(
         "Your business type changed. Refresh the workspace.",
@@ -246,15 +290,32 @@ export async function POST(request: Request) {
         );
       reviewerId = owner.data.owner_id;
     }
-    const { records, record, created } = applyIndustryCommand(
-      industry,
-      current.records,
-      input,
-      user.id,
-      role,
-      new Date(),
-      reviewerId,
-    );
+    if (input.action === "apartments" && input.revision !== current.revision)
+      throw new ApiError(
+        "The portfolio changed. Refresh and review again.",
+        409,
+      );
+    const result =
+      input.action === "apartments"
+        ? updatePortfolio(
+            current.records,
+            input.task,
+            user.id,
+            role,
+            new Date(),
+          )
+        : applyIndustryCommand(
+            industry,
+            current.records,
+            input,
+            user.id,
+            role,
+            new Date(),
+            reviewerId,
+          );
+    if (input.action === "apartments" && input.preview && "preview" in result)
+      return json(result.preview);
+    const { records, record, created } = result;
     const saved = await db.rpc("save_industry_workspace", {
       target_business: businessId,
       acting_user: user.id,
@@ -264,7 +325,14 @@ export async function POST(request: Request) {
       command_id: input.requestId,
       payload_hash: hash,
       target_record: record.id,
-      command_action: input.action === "createSeats" ? "create" : input.action,
+      command_action:
+        input.action === "apartments"
+          ? ["assign", "payment"].includes(input.task.kind)
+            ? "transition"
+            : "create"
+          : input.action === "createSeats"
+            ? "create"
+            : input.action,
       next_records: records,
     });
     if (saved.error?.code === "42501")

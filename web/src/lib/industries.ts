@@ -44,6 +44,7 @@ export type IndustryRecord = {
   status: string;
   createdBy: string;
   reviewerId?: string;
+  instalments?: {amount:number;reference:string;at:string}[];
   createdAt: string;
   updatedAt: string;
   expiresAt?: string;
@@ -172,6 +173,7 @@ export function searchWorkspace(
       : [],
   );
   return [
+    ...(industry.id==="real-estate" && ["Owner","Manager"].includes(role) && "apartments rent roll agent landlord vacancy leases portfolio".includes(term) ? [{slug:"industry?module=apartments",label:"Apartment rent roll"}]:[]),
     ...priority,
     ...modules,
     ...workspaceDirectory.filter(

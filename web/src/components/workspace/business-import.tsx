@@ -5,12 +5,13 @@ import { LocalTextarea } from "@/components/locale";
 import { Button, Field, PageHeading, SelectField } from "@/components/ui";
 import { businessImport, importHeaders, type ImportKind } from "@/lib/business-import";
 import { downloadCSV } from "@/lib/csv";
+import { industryFor } from "@/lib/industries";
 import { useDemo } from "@/lib/store";
 
 const maxCsvLength = 90_000;
 
 export function BusinessImportPage() {
-  const { store } = useDemo();
+  const { store, state } = useDemo();
   const [kind, setKind] = useState<ImportKind>("products");
   const [csv, setCsv] = useState("");
   const [notice, setNotice] = useState("");
@@ -42,6 +43,7 @@ export function BusinessImportPage() {
         title="Import business records"
         description="Bring products and opening stock or customer records and opening balances into your workspace."
       />
+      {allowed && industryFor(state.profile.type).id==="real-estate" && <Button href="/dashboard/industry?module=apartments">Import apartments and leases</Button>}
       {allowed ? (
         <section className="panel settings-panel import-panel" aria-label="CSV import">
           <form className="workspace-stack import-form" onSubmit={submit}>

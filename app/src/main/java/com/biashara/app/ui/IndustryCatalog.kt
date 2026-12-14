@@ -149,7 +149,10 @@ internal class IndustryCatalog(workspaces: JSONArray, tools: JSONArray, private 
         val priority = dailyActions(industry, role).orEmpty().filter {
             (it.slug == "industry" || it.view != null) && it.label.contains(term, ignoreCase = true)
         }.map { WorkspaceTool(it.destination, it.label, module = it.module) }
-        return priority + modules + directory.filter {
+        val apartments = if (industry.id == "real-estate" && role in listOf("Owner", "Manager") &&
+            "apartments rent roll agent landlord vacancy leases portfolio".contains(term, true))
+            listOf(WorkspaceTool("industry", "Apartment rent roll", module = "apartments")) else emptyList()
+        return apartments + priority + modules + directory.filter {
             industry.allows(it.slug, role) && "${it.label} ${if (it.slug == "industry") industry.label else it.keywords}".contains(term, ignoreCase = true)
         }
     }

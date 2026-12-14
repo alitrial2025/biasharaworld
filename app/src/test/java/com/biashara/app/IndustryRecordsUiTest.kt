@@ -115,6 +115,25 @@ class IndustryRecordsUiTest {
     }
 
     @Test
+    fun apartmentPortfolioIsAvailableToPropertyManagersOnly() {
+        val store = DemoStore(real = true)
+        var route = "" to ""
+        val role = mutableStateOf("Manager")
+        compose.setContent {
+            BiasharaTheme {
+                val catalog = rememberIndustryCatalog()
+                LiveIndustryHome(store, catalog, catalog.industry("real-estate"), role.value) { slug, module ->
+                    route = slug to module
+                }
+            }
+        }
+        compose.onNodeWithText("Apartment rent roll").performClick()
+        assertEquals("industry" to "apartments", route)
+        compose.runOnIdle { role.value = "Viewer" }
+        compose.onNodeWithText("Apartment rent roll").assertDoesNotExist()
+    }
+
+    @Test
     fun managerSeesWorkSummaryAndCanLoadMoreRecords() {
         val fields = JSONArray()
             .put(json("key" to "description", "label" to "Description", "kind" to "text", "required" to true))

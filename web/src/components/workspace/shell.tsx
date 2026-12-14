@@ -218,6 +218,9 @@ export function IndustryHome() {
           </div>
         </section>
       )}
+      {industry.id==="real-estate" && work.length>0 && (
+        <Link className="roll-entry" href="/dashboard/industry?module=apartments"><Building2 size={25}/><div><strong>Apartment rent roll</strong><small>Import units, assign agents and track rent payments</small></div><ArrowRight size={18}/></Link>
+      )}
       {work.length > 0 && (
         <section className="work-queues" aria-labelledby="queue-title">
           <div className="commerce-home-heading">

@@ -1,5 +1,6 @@
 "use client";
 
+import { Apartments } from "./apartments";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -100,6 +101,7 @@ export function IndustryPage({
       </div>
     );
   return (
+    industry.id === "real-estate" && moduleId === "apartments" ? <Apartments key={store.workspace?.businessId}/> :
     <IndustryRecords
       key={`${store.workspace?.businessId}:${industry.id}:${role}`}
       industry={industry}
@@ -356,6 +358,7 @@ function IndustryRecords({
           Refresh
         </Button>
       </PageHeading>
+      {data?.manage && industry.id==="real-estate" && <Link className="text-link" href="/dashboard/industry?module=apartments">Apartment rent roll</Link>}
       {data?.manage &&
         ["entertainment", "real-estate"].includes(industry.id) && (
           <Link className="text-link" href="/dashboard/customer-access">
@@ -554,6 +557,7 @@ function IndustryRecords({
                         .map((record) => (
                           <option value={record.id} key={record.id}>
                             {record.name}
+                            {record.module === "tenants" && " · " + record.values.reference}
                             {record.module === "seats" &&
                               ` · ${record.values.section} · ${nameOf(record.values.show)}`}{" "}
                             · {record.status}
@@ -658,6 +662,7 @@ function IndustryRecords({
                       <Badge tone="amber">Overdue</Badge>
                     )}
                 </header>
+                {record.module==="rent" && record.status==="Due" && <Link className="text-link" href="/dashboard/industry?module=apartments">Record a full or partial payment</Link>}
                 {record.assignedToMe && record.status === "In review" && (
                   <p className="muted">Assigned to you</p>
                 )}
@@ -738,6 +743,7 @@ function IndustryRecords({
                   {selectedModule.flow[record.status]
                     ?.filter(
                       (status) =>
+                        !(record.module==="rent" && record.values.paid) &&
                         (!selectedModule.ownerOnly?.includes(status) ||
                           role === "Owner") &&
                         !(

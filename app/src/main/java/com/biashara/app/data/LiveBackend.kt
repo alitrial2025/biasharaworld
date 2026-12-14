@@ -201,6 +201,9 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
     suspend fun customerAccess(command: JSONObject? = null) =
         http(BuildConfig.API_URL, "/api/customer-access", if (command == null) "GET" else "POST", command, token())
 
+    suspend fun rentRoll(export: Boolean = false) =
+        http(BuildConfig.API_URL, "/api/industry?view=" + if (export) "rent-roll" else "apartments", token = token())
+
     suspend fun industrySummary() =
         http(BuildConfig.API_URL, "/api/industry?view=summary", token = token())
 

@@ -153,6 +153,9 @@ internal fun LiveIndustryHome(
                 }) { AppText("Contact support") }
             }
         }
+        if (industry.id == "real-estate" && role in listOf("Owner", "Manager")) {
+            PrimaryButton("Apartment rent roll", { open("industry", "apartments") }, tone = Green)
+        }
         if (work.isNotEmpty()) {
             AppText("Work queues", style = MaterialTheme.typography.titleLarge)
             SurfaceCard {
@@ -257,6 +260,11 @@ internal fun LiveIndustryRecordsScreen(
     backend: LiveBackend, industry: Industry, role: String, initialModule: String,
     initialAttention: Boolean, products: List<Product>, queues: List<DailyAction>, back: () -> Unit, customerAccess: () -> Unit,
 ) {
+    var portfolio by rememberSaveable { mutableStateOf(initialModule == "apartments") }
+    if (portfolio && industry.id == "real-estate" && role in listOf("Owner","Manager")) {
+        ApartmentScreen(backend, back, { portfolio = false }, customerAccess)
+        return
+    }
     var data by remember { mutableStateOf<JSONObject?>(null) }
     var selected by rememberSaveable { mutableStateOf(initialModule) }
     var attention by rememberSaveable { mutableStateOf(initialAttention) }
@@ -402,6 +410,7 @@ internal fun LiveIndustryRecordsScreen(
             if (industry.id in listOf("entertainment", "real-estate")) {
                 TextButton(onClick = customerAccess) { AppText(if (industry.id == "entertainment") "Public ticketing" else "Rent receipts and reminders") }
             }
+            if (industry.id == "real-estate") TextButton(onClick = { portfolio = true }) { AppText("Apartment rent roll") }
             ToolSelect("Record type", module.id, industry.modules.map { it.id to it.label }) {
                 selected = it; filter = ""; attention = false; limit = 30
             }
@@ -474,7 +483,9 @@ internal fun LiveIndustryRecordsScreen(
                     if ((record.optJSONArray("history")?.length() ?: 0) > 0) TextButton(onClick = { history = record }) {
                         AppText("Activity history")
                     }
+                    if (module.id == "rent" && status == "Due") TextButton(onClick = { portfolio = true }) { AppText("Record a full or partial payment") }
                     module.flow.optJSONArray(status)?.strings().orEmpty().filter { next ->
+                        !(module.id == "rent" && fields.optLong("paid") > 0) &&
                         (next !in module.ownerOnly || role == "Owner") &&
                             (next != "Refund recorded" || fields.optString("payment").isNotBlank()) &&
                             !(industry.id == "finance" && next in listOf("Approved", "Declined") && (role != "Owner" || record.optBoolean("own")))
@@ -705,6 +716,8 @@ private fun IndustryRecordDialog(
                             val nameWithContext = if (field.module == "seats") {
                                 val seat = it.getJSONObject("values")
                                 "${it.getString("name")} · ${seat.getString("section")} · ${names[seat.optString("show")].orEmpty()}"
+                            } else if (field.module == "tenants") {
+                                it.getString("name") + " · " + it.getJSONObject("values").optString("reference")
                             } else it.getString("name")
                             it.getString("id") to "$nameWithContext · ${it.getString("status")}"
                         }

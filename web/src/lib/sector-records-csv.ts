@@ -8,7 +8,7 @@ type Entry = {
   voidedAt: string | null;
 };
 
-function csvCell(value: string): string {
+export function csvCell(value: string): string {
   // Prevent externally entered labels and references from running as formulae.
   const signedNumber = /^[+-]\d+(?:\.\d+)?$/.test(value);
   const safe = !signedNumber && /^[\s]*[=+\-@\t\r]/.test(value) ? "'" + value : value;

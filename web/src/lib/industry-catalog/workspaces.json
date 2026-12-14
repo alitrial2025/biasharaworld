@@ -796,7 +796,10 @@
             "key": "unit",
             "label": "Unit reference",
             "type": "text"
-          }
+          },
+          { "key": "building", "label": "Building name", "type": "text", "optional": true },
+          { "key": "landlord", "label": "Landlord reference", "type": "text", "optional": true },
+          { "key": "agent", "label": "Managing agent", "type": "text", "optional": true }
         ],
         "flow": {
           "Available": ["Inactive"],
@@ -880,6 +883,8 @@
             "label": "Rent due (KES)",
             "type": "money"
           },
+          { "key": "paid", "label": "Received (KES)", "type": "money", "readOnly": true },
+          { "key": "outstanding", "label": "Outstanding (KES)", "type": "money", "readOnly": true },
           {
             "key": "payment",
             "label": "Payment reference",

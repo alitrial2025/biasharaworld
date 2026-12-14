@@ -1,3 +1,4 @@
+import { checkRentReference } from "./apartments";
 import { validateWork } from "./industry-work";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -253,7 +254,7 @@ export function applyIndustryCommand(
           ? entry.values.show === values.show &&
             String(entry.values.section).toLowerCase() ===
               String(values.section).toLowerCase()
-          : definition.id !== "tickets"),
+          : !["tickets", "tenants"].includes(definition.id)),
     );
     requireRule(
       !duplicate,
@@ -285,7 +286,17 @@ export function applyIndustryCommand(
         );
         break;
       }
+      case "properties":
+        requireRule(!records.some(r=>r.module==="properties" && String(r.values.address).toLowerCase()===String(values.address).toLowerCase() && String(r.values.unit).toLowerCase()===String(values.unit).toLowerCase()),"This unit already exists at this address.");
+        break;
+      case "tenants":
+        requireRule(!records.some(r=>r.module==="tenants" && String(r.values.reference).toLowerCase()===String(values.reference).toLowerCase()),"This tenant reference is already in use.");
+        break;
+      case "leases":
+        requireRule(Number(values.amount)>0,"Enter a positive monthly rent.");
+        break;
       case "rent":
+        requireRule(Number(values.amount)>0,"Enter a positive rent amount.");
         requireRule(
           ["Active", "Ended"].includes(get(record, "lease")?.status ?? ""),
           "Activate the lease before recording rent.",
@@ -440,6 +451,17 @@ export function applyIndustryCommand(
         "Only an upcoming or ongoing showtime for a scheduled event can open admission.",
       );
     }
+    if (record.module === "rent") {
+      requireRule(!record.instalments?.length,"Record the remaining payment in the apartment rent roll. A part-paid bill cannot be voided.");
+      if (input.status==="Received") {
+        const ref=input.reference||record.values.payment;
+        if(ref)checkRentReference(records,String(ref),record.id);
+      }
+    }
+    if (record.module==="properties" && input.status==="Inactive")
+      requireRule(!records.some(r=>r.module==="leases"&&r.status==="Active"&&r.values.property===record.id),"End the active lease before deactivating this unit.");
+    if (record.module==="tenants" && input.status==="Archived")
+      requireRule(!records.some(r=>r.module==="leases"&&r.status==="Active"&&r.values.tenant===record.id),"End the active lease before archiving this tenant.");
     if (record.module === "leases" && input.status === "Active") {
       requireRule(
         get(record, "property")?.status === "Available" &&

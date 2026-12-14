@@ -143,7 +143,7 @@ export async function GET(request: Request) {
           id: row.id,
           reference: row.name,
           status: row.status,
-          amount: Number(row.values.amount),
+          amount: Number(row.values.outstanding && row.status === "Due" ? row.values.outstanding : row.values.amount),
           due: String(row.values.due),
         })),
     });

@@ -496,3 +496,102 @@ test("public free and paid seats lead to valid single-use mobile tickets", async
     await f.clean();
   }
 });
+
+const apartmentPath="/api/industry?view=apartments";
+const sampleUnits=[
+ "Acacia Court,Parklands,A01,L-20,Amina,Ken W.,T-01,AC-01,2025-01-01,2032-01-01,32500",
+ "Acacia Court,Parklands,A02,L-20,Amina,,,,,,",
+ "Acacia Court,Parklands,B01,L-20,Amina,Ruth N.,T-02,AC-02,2025-01-01,2032-01-01,28000",
+ "Garden Heights,Kilimani,301,L-25,Ali,Faith K.,T-03,GH-01,2025-01-01,2032-01-01,45000",
+];
+
+test("apartment batches reject conflicts, duplicates, cross-business access and unearned receipts",async()=>{
+  const f=fixture();
+  try{
+    const owner=await f.merchant("real-estate",false);
+    const other=await f.merchant("real-estate",false);
+    const shop=await f.merchant("retail",false);
+    const roll=()=>api(owner.session,apartmentPath);
+    const {headers,revision}=await roll();
+    const command=(task:object,rev=revision,preview=false)=>({sector:"real-estate",action:"apartments",task,requestId:randomUUID(),revision:rev,preview});
+    const post=(task:object,expected=200)=>api(owner.session,"/api/industry",task,expected);
+    const batch=(lines:string[])=>({kind:"import",csv:[headers,...lines].join("\n")});
+    await api(shop.session,apartmentPath,undefined,403);
+    const conflict=await post(command(batch([...sampleUnits,sampleUnits[0]])),400);
+    expect(conflict.error).toContain("Row 6");
+    expect((await roll()).rows).toHaveLength(0);
+    const imported=command(batch(sampleUnits));
+    await post(imported);
+    expect((await post(imported)).duplicate).toBe(true);
+    const first=await roll();
+    expect(first.rows).toHaveLength(4);
+    expect(first.rows[1].occupancy).toBe("Vacant");
+    expect((await api(other.session,apartmentPath)).rows).toHaveLength(0);
+    const task={kind:"bill",building:"Acacia Court",due:"2025-06-01"};
+    await post(command(task),409);
+    expect((await post(command(task,first.revision,true))).total).toBe(6050000);
+    await post(command(task,first.revision));
+    const second=await roll();
+    await post(command(task,second.revision),409);
+    expect(second.rows[3].bills).toHaveLength(0);
+    const rent=second.rows[0].bills[0].id;
+    const part={kind:"payment",rent,amount:1500000,reference:"BANK-123"};
+    await api(other.session,"/api/industry",command(part),409);
+    await post(command(part,second.revision));
+    const third=await roll();
+    expect(third.rows[0].arrears).toBe(1750000);
+    await post(command(part,third.revision),409);
+    await post(command({...part,amount:1750001,reference:"BIG"},third.revision),409);
+    await owner.move({id:rent,status:"Due"},"Voided",undefined,409);
+    await owner.move({id:rent,status:"Due"},"Received","BYPASS",409);
+    await post(command({...part,amount:1750000,reference:"BANK-124"},third.revision));
+    const last=await roll();
+    expect(last.rows[0].balance).toBe(0);
+    expect(last.rows[0].bills[0].paid).toBe(3250000);
+    await post(command({kind:"assign",property:first.rows[0].id,agent:"=Formula"},last.revision));
+    expect((await api(owner.session,"/api/industry?view=rent-roll")).csv).toContain("'=Formula");
+  }finally{await f.clean()}
+});
+
+test("an apartment agent imports a spreadsheet, bills tenants and records part payment",async({page},info)=>{
+  const f=fixture();
+  try{
+   const owner=await f.merchant("real-estate",false);
+   const {headers}=await api(owner.session,apartmentPath);
+   await browserSession(page,owner.session);
+   await page.setViewportSize({width:390,height:1100});
+   await page.goto("/dashboard");
+   await page.getByRole("link",{name:/Apartment rent roll/}).click();
+   await page.getByRole("button",{name:"Import units"}).click();
+   await page.getByLabel("Paste spreadsheet rows or CSV").fill([headers,...sampleUnits].join("\n").replaceAll(",","\t"));
+   const save=async()=>{
+    await page.getByRole("button",{name:"Review changes"}).click();
+    await page.getByRole("button",{name:"Confirm and save"}).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.locator(".roll-unit")).toHaveCount(4);
+   };
+   await save();
+   await page.getByRole("button",{name:"Prepare rent"}).click();
+   await page.getByLabel("Rent due date").fill("2025-06-01");
+   await save();
+   await page.locator(".roll-unit summary").first().click();
+   await page.getByRole("button",{name:"Record payment"}).click();
+   await page.getByLabel("Received (KES)").fill("15000");
+   await page.getByLabel("Payment reference").fill("MP-123");
+   await save();
+   await expect(page.locator(".roll-unit").first()).toContainText("17,500 overdue");
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+   await page.locator(".rent-roll").screenshot({path:info.outputPath("apartments-mobile.png")});
+   await page.setViewportSize({width:1440,height:1250});
+   await page.locator(".roll-unit summary").first().click();
+   await page.locator(".rent-roll").screenshot({path:info.outputPath("apartments.png")});
+   await page.getByRole("button",{name:/Vacant 1/}).click();
+   await expect(page.locator(".roll-unit")).toHaveCount(1);
+   await page.locator(".roll-unit summary").first().click();
+   await page.getByRole("button",{name:"Assign agent"}).click();
+   await page.getByRole("textbox",{name:"Managing agent",exact:true}).fill("Jackie");
+   await save();
+   await page.getByLabel("Search portfolio").fill("Jackie");
+   await expect(page.locator(".roll-unit")).toHaveCount(1);
+  }finally{await f.clean()}
+});
