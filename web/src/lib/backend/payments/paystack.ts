@@ -116,3 +116,10 @@ export async function initializePlanCheckout(email: string, reference: string, a
   if (!checkout.success || checkout.data.reference !== reference) throw new PaystackError();
   return hostedCheckoutUrl(checkout.data.authorization_url);
 }
+
+// Retain isolated regression coverage of legacy shop settlement. A subscription
+// credential can never turn on new hosted shop payments in a deployed app.
+export function shopSandbox(){
+ return !process.env.VERCEL_ENV && process.env.PAYSTACK_SHOP_SANDBOX==="true" &&
+   process.env.NEXT_PUBLIC_SUPABASE_URL==="http://127.0.0.1:54321" && paystackConfig()?.domain==="test";
+}

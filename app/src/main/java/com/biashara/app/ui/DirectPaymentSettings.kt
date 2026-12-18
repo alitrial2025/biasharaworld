@@ -107,7 +107,7 @@ internal fun DirectPaymentSettings(backend: LiveBackend) {
     LaunchedEffect(backend, backend.slug) { request(false) }
     AppText("Direct payments", style = MaterialTheme.typography.titleLarge)
     AppText(
-        "Customers can pay your business directly using the methods you enable. Record the payment after checking that you received it.",
+        "Only enabled M-Pesa Till and PayBill details appear on new orders. Bank details are inactive. Check your own statement before confirming payment.",
         color = Muted,
     )
     AppText("Customers see these details once your business is verified.", color = Muted)

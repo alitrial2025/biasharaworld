@@ -274,9 +274,9 @@ export function CompareTool() {
 function DeliveryPaymentForm({ order, busy, onSave }: {
   order: CustomerOrder;
   busy: boolean;
-  onSave: (method: DirectPaymentRecordMethod, reference?: string) => Promise<unknown>;
+  onSave: (method: DirectPaymentRecordMethod, reference?: string, received?:number) => Promise<unknown>;
 }) {
-  const [method, setMethod] = useState<DirectPaymentRecordMethod>("Cash");
+  const [method, setMethod] = useState<DirectPaymentRecordMethod>(order.mpesa?"M-Pesa":"Cash");
   const [submitting, setSubmitting] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -284,20 +284,20 @@ function DeliveryPaymentForm({ order, busy, onSave }: {
     const value = new FormData(event.currentTarget).get("reference");
     const reference = method === "Cash" ? undefined : String(value ?? "").trim();
     setSubmitting(true);
-    try { await onSave(method, reference); }
+    try { await onSave(method, reference,order.mpesa?Math.round(Number(new FormData(event.currentTarget).get("received"))*100):undefined); }
     finally { setSubmitting(false); }
   }
   return (
     <form onSubmit={submit}>
       <h3><T>Record received payment</T></h3>
       <p><T>Confirm you received the full order amount of</T> {cash(order.total)} <T>before recording a receipt.</T></p>
-      <SelectField label="Payment received by" value={method} onChange={value => {
+      {order.mpesa?<Field name="received" label="Amount received in your M-Pesa account (KES)" hint="Check your own merchant statement. A buyer screenshot is insufficient." type="number" min="0.01" step="0.01" required/>:<SelectField label="Payment received by" value={method} onChange={value => {
         if (value === "Cash" || value === "M-Pesa" || value === "Bank transfer") setMethod(value);
       }}>
         <option value="Cash">Cash</option>
         <option value="M-Pesa">M-Pesa</option>
         <option value="Bank transfer">Bank transfer</option>
-      </SelectField>
+      </SelectField>}
       {method !== "Cash" && (
         <Field
           label="Payment reference"
@@ -558,7 +558,7 @@ export function DeliveriesTool() {
                 </T>{" "}
                 <T>
                   {canFulfil &&
-                    ["New", "Confirmed", "Packing"].includes(order.status) && (
+                    !order.paid && ["New", "Confirmed", "Packing"].includes(order.status) && (
                       <Button
                         variant="danger"
                         onClick={async () =>
@@ -574,12 +574,12 @@ export function DeliveriesTool() {
                     )}
                 </T>
               </div>
-              {canFulfil && !order.paid && order.status === "Delivered" && (
+              {canFulfil && !order.paid && (order.status === "Delivered" || (order.mpesa && order.status!=="Cancelled")) && (
                 <DeliveryPaymentForm
                   key={order.id}
                   order={order}
                   busy={store.busy}
-                  onSave={(method, reference) => act({ type: "orderPaid", id: order.id, method, ...(reference ? { reference } : {}) })}
+                  onSave={(method, reference,received) => act({ type: "orderPaid", id: order.id, method, received, ...(reference ? { reference } : {}) })}
                 />
               )}
             </>

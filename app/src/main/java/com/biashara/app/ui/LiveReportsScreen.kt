@@ -12,6 +12,10 @@ import com.biashara.app.data.report
 
 @Composable
 fun LiveReportsScreen(store: DemoStore, onBack: () -> Unit, onExpenses: () -> Unit, onPayments: () -> Unit, onFinance: () -> Unit) {
+    if (store.real && store.backend?.role !in listOf("Owner","Manager")) {
+        Page { PageTitle("Business Reports", onBack = onBack); AppText("Only owners and managers can view business reports.") }
+        return
+    }
     var period by rememberSaveable { mutableStateOf("Today") }
     val days = when (period) {
         "Week" -> 7

@@ -111,6 +111,11 @@ async function publishPage(
         checked_at: new Date().toISOString(),
       });
     expect(verification.error).toBeNull();
+    if (industry === "retail") {
+      await post("/api/payments/direct", {
+        methods: [{ type: "mpesa_till", number: "004455", recipient: "Design test shop" }],
+      });
+    }
 
     await page.addInitScript(
       ({ key, value }) => localStorage.setItem(key, value),
@@ -647,7 +652,7 @@ async function publishPage(
         mobile.getByText("Pickup · City Market, Nairobi"),
       ).toBeVisible();
       await expect(
-        mobile.getByText(/Ready for pickup · KES 125 · Payment pending/),
+        mobile.getByText(/Ready for pickup · KES 125 · Awaiting payment/),
       ).toBeVisible();
     } finally {
       await visitor.close();

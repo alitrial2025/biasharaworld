@@ -1860,7 +1860,8 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                                 tone = Green,
                             )
                         }
-                        if (canFulfil && !order.optBoolean("paid") && order.optString("status") == "Delivered") {
+                        if (canFulfil && !order.optBoolean("paid") && (order.optString("status") == "Delivered" ||
+                            (order.has("mpesa") && order.optString("status") != "Cancelled"))) {
                             val orderId = mapOf("id" to order.optInt("id").toString())
                             ActionRow(
                                 (if (store.real) "Record payment received" else "Record demo cash payment") to {
@@ -1871,19 +1872,21 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                                             listOf(
                                                 ToolField(
                                                     "method", "Payment method",
-                                                    options = listOf("Cash", "M-Pesa", "Bank transfer").map { it to it },
+                                                    options = (if (order.has("mpesa")) listOf("M-Pesa") else listOf("Cash", "M-Pesa", "Bank transfer")).map { it to it },
                                                 ),
                                                 ToolField("reference", "Reference (required for M-Pesa or bank transfer)"),
-                                            ),
+                                            ) + if (order.has("mpesa")) listOf(
+                                                ToolField("received", "Amount received (KES)"),
+                                            ) else emptyList(),
                                             orderId,
                                             confirm = "Record payment",
-                                            description = "Check that the full amount was received before recording a payment.",
+                                            description = "Check the amount and reference in your own statement. A customer screenshot is insufficient.",
                                         )
                                     } else run("orderPaid", orderId)
                                 },
                             )
                         }
-                        if (canFulfil && order.optString("status") in listOf("New", "Confirmed", "Packing")) {
+                        if (canFulfil && !order.optBoolean("paid") && order.optString("status") in listOf("New", "Confirmed", "Packing")) {
                             ActionRow(
                                 "Cancel order" to
                                     {

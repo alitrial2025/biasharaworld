@@ -24,6 +24,7 @@ export type Basket = {
   redeem: number;
 };
 export type DetailedReceipt = {
+  recordedBy?:string;
   id: number;
   branch: string;
   customer: string;
@@ -106,6 +107,9 @@ export type CustomerOrder = {
     | "Delivered"
     | "Cancelled";
   paid: boolean;
+  // Saved at placement. A later edit must never redirect an existing payment.
+  mpesa?: import("./direct-payments").DirectPaymentMethod[];
+  receiptId?: number;
   packed: number[];
   events: string[];
 };
@@ -283,7 +287,7 @@ export type Action =
     }
   | { type: "orderStatus"; id: number; status: CustomerOrder["status"] }
   | { type: "pack"; id: number; productId: number }
-  | { type: "orderPaid"; id: number; method?: DirectPaymentRecordMethod; reference?: string }
+  | { type: "orderPaid"; id: number; received?: number; method?: DirectPaymentRecordMethod; reference?: string }
   | { type: "rewardRate"; amount: number }
   | {
       type: "preferences";
@@ -527,7 +531,7 @@ export function available(
     )
     .reduce((s, b) => s + b.quantity, 0);
   const reserved = includeReserved ? [
-    ...state.operations.deliveries.filter(o => o.branch === branch && o.id !== except?.order && ["Confirmed", "Packing"].includes(o.status)),
+    ...state.operations.deliveries.filter(o => o.branch === branch && o.id !== except?.order && (["Confirmed", "Packing"].includes(o.status) || (!!o.mpesa && o.status==="New"))),
     ...state.operations.documents.filter(doc => doc.branch === branch && doc.id !== except?.invoice &&
       !!doc.installments?.length && doc.status === "Issued locally"),
   ].reduce((sum, order) => sum + demandForProduct(order.lines, id), 0) : 0;
@@ -987,6 +991,11 @@ export function execute(
       assert(
         receipt.branch === op.activeBranch,
         "Switch to the receipt’s branch to process its return.",
+      );
+      const delivery = op.deliveries.find((order) => order.receiptId === receipt.id);
+      assert(
+        !delivery || delivery.status === "Delivered",
+        "Only delivered goods can be returned. Review the order before recording a refund.",
       );
       const line = receipt.lines.find((l) => l.productId === action.productId);
       assert(
@@ -1500,11 +1509,11 @@ export function execute(
       };
       assert(
         action.status === "Cancelled"
-          ? ["New", "Confirmed", "Packing"].includes(order.status)
+          ? !order.paid && ["New", "Confirmed", "Packing"].includes(order.status)
           : next[order.status] === action.status,
         "This order cannot move to that status.",
       );
-      if (action.status === "Confirmed") checkSaleStock(order.lines, order.branch);
+      if (action.status === "Confirmed") checkSaleStock(order.lines, order.branch, {order:order.id});
       if (action.status === "Dispatched") {
         checkSaleStock(order.lines, order.branch, { order: order.id });
         assert(
@@ -1539,7 +1548,7 @@ export function execute(
     case "orderPaid": {
       const order = op.deliveries.find((o) => o.id === action.id);
       assert(
-        order && !order.paid && order.status === "Delivered",
+        order && !order.paid && (order.status === "Delivered" || (!!order.mpesa && order.status!=="Cancelled")),
         "Deliver this order before recording its payment. Each order can be paid once.",
       );
       const id =
@@ -1550,11 +1559,15 @@ export function execute(
         ) + 1;
       const earned = Math.floor(order.total / op.rewardRate);
       const method = confirmedOrderPayment ?? action.method ?? "Cash";
+      if(order.mpesa){
+        assert(!confirmedOrderPayment && method==="M-Pesa" && action.received===order.total, "Check the exact M-Pesa amount against the order total.");
+        assert(action.reference && /^[a-z0-9]+$/i.test(action.reference), "Enter the transaction code from your M-Pesa records.");
+      }
       const reference = action.reference ? normalizeDirectPaymentReference(action.reference) : undefined;
       if (!confirmedOrderPayment && method !== "Cash") {
         assert(reference && directPaymentReference.test(reference), "Enter the confirmed transfer reference.");
         assert(!op.receipts.some((receipt) => receipt.payments.some(
-          (payment) => payment.method === method && payment.reference === reference,
+          (payment) => payment.reference && (method === "M-Pesa" || payment.method === method) && payment.reference.toUpperCase().replace(/[^A-Z0-9]/g,"") === reference.replace(/[^A-Z0-9]/g,""),
         )), "That transfer reference is already recorded.");
       } else {
         assert(!reference, "A transfer reference is only needed for a direct transfer.");
@@ -1584,6 +1597,7 @@ export function execute(
       });
       point(order.customer, earned, `Receipt #${id}`);
       order.paid = true;
+      order.receiptId = id;
       const event = confirmedOrderPayment ? "Online payment confirmed" : `${method} received`;
       order.events.push(`${localDate()} · ${event} · Receipt #${id}`);
       if (method === "Cash") cashEntry(order.total, `Customer order #${order.id}`, order.branch);

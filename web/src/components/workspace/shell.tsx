@@ -208,10 +208,6 @@ export function IndustryHome() {
             })}
           </div>
           <div className="commerce-home-links">
-            <Link className="text-link" href="/dashboard/assistant">
-              <Sparkles size={16} />
-              <T>BiasharaAI</T>
-            </Link>
             <Link className="text-link" href="/contact">
               <CircleHelp size={16} />
               <T>Contact support</T>
@@ -500,6 +496,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
         </nav>
         <div className="sidebar-bottom">
           <nav>
+            <Link href="/dashboard/assistant" onClick={()=>setMobile(false)}><Sparkles size={18}/><span>BiasharaAI</span></Link>
             <CentreLink close={()=>setMobile(false)}/>
             {role === "Owner" &&
               industry.siteKind === "shop" &&

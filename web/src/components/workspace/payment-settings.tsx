@@ -147,7 +147,7 @@ function DirectPaymentsPanel() {
       <h2 id="direct-payments-heading">Direct payments</h2>
       <p>
         Use the registered recipient name and double-check each number.
-        Customers see these details when paying for delivered orders.
+        Only Till and PayBill are shown on new shop orders. Bank details saved here are inactive.
       </p>
       {methods === null ? (
         error ? (
@@ -305,7 +305,7 @@ export function PaymentSettingsPage() {
     <>
       <PageHeading
         title="Receive payments"
-        description="Set where customers pay for delivered orders."
+        description="Set where customers pay your business."
       >
         {owner && (
           <Button href="/dashboard/payment-activity" variant="secondary">
@@ -327,13 +327,8 @@ export function PaymentSettingsPage() {
           <div className="merchant-note">
             <WalletCards size={22} aria-hidden />
             <div>
-              <strong>Choose how you confirm payments</strong>
-              <p>
-                With <a href="#direct-payments-heading">direct transfers</a>,
-                you check the funds yourself. For{" "}
-                <a href="#online-checkout">automatic confirmation</a>, connect a
-                settlement account and leave direct methods off.
-              </p>
+              <strong>Confirm M-Pesa receipts yourself</strong>
+              <p>Use your own Till or PayBill. Check the full amount and transaction code in your merchant records before confirming a payment.</p>
             </div>
           </div>
           {settlement?.verification &&
@@ -356,7 +351,7 @@ export function PaymentSettingsPage() {
         </section>
       )}
       {owner && <DirectPaymentsPanel key={businessId} />}
-      <section className="panel settings-panel">
+      {settlement?.status!=="unavailable" && <section className="panel settings-panel">
         <h2 id="online-checkout">Online checkout</h2>
         {!owner && (
           <p>
@@ -365,12 +360,6 @@ export function PaymentSettingsPage() {
         )}
         {owner && !settlement && !error && (
           <p role="status">Checking settlement setup…</p>
-        )}
-        {settlement?.status === "unavailable" && (
-          <p>
-            Online checkout is unavailable right now. You can still set up
-            direct transfers above.
-          </p>
         )}
         {settlement?.status === "verification_required" && (
           <p>Complete verification before connecting a settlement account.</p>
@@ -433,7 +422,7 @@ export function PaymentSettingsPage() {
           </Button>
         )}
         {error && <p role="alert">{error}</p>}
-      </section>
+      </section>}
     </>
   );
 }

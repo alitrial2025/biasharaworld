@@ -122,9 +122,12 @@ try{
  });
  r=await command(a,w,{type:'shop',published:true,name:'Verification shop'});assert.equal(r.status,200,JSON.stringify(r.body));w=r.body.workspace;
  const shop=await req(null,null,'/api/shop/'+w.slug);check('Public shop excludes costs and private records',()=>{assert.equal(shop.status,200);assert.equal(shop.body.products[0].cost,undefined);assert.equal(shop.body.customers,undefined)});
+ assert.equal((await req(a,{methods:[{type:'mpesa_till',recipient:'Verification shop',number:'001234'}]},'/api/payments/direct')).status,200);
  const customerOrder={requestId:randomUUID(),cart:{[product.id]:1},address:'Collect at shop'};
  r=await req(b,customerOrder,'/api/shop/'+w.slug);assert.equal(r.status,200,JSON.stringify(r.body));
  const portal=await req(b,null,'/api/portal/'+w.slug),stranger=await req(c,null,'/api/portal/'+w.slug);check('Customer sees only their own orders',()=>{assert.equal(portal.body.orders.length,1);assert.equal(stranger.body.orders.length,0)});
+ // Simulate the legacy provider payment created before the owner enabled direct methods.
+ assert.equal((await req(a,{methods:[]},'/api/payments/direct')).status,200);
  const reference=`biashara-${randomUUID()}`;
  const payment=await admin.from('customer_order_payments').insert({business_id:w.businessId,order_id:r.body.id,user_id:b.id,reference,amount_minor:12500,subaccount_code:'ACCT_testprivate',checkout_url:'https://checkout.paystack.com/testprivate'});
  assert.equal(payment.error,null);
@@ -188,28 +191,28 @@ try{
   assert.equal(order.status,200,JSON.stringify(order.body));
   directOrderIds.push(order.body.id);
   w=(await req(a)).body.workspace;
-  assert.deepEqual((await req(b,null,portalPath)).body.orders.find(item=>item.id===order.body.id).directPaymentMethods,[]);
+  assert.deepEqual((await req(b,null,portalPath)).body.orders.find(item=>item.id===order.body.id).directPaymentMethods,methods.slice(0,2));
   await deliver(order.body.id,second);
  }
  const directPortal=await req(b,null,portalPath);
  const directOrder=directPortal.body.orders.find(order=>order.id===directOrderIds[0]);
- assert.deepEqual(directOrder.directPaymentMethods,methods);
+ assert.deepEqual(directOrder.directPaymentMethods,methods.slice(0,2));
  assert.equal(directOrder.onlinePayment,null);
  assert.deepEqual(directPortal.body.orders.find(order=>order.id===retriedOrder.body.id).directPaymentMethods,[]);
- assert.equal((await command(a,w,{type:'orderPaid',id:retriedOrder.body.id,method:'M-Pesa',reference:'PENDING001'})).status,409);
+ assert.equal((await command(a,w,{type:'orderPaid',id:retriedOrder.body.id,received:retriedOrder.body.id&&directPortal.body.orders.find(o=>o.id===retriedOrder.body.id).total,method:'M-Pesa',reference:'PENDING001'})).status,409);
  assert.ok(!(await req(null,null,'/api/shop/'+w.slug)).body.directPaymentMethods);
  assert.ok(!(await req(c,null,portalPath)).body.orders.some(order=>directOrderIds.includes(order.id)));
  const blockedProvider=await admin.from('customer_order_payments').insert({business_id:w.businessId,order_id:directOrder.id,user_id:b.id,reference:'biashara-'+randomUUID(),amount_minor:directOrder.total,subaccount_code:'ACCT_testprivate'});
  assert.equal(blockedProvider.error?.code,'42501');
  assert.equal((await command(a,w,{type:'orderPaid',id:directOrder.id,method:'M-Pesa'})).status,400);
  const beforeCash=w.state.operations.registers[0].expected;
- await save({type:'orderPaid',id:directOrder.id,method:'M-Pesa',reference:'abc123def'});
- assert.equal((await command(a,w,{type:'orderPaid',id:directOrderIds[1],method:'M-Pesa',reference:'ABC123DEF'})).status,400);
- await save({type:'orderPaid',id:directOrderIds[1],method:'Bank transfer',reference:'KE-15555'});
+ await save({type:'orderPaid',id:directOrder.id,received:directOrder.total,method:'M-Pesa',reference:'abc123def'});
+ assert.equal((await command(a,w,{type:'orderPaid',id:directOrderIds[1],received:directOrder.total,method:'M-Pesa',reference:'ABC123DEF'})).status,400);
+ await save({type:'orderPaid',id:directOrderIds[1],received:directOrder.total,method:'M-Pesa',reference:'KE15555'});
  const paidPortal=await req(b,null,portalPath);
  check('Direct payment destinations are owner-managed and order-scoped, with verified manual receipts',()=>{
   assert.deepEqual(w.state.operations.receipts[1].payments,[{method:'M-Pesa',amount:directOrder.total,reference:'ABC123DEF'}]);
-  assert.equal(w.state.operations.receipts[0].payments[0].method,'Bank transfer');
+  assert.equal(w.state.operations.receipts[0].payments[0].method,'M-Pesa');
   assert.equal(w.state.operations.registers[0].expected,beforeCash);
   assert.deepEqual(paidPortal.body.orders.find(order=>order.id===directOrder.id).directPaymentMethods,[]);
   assert.equal(paidPortal.body.orders.find(order=>order.id===directOrder.id).paid,true);

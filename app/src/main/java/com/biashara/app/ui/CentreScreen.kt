@@ -121,12 +121,12 @@ internal fun CentreScreen(backend:LiveBackend,back:()->Unit,open:(String,String)
                 val grant=data.optJSONObject("grant")
                 if(grant!=null)AppText(grant.getJSONObject("platform_campaigns").getString("sponsor")+" · until "+grant.getString("ends_at").take(10))
                 else{
-                    AppText("Redeem a sponsor code for six months of Growth. One per business and owner.")
+                    AppText("If a sponsor invited you, check the terms they sent before redeeming your code.")
                     OutlinedTextField(promo,{promo=it.trim().take(24)},label={AppText("Sponsor code")})
                     PrimaryButton("Redeem",{send(json("action" to "redeem","code" to promo))},enabled=available&&promo.length==24)
                 }
                 TextButton(onClick={open("subscription","")}){AppText("Plan and billing ↗")}
-                AppText("Earn 14 days of Growth per approved referral. New businesses have 30 days to apply.")
+                AppText("New businesses can enter a referral code within 30 days of setup.")
                 if(data.isNull("code")) TextButton(onClick={send(json("action" to "invite"))}){AppText("Get referral code")}
                 else SelectionContainer{AppText(data.getString("code")+" · "+data.optInt("rewards")+" approved")}
                 if(data.isNull("referral")){

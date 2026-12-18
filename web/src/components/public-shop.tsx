@@ -593,7 +593,7 @@ export function PublicShop({
         throw new Error("Your order could not be confirmed. Retry to check the same order.");
       }
       if (!Number.isInteger(data?.id)) throw new Error("Your order could not be confirmed. Retry to check the same order.");
-      setMessage(`Order #${data.id} sent. Open My orders to follow it.`);
+      setMessage(`Order #${data.id} sent. Open My orders for payment instructions.`);
       setPending(null);
       setCart({});
       browserStorage(key, "{}");
@@ -723,6 +723,7 @@ type PortalOrder = {
   status: string;
   total: number;
   paid: boolean;
+  paymentStatus?:string;receiptId?:number;
   onlinePayment: "pending" | "available" | "suspended" | null;
   directPaymentMethods?: DirectPaymentMethod[];
   fulfillment?: "delivery" | "pickup";
@@ -765,7 +766,7 @@ function DirectOrderPayment({ methods, total }: { methods: DirectPaymentMethod[]
       </SelectField>
       {method && (
         <div>
-          <p>Transfer <strong>{cash(total)}</strong> using your M-Pesa or banking app.</p>
+          <p>Transfer <strong>{cash(total)}</strong> using your M-Pesa app. Check the merchant name before paying. If already paid, wait for confirmation.</p>
           <dl>
             <dt>Recipient</dt>
             <dd>{method.recipient}</dd>
@@ -1102,7 +1103,7 @@ export function PublicPortal({ slug }: { slug: string }) {
                 <h3>Order #{order.id}</h3>
                 <p>
                   {order.statusLabel ?? order.status} · {cash(order.total)} ·{" "}
-                  {order.paid ? "Payment recorded" : "Payment pending"}
+                  {order.paid ? "Payment recorded" : order.paymentStatus??"Payment pending"}{order.receiptId?" · Merchant receipt #"+order.receiptId:""}
                 </p>
                 {order.fulfillment === "pickup" && (
                   <p>

@@ -7,8 +7,23 @@ import {splitState} from '@/lib/backend/empty';
 import {merchantVerificationStatus,verificationRequired} from '@/lib/backend/merchant-verification';
 import {requireSubscriptionCapacity} from '@/lib/backend/subscriptions';
 export const dynamic='force-dynamic';
+// Restrict the response only. Always validate and commit against the complete server state.
+function forDevice(workspace:Awaited<ReturnType<typeof loadBusiness>>, actor:string) {
+ if(!workspace||["Owner","Manager"].includes(workspace.role))return workspace;
+ const state=structuredClone(workspace.state);
+ state.operations.receipts=state.operations.receipts.filter(r=>r.recordedBy===actor);
+ const ids=new Set(state.operations.receipts.map(r=>r.id));
+ state.operations.returns=state.operations.returns.filter(r=>ids.has(r.saleId));
+ state.sales=state.sales.filter(s=>ids.has(s.id));
+ state.expenses=[];state.target=0;
+ state.products.forEach(p=>{p.cost=0});
+ for(const item of [...state.operations.receipts,...state.operations.documents,...state.operations.deliveries]){
+   item.lines.forEach(line=>{delete line.cost});
+ }
+ return {...workspace,state};
+}
 export async function GET(request:Request) {
- try {return json({workspace:await loadBusiness(await identity(request),true)});}catch(e){return fail(e)}
+ try {const user=await identity(request);return json({workspace:forDevice(await loadBusiness(user,true),user.id)});}catch(e){return fail(e)}
 }
 export async function POST(request:Request) {
  try {
@@ -18,7 +33,7 @@ export async function POST(request:Request) {
   const body=JSON.parse(raw);
   if(body.type==='createBusiness') {
    const profile=z.object({name:z.string().trim().min(1).max(200),business:z.string().trim().min(1).max(200),location:z.string().trim().max(200),type:z.string().trim().min(1).max(200)}).strict().parse(body.profile);
-   return json({workspace:await ensureBusiness(user,profile)});
+   return json({workspace:forDevice(await ensureBusiness(user,profile),user.id)});
   }
   const input=z.object({businessId:z.uuid().optional(),requestId:z.uuid(),revision:z.number().int().min(0),command:z.unknown(),draft:z.object({cart:z.record(z.string().regex(/^\d+$/),z.number().int().min(0).max(1000000)),customer:z.string().trim().min(1).max(200),discount:z.number().int().min(0).max(1e9),discountKind:z.enum(['percent','fixed']),promotion:z.string().max(30),redeem:z.number().int().min(0).max(1e9)}).strict().optional()}).strict().parse(body);
   const workspace=await loadBusiness(user,true);
@@ -30,7 +45,7 @@ export async function POST(request:Request) {
   if(previous.error) throw new ApiError('Could not verify this request. Retry safely.',503);
   if(previous.data) {
    if(previous.data.user_id!==user.id||previous.data.command_hash!==hash) throw new ApiError('Request ID was used for another action.',409);
-   return json({workspace,result:{...previous.data.result,duplicate:true}});
+   return json({workspace:forDevice(workspace,user.id),result:{...previous.data.result,duplicate:true}});
   }
   if(input.revision!==workspace.revision) throw new ApiError('Records changed. Refresh and review before trying again.',409);
   if(input.draft)Object.assign(workspace.state.operations,input.draft);
@@ -53,6 +68,8 @@ export async function POST(request:Request) {
    if(online.error)throw new ApiError('Could not verify the receipt before recording a return.',503);
    if(online.data)throw new ApiError('This receipt was paid online. Review the refund in Paystack and contact support to reconcile the return.',409);
   }
+  const priorReceipts=new Set(workspace.state.operations.receipts.map(r=>r.id));
+  for(const r of result.state.operations.receipts)if(!priorReceipts.has(r.id))r.recordedBy=user.id;
   const {business,workspace:personal}=splitState(result.state);
   const auditedCommand=command.type==='importBusiness'?{type:command.type,kind:command.kind}:input.command;
   const {data,error}=await admin().rpc('commit_business_command',{
@@ -63,6 +80,6 @@ export async function POST(request:Request) {
   if(error?.code==='42501' && error.message.includes('Merchant verification is required'))throw new ApiError('Complete merchant verification before publishing the shop.',403);
   if(error?.code==='42501' && error.message.includes('online payment is pending'))throw new ApiError('An online payment is pending for this order. Check its status before recording another payment.',409);
   if(error) throw new ApiError(error.code==='40001'?'Records changed. Refresh and review before trying again.':'The change could not be confirmed. Retry the same request safely.',error.code==='40001'?409:503);
-  return json({workspace:await loadBusiness(user,true),result:data});
+  return json({workspace:forDevice(await loadBusiness(user,true),user.id),result:data});
  } catch(e) {return fail(e)}
 }

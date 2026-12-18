@@ -220,7 +220,7 @@ function ProductTour() {
       title: website ? "Share your website" : "Set up payments",
       detail: website
         ? "Share your address with clients. You can publish without a basket or a payment account."
-        : "Choose M-Pesa or bank transfer details for delivered orders, or connect a verified settlement account for online checkout.",
+        : "Add your M-Pesa Till or PayBill. Check each payment in your own account before confirming the order.",
     },
   ];
 

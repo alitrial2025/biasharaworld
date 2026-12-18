@@ -191,12 +191,16 @@ internal fun AssistantScreen(
     role: String = "",
 ) {
     val summary = rememberIndustrySummary(store.backend, sector, role, actions.any { it.queue != null })
-    val questions = if (store.real) (actions.mapNotNull { it.question } + listOf(
+    val limited=store.real && role !in listOf("Owner","Manager")
+    val questions = if(limited)actions.mapNotNull { it.question }.take(4) else if (store.real) (actions.mapNotNull { it.question } + listOf(
         "What are today’s sales?", "Who owes me money?", "Where is my money going?",
     )).take(4) else listOf("What should I restock?", "Who owes me money?", "Show profit this week")
     fun ask(question: String) {
         val action = actions.firstOrNull { it.question.equals(question, ignoreCase = true) }
-        if (action?.queue != null) {
+        if(limited && action==null){
+            store.messages.add(ChatMessage(question, true))
+            store.messages.add(ChatMessage("Ask your manager about business totals. Open Account centre for help.",false,"centre"))
+        } else if (action?.queue != null) {
             val count = summary.count(action.module)
             val answer = if (count == null) "Current work counts are unavailable. Open the records to check the latest status."
                 else "All branches · ${action.label}: $count"

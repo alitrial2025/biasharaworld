@@ -119,7 +119,7 @@ export function guideSteps(industry: Industry, p: Progress): GuideStep[] {
     {
       slug: "payments",
       module: "",
-      title: "Payments for delivered orders",
+      title: "M-Pesa for shop orders",
       optional: website,
       done: verified && paymentReady,
       status:
@@ -141,10 +141,10 @@ export function guideSteps(industry: Industry, p: Progress): GuideStep[] {
           ? "Only needed if you take delivery orders. Your website has no checkout. "
           : "") +
         (p.payment === "direct"
-          ? "Confirm transfers in your own account before marking an order paid. Direct methods take priority over online checkout."
+          ? "Check the full amount and transaction code in your own M-Pesa records before marking an order paid."
           : p.payment === "pending"
             ? "Paystack needs to verify your settlement account. Check its status before accepting online payments."
-            : "Save an M-Pesa till, Paybill or bank transfer destination. Online checkout needs merchant verification and a verified settlement account."),
+            : "Add your M-Pesa Till or PayBill and its account reference. Verify your business before taking orders."),
     },
   );
   if (p.factor !== undefined)

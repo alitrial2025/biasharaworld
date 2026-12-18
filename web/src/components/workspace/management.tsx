@@ -301,6 +301,7 @@ export function ReportsPage() {
   const { state, store } = useDemo();
   const [period, setPeriod] = useState("Month");
   const [metric, setMetric] = useState("Sales");
+  if(!["Owner","Manager"].includes(store.workspace?.role??""))return <p role="alert">Only owners and managers can view business reports.</p>;
   const report = businessReport(state, period);
   const stockValue = state.products.reduce((sum, product) => sum + product.cost * product.stock, 0);
   const totals = { Sales: report.sales, Profit: report.profit, Expenses: report.expenses, Stock: stockValue };
@@ -501,7 +502,7 @@ export function AssistantPage() {
   const role = store.workspace?.role ?? "";
   const actions = dailyActions(industry.id, role, industry.siteKind) ?? [];
   const summary = useIndustrySummary(store.workspace?.businessId, industry.id, role, actions.some((action) => action.queue));
-  const questions = [...actions.flatMap((action) => action.question ? [action.question] : []), ...generalQuestions].slice(0, 4);
+  const questions = [...actions.flatMap((action) => action.question ? [action.question] : []), ...(["Owner","Manager"].includes(role)?generalQuestions:[])].slice(0, 4);
   const branch = state.operations.branches.find(({ id }) => id === state.operations.activeBranch)?.name ?? "Active branch";
 
   function ask(question: string) {
@@ -511,7 +512,10 @@ export function AssistantPage() {
     const action = actions.find((item) => item.question?.toLowerCase() === lower);
     let text: string;
     let link: Message["link"];
-    if (action?.queue) {
+    if(!["Owner","Manager"].includes(role)&&!action){
+      text="Ask your manager about business totals. For help with this workspace, open Account centre.";
+      link={slug:"centre",label:"Account centre"};
+    } else if (action?.queue) {
       const count = summary.counts?.[action.queue.module];
       text = typeof count === "number"
         ? `All branches · ${action.label}: ${count}`

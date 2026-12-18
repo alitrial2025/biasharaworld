@@ -31,6 +31,7 @@ fun nativeCommand(action:String,v:Map<String,String>,store:DemoStore):JSONObject
         "resume","discard","convertDocument","issueDocument","payDocument","refreshCount","receiveTransfer","dispatchTransfer","cancelTransfer"->id()
         "orderPaid" -> {
             id()
+            if (!v["received"].isNullOrBlank()) amount("received")
             val method = v["method"] ?: "Cash"
             result.put("method", method)
             if (method != "Cash") {

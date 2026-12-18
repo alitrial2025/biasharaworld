@@ -1,7 +1,7 @@
 import { admin, ApiError, fail, identity, json } from "@/lib/backend/server";
 import { shopRecord } from "@/lib/backend/shop";
 import { merchantSettlementCode } from "@/lib/backend/payments/customer-orders";
-import { checkoutChannels, paystackConfig, settlementVerified } from "@/lib/backend/payments/paystack";
+import { checkoutChannels, shopSandbox, settlementVerified } from "@/lib/backend/payments/paystack";
 import { paymentMethods } from "@/lib/payment-methods";
 import { merchantVerificationStatus } from "@/lib/backend/merchant-verification";
 import { orderProgress } from "@/lib/order-progress";
@@ -35,14 +35,15 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
     const ownedOrders = new Set<number>(access.data.owned);
     const assignedElsewhere = new Set<number>(access.data.assigned_elsewhere);
     const eligibleOrders = new Set(deliveries.filter(
-      (order) => ownedOrders.has(order.id) && order.status === "Delivered" && !order.paid && order.total > 0,
+      (order) => ownedOrders.has(order.id) && (order.status === "Delivered" || (!!order.mpesa && order.status!=="Cancelled")) && !order.paid && order.total > 0,
     ).map((order) => order.id));
 
-    const verified = eligibleOrders.size > 0 &&
+    const hold=await db.from("platform_holds").select("business_id").eq("business_id",id).maybeSingle();
+    const verified = eligibleOrders.size > 0 && !hold.error && !hold.data &&
       await merchantVerificationStatus(id).then((status) => status === "verified").catch(() => false);
     const pending = new Set<number>(access.data.pending_payments);
     const methods: DirectPaymentMethod[] = verified ? access.data.direct_methods : [];
-    const code = verified && paystackConfig() && (!methods.length || pending.size)
+    const code = verified && shopSandbox() && (!methods.length || pending.size)
       ? await merchantSettlementCode(id).catch(() => null) : null;
     // A stored subaccount code can still be unverified or deactivated.
     const settlement = code && await settlementVerified(code).catch(() => false);
@@ -58,10 +59,16 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
         paid: order.paid,
         lines: order.lines.map(({ productId, name, quantity, unit, net }) => ({ productId, name, quantity, unit, net })),
         ...orderProgress(order),
-        onlinePayment: eligible
+        paymentStatus: order.paid?"Paid":order.status==="Cancelled"?"Cancelled":"Awaiting payment",
+        receiptId: order.paid?order.receiptId:undefined,
+        onlinePayment: eligible && !order.mpesa
           ? paymentPending ? (settlement ? "pending" : "suspended") : (settlement && !methods.length ? "available" : null)
           : null,
-        directPaymentMethods: eligible && !paymentPending ? methods : [],
+        directPaymentMethods: eligible && !paymentPending && verified
+          ? order.mpesa ? order.mpesa.filter(saved=>methods.some(current=>
+            current.type===saved.type && current.recipient===saved.recipient && current.number===saved.number &&
+            (saved.type!=="mpesa_paybill" || (current.type==="mpesa_paybill" && current.account===saved.account))))
+          : methods.filter(m=>m.type!=="bank_transfer") : [],
       };
     });
     const documents = legacyCustomer ? state.operations.documents

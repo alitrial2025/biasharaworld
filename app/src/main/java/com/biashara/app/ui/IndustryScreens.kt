@@ -147,7 +147,6 @@ internal fun LiveIndustryHome(
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { open("assistant", "") }) { AppText("BiasharaAI") }
                 TextButton(onClick = {
                     val host = BuildConfig.API_URL.trimEnd('/').ifBlank { "https://biasharaworld.vercel.app" }
                     uri.openUri("$host/contact")
@@ -237,6 +236,7 @@ internal fun LiveWorkspaceMore(store: DemoStore, role: String, industry: Industr
         PrimaryButton("Account centre · Alerts and support", { open("centre","") })
         SurfaceCard {
             TextButton(onClick = { open("settings", "") }) { AppText("Business profile") }
+            TextButton(onClick = { open("assistant", "") }) { AppText("BiasharaAI") }
             TextButton(onClick = { open("preferences", "") }) { AppText("Preferences") }
             if (role == "Owner") {
                 if (industry.siteKind == "website") {

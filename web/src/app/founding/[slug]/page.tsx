@@ -23,7 +23,7 @@ export default async function Founding({
     <main className="hub narrow">
       <header>
         <small>BiasharaOS / Founding Merchants</small>
-        <h1>Six months of Growth</h1>
+        <h1>Your sponsor invitation</h1>
         <p>Sponsored by {data.sponsor}</p>
       </header>
       <section className="hub-card">

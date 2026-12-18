@@ -38,6 +38,7 @@ const server = spawn(
       DIDIT_WORKFLOW_ID: randomUUID(),
       DIDIT_COMPANY_WORKFLOW_ID: randomUUID(),
       PAYSTACK_SECRET_KEY: "sk_test_fixture",
+      PAYSTACK_SHOP_SANDBOX: "true",
       PAYSTACK_SUBSCRIPTIONS: "true",
       PAYSTACK_CALLBACK_ORIGIN: "https://fixture.invalid",
     },

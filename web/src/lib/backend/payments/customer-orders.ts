@@ -6,7 +6,7 @@ import { admin, ApiError } from "../server";
 import { applyCommand } from "../commands";
 import { merchantVerificationStatus } from "../merchant-verification";
 import { directPayments } from "./direct";
-import { checkoutChannels, hostedCheckoutUrl, initializeCheckout, paystackConfig, PaystackError, settlementVerified, verifyCheckout } from "./paystack";
+import { checkoutChannels, hostedCheckoutUrl, initializeCheckout, paystackConfig, shopSandbox, PaystackError, settlementVerified, verifyCheckout } from "./paystack";
 
 export const paymentReference = /^biashara-[a-f0-9-]{36}$/;
 type OrderPayment = {
@@ -48,6 +48,7 @@ export async function customerOrderPayment(user: User, slug: string, orderId: nu
   if (accessError) throw new ApiError("Could not check this order.", 503);
   if (!purchase) throw new ApiError("Order not found.", 404);
 
+  if (action==="start" && !shopSandbox())throw new ApiError("Use the merchant’s M-Pesa instructions in My orders.",409);
   const existing = await orderPayment(business.id, orderId);
   if (existing) {
     if (action === "refresh" && !existing.paid_at) await reconcilePayment(existing.reference);

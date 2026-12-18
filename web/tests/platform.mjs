@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { fixtures } from "./subscription-fixtures.mjs";
 import { currentAuthenticatorCode } from "./totp-fixture.mjs";
-const origin = "http://127.0.0.1:3002";
+const origin = process.env.TEST_BASE_URL ?? "http://127.0.0.1:3002";
 const { actor, request, business, cleanup } = fixtures(origin);
 const sql = (query) =>
   execFileSync("docker", [
@@ -66,10 +66,14 @@ try {
   await request(a, hub, { action: "redeem", code }, 409);
   await issue({ action: "pause", id: campaign.id, paused: false });
   await request(a, hub, { action: "redeem", code });
+  await request(a, hub, { action: "redeem", code }, 409);
   await request(b, hub, { action: "redeem", code }, 409);
   await request(b, hub, { action: "redeem", code: promo.code }, 409);
   const summary = await request(a, hub);
   assert.equal(summary.grant.platform_campaigns.sponsor, "Pilot");
+  const access = await request(a, "/api/subscription");
+  assert.deepEqual(access.subscription, summary.plan);
+  assert.equal(access.subscription.bonus, true);
   assert.ok(Date.parse(summary.plan.trialEndsAt) > Date.now() + 150 * 86400000);
   assert.equal(
     (await issue()).campaigns.find((c) => c.slug === slug).activated,
@@ -235,6 +239,17 @@ try {
   assert.ok((await issue()).inbox.some((item) => item.id === contact.id));
   await issue({ action: "handled", id: contact.id });
   assert.ok(!(await issue()).inbox?.some((item) => item.id === contact.id));
+  // Move the disposable business past both deadlines. No provider is configured.
+  sql(`update public.platform_grants set ends_at=now()-interval '1 day' where business_id='${first}';
+       update public.businesses set bonus_ends_at=now()-interval '1 day',
+       growth_trial_ends_at=now()-interval '2 days' where id='${first}'`);
+  const ended = await request(a, "/api/subscription");
+  assert.equal(ended.subscription.status, "expired");
+  assert.equal(ended.subscription.activePlan, null);
+  assert.equal(
+    sql(`select count(*) from public.subscription_checkouts where business_id='${first}'`),
+    "0",
+  );
   await operator.client.auth.signOut();
   await request(operator, admin, undefined, 401);
   console.log(

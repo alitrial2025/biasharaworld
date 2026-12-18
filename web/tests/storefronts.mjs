@@ -250,6 +250,7 @@ try {
       { requestId: randomUUID(), cart: { [id]: 1 }, address: "Tomorrow" },
       400,
     );
+  await expect(owner,"/api/payments/direct",{methods:[{type:"mpesa_till",recipient:"Local fixture",number:"001234"}]});
   const order = await expect(buyer, checkout, {
     requestId: randomUUID(),
     cart: { [selected]: 1 },

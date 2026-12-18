@@ -1134,7 +1134,7 @@ export function LegalPage({ type }: { type: "privacy" | "terms" }) {
               ],
               [
                 "Online payments",
-                "When a shop enables online payments, Paystack handles its settlement details and customer checkout. BiasharaOS keeps the settlement bank name, the last four account digits, and the payment references needed to match orders and receipts.",
+                "Buyers pay the merchant directly by M-Pesa. We store the merchant’s payment instructions and the references used to match payments to orders and receipts. Paystack processes web subscription payments when enabled. For earlier Paystack shop connections, we may retain the settlement bank name, last four account digits and payment references.",
               ],
               [
                 "Messages and requests",
@@ -1160,7 +1160,7 @@ export function LegalPage({ type }: { type: "privacy" | "terms" }) {
           : [
               [
                 "Sponsored access",
-                "Founding Merchant codes are subject to availability and expiry. Each eligible business and owner can claim six months of Growth once. We review referrals for abuse before awarding 14 days to the referring business. Free access expires without an automatic charge.",
+                "Founding Merchant codes are subject to availability and expiry. Check your invitation for eligibility and duration. We review referrals for abuse. Free access expires without an automatic charge.",
               ],
               [
                 "Your workspace",

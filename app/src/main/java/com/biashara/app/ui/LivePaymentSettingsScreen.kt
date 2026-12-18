@@ -37,6 +37,10 @@ fun LivePaymentSettingsScreen(store: DemoStore, onBack: () -> Unit, onVerify: (c
                 PrimaryButton("Complete verification", { onVerify(verification == "company_verification_required") }, tone = Green)
             }
             DirectPaymentSettings(backend)
+            if (settlement == null || settlement?.optString("status") == "unavailable") {
+                AppText("Buyers pay your own M-Pesa Till or PayBill. Confirm each payment against your merchant statement.")
+                return@Page
+            }
             AppText("Online checkout", style = MaterialTheme.typography.titleLarge)
             AppText("Connect a Kenyan bank account for settlement from card and M-Pesa payments.")
             AppText("Enabled direct methods take precedence for new payments.")

@@ -247,8 +247,8 @@ export function CentrePage() {
                 ) : (
                   <>
                     <p>
-                      Redeem an invitation or promo code for six months of
-                      Growth. One per business and owner. No card required.
+                      If a sponsor invited you, check the terms they sent
+                      before redeeming your code.
                     </p>
                     <form onSubmit={(e) => submit(e, "redeem")}>
                       <input
@@ -267,8 +267,7 @@ export function CentrePage() {
                 </Link>
                 <h3>Refer a business</h3>
                 <p>
-                  Earn 14 extra days of Growth for each approved referral. New
-                  owners can enter a referral within 30 days of setup.
+                  New owners can enter a referral code within 30 days of setup.
                 </p>
                 {data.code ? (
                   <>

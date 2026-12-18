@@ -88,7 +88,7 @@ test('new merchants keep their business name and review their plan after onboard
     await page.getByRole('button',{name:'Confirm legal structure'}).click();
     await expect(page.getByText("Individual or sole proprietor",{exact:true})).toBeVisible();
     await page.getByRole('link',{name:'Back to business setup'}).click();
-    await guide.getByRole('link',{name:/Payments for delivered orders/}).click();
+    await guide.getByRole('link',{name:/M-Pesa for shop orders/}).click();
     await page.getByRole('checkbox',{name:'M-Pesa Buy Goods'}).check();
     await page.getByLabel('M-Pesa Buy Goods recipient name').fill('Maua Studio');
     await page.getByLabel('Till number').fill('011234');
@@ -514,7 +514,8 @@ test('onboarding shows sector tools and keeps other tools searchable', async ({ 
   await setup.getByRole('button',{name:'View setup'}).click();
   await expect(setup.getByRole('link',{name:/Record your first policy/})).toContainText('Added');
   await expect(daily.getByRole('link', { name: 'Policies ending within 30 days or expired 1', exact: true })).toBeVisible();
-  await daily.getByRole('link', { name: 'BiasharaAI' }).click();
+  await expect(daily.getByRole("link",{name:"BiasharaAI"})).toHaveCount(0);
+  await page.goto("/dashboard/assistant");
   const summary = page.locator('.message-assistant');
   await page.getByRole('button', { name: 'Which policies need renewal attention?' }).click();
   await expect(summary).toContainText('Policies ending within 30 days or expired: 1');
@@ -641,7 +642,8 @@ test("commerce home shows branch tasks and links the assistant to the same fulfi
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
   }
   await expect(daily.getByRole("link", { name: "Contact support" })).toHaveAttribute("href", "/contact");
-  await daily.getByRole("link", { name: "BiasharaAI" }).click();
+  await expect(daily.getByRole("link",{name:"BiasharaAI"})).toHaveCount(0);
+  await page.goto("/dashboard/assistant");
   await page.getByRole("button", { name: "How many online orders need handling?" }).click();
   const summary = page.locator(".message-assistant");
   await expect(summary).toContainText("Orders in fulfilment: 1");

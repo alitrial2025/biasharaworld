@@ -393,16 +393,8 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
         http(BuildConfig.API_URL, "/api/payments/settlement", if (details == null) "GET" else "POST", details, token())
     suspend fun directPayments(details: JSONObject? = null): JSONObject =
         http(BuildConfig.API_URL, "/api/payments/direct", if (details == null) "GET" else "POST", details, token())
-    suspend fun subscription(plan: String? = null): JSONObject =
-        http(
-            BuildConfig.API_URL, "/api/subscription", if (plan == null) "GET" else "POST",
-            plan?.let { json("plan" to it) }, token(),
-        )
-    suspend fun planCheckout(plan: String?, periodEnd: String?): JSONObject =
-        http(BuildConfig.API_URL, "/api/subscription", "POST",
-            if (plan == null) json("action" to "refresh")
-            else json("action" to "checkout", "plan" to plan, "periodEndsAt" to (periodEnd ?: JSONObject.NULL)),
-            token())
+    suspend fun subscription(): JSONObject =
+        http(BuildConfig.API_URL, "/api/subscription", token = token())
     suspend fun paymentActivity(status: String = "all", order: String = "", before: Int? = null): JSONObject {
         val query = Uri.Builder().appendQueryParameter("status", status)
         if (order.isNotEmpty()) query.appendQueryParameter("order", order)

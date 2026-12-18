@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { admin, ApiError, fail, identity, json, loadBusiness } from "@/lib/backend/server";
 import { merchantVerificationStatus, verificationRequired } from "@/lib/backend/merchant-verification";
-import { createSettlementSubaccount, kenyanSettlementBanks, paystackConfig, PaystackError, settlementVerified } from "@/lib/backend/payments/paystack";
+import { createSettlementSubaccount, kenyanSettlementBanks, shopSandbox, PaystackError, settlementVerified } from "@/lib/backend/payments/paystack";
 
 async function owner(request: Request) {
   const user = await identity(request);
@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   try {
     const { workspace } = await owner(request);
     const verification = await merchantVerificationStatus(workspace.businessId);
-    if (!paystackConfig()) return json({ status: "unavailable", verification });
+    if (!shopSandbox()) return json({ status: "unavailable", verification });
     if (verification !== "verified") return json({ status: "verification_required", verification });
     const { data, error } = await admin().from("merchant_payment_accounts").select("bank_name,account_last_four,subaccount_code")
       .eq("business_id", workspace.businessId).maybeSingle();
@@ -29,7 +29,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const { user, workspace } = await owner(request);
-    if (!paystackConfig()) throw new ApiError("Online payment setup is unavailable.", 503);
+    if (!shopSandbox()) throw new ApiError("Online payment setup is unavailable.", 503);
     const verification = await merchantVerificationStatus(workspace.businessId);
     if (verification !== "verified") throw new ApiError(verificationRequired[verification], 403);
     const { bankCode, accountNumber } = z.object({ bankCode: z.string().min(1).max(30), accountNumber: z.string().regex(/^\d{6,24}$/) }).strict().parse(await request.json());

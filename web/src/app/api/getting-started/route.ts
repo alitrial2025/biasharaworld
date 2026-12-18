@@ -13,7 +13,7 @@ import {
 import { ownerVerification } from "@/lib/backend/identity-verification";
 import { companyVerification } from "@/lib/backend/company-verification";
 import {
-  paystackConfig,
+  shopSandbox,
   settlementVerified,
 } from "@/lib/backend/payments/paystack";
 import { directPayments } from "@/lib/backend/payments/direct";
@@ -47,8 +47,10 @@ async function accessConfigured(business: string, industry: string) {
 }
 
 async function paymentStatus(id: string, verified: boolean) {
-  if ((await directPayments(id)).length) return "direct";
-  if (!verified || !paystackConfig()) return "none";
+  const methods = await directPayments(id);
+  if (methods.some(({ type }) => type === "mpesa_till" || type === "mpesa_paybill"))
+    return "direct";
+  if (!verified || !shopSandbox()) return "none";
   const account = await admin()
     .from("merchant_payment_accounts")
     .select("subaccount_code")
