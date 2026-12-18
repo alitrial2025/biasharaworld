@@ -46,3 +46,32 @@ Use the local stack for disposable account and payment fixtures. Use a separate 
 - Preview and Production use different Supabase URLs and keys. Keep `BIASHARA_PRODUCTION_SUPABASE_URL` set in Preview to block provider activation if its database URL points back to production.
 - Use a mail provider and allow the intended web and Android authentication callbacks. The local Supabase setup uses Mailpit and has signup email confirmation disabled. Its recovery test verifies the local PKCE flow. Staging confirmation and real delivery are separate release checks.
 - Rehearse a backup into an isolated database. Compare representative business, payment, verification and migration records, permission grants, and row-level security. Record the actual recovery time, then test the application against the restored environment. Keep backup files in protected storage and define retention for the pilot.
+
+## Account centre and platform operations
+
+Open [Account centre](https://biasharaworld.vercel.app/dashboard/centre) on the web or choose **Settings → Account centre** in the Android preview. The business setup tour includes an optional authenticator step.
+
+- Store the authenticator backup securely. Signing out other devices invalidates their workspace sessions. Use the public contact form if the authenticator is lost. A staff member must independently verify ownership before any recovery action.
+- Stock and overdue invoice reminders use the selected branch. Rent reminders use the property portfolio. The plan reminder appears within 14 days of expiry. These updates appear inside the product.
+- Open the workspace before going offline. Enter cash expenses in Account centre. They sync under Other when connectivity returns. Browser storage is local to the current profile. Android uses encrypted app storage. Keep pending entries on the same device and avoid clearing storage before sync. Confirm the queue is empty before switching devices. Other unconfirmed workspace writes still use Retry saved request.
+
+### First administrator
+
+1. Open [Platform administration](https://biasharaworld.vercel.app/admin) with the designated confirmed account. Set up an authenticator if prompted, then enter its current six-digit code. Never send the setup key or the code to another person.
+2. Check **Overview**. Revenue counts gross confirmed live subscription payments. Provider invoices are entered manually in **Costs**. Storage and database sizes are measured in MiB. The console does not import provider invoices.
+3. Use **Support** for private signed-in requests. Replies appear inside Account centre. Use **Public enquiries** for contact form messages. Follow up separately before marking those handled. A public email address alone is insufficient evidence of identity.
+4. For confirmed deletion requests, check for cancellation immediately before erasure. Review business ownership, team continuity, exports and retention obligations. An authorised person performs erasure through the provider. Resolving a case never deletes data.
+5. In **Businesses**, send specific correction instructions on declined checks. Enable another attempt only after review. This does not grant an approval or override the separate company representative review.
+6. Use **Accounts** for an individual suspension or **Businesses** for a workspace pause. A pause hides public shops and sites and limits member access. Use **Features** to pause industry module changes, industry CSV exports or public page edits. Review **Audit** after changes.
+
+### Founding Merchants
+
+1. Agree sponsor terms before creating a programme. Under **Sponsors**, enter a sponsor name, unique public slug, capacity and redemption window. Defaults are 30 places and 90 days.
+2. Share the public onboarding page separately from private codes. Issue a single-use invitation or a limited multi-use promo. Copy the code when shown. Only its hash is stored. Pausing the programme blocks further claims and leaves existing grants intact.
+3. Owners redeem in Account centre. Each eligible business and owner can claim six calendar months of Growth once. No card is required. Review active paid terms before issuing invitations.
+4. New business owners may enter a referral code within 30 days. Check both businesses and ownership before awarding the referring business 14 extra days. A separate manual extension is limited to 60 days per audited action.
+5. Share only the aggregate sponsor CSV. Activation means a business record has been updated at least once. The count is withheld below five redemptions. Do not send dashboard screenshots or private support data.
+
+### Local verification
+
+With the disposable local Supabase stack, its local environment variables and a matching production build running on port 3002, run `node tests/platform.mjs` and `node tests/centre-browser.mjs` from `web`. Both use local Docker and throwaway accounts. The second test exercises a phone-sized browser, authenticator enrolment and offline replay. Neither script provisions a production administrator.

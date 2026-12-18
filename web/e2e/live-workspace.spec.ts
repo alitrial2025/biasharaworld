@@ -107,6 +107,9 @@ test('new merchants keep their business name and review their plan after onboard
     await page.setViewportSize({width:320,height:740});
     await guide.getByRole('button',{name:'Resume tour'}).click();
     for(let step=0; step<4;step++)await tour.getByRole('button',{name:'Next',exact:true}).click();
+    await tour.getByRole('button',{name:'Next',exact:true}).click();
+    await expect(tour.getByRole('heading',{name:'Protect your account'})).toBeVisible();
+    await expect(tour.getByRole('link',{name:'Open this step'})).toHaveAttribute('href','/dashboard/centre');
     await tour.getByRole('button',{name:'Finish tour'}).click();
     await expect(guide.getByRole('button',{name:'Replay tour'})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
