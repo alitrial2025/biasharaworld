@@ -3,6 +3,11 @@
 package com.biashara.app.ui
 
 import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.text.input.ImeAction
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import android.net.ConnectivityManager
 import androidx.compose.foundation.Canvas as DrawCanvas
 import androidx.compose.foundation.background
@@ -29,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -37,6 +43,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
+import com.biashara.app.BuildConfig
 import com.biashara.app.data.*
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -58,7 +65,7 @@ internal val businessFeatures =
             1,
             "scanner",
             "Barcode scanner",
-            "A quicker way to find your products.",
+            "Find products by barcode and print shelf labels.",
             "Selling",
             Icons.Outlined.QrCodeScanner,
         ),
@@ -66,7 +73,7 @@ internal val businessFeatures =
             2,
             "baskets",
             "Held baskets",
-            "A little pause. Nothing lost.",
+            "Save a basket and resume checkout later.",
             "Selling",
             Icons.Outlined.PauseCircle,
         ),
@@ -74,7 +81,7 @@ internal val businessFeatures =
             3,
             "promotions",
             "Offers & discounts",
-            "Good reasons to come back.",
+            "Set discount amounts and dates.",
             "Selling",
             Icons.Outlined.LocalOffer,
         ),
@@ -82,7 +89,7 @@ internal val businessFeatures =
             4,
             "split-payments",
             "Split payments",
-            "One basket. Your way to pay.",
+            "Record one sale with multiple payment methods.",
             "Selling",
             Icons.Outlined.CreditCard,
         ),
@@ -90,7 +97,7 @@ internal val businessFeatures =
             5,
             "returns",
             "Returns & refunds",
-            "A fair return. A clear record.",
+            "Find a receipt and record returned items.",
             "Selling",
             Icons.Outlined.AssignmentReturn,
         ),
@@ -98,7 +105,7 @@ internal val businessFeatures =
             6,
             "documents",
             "Quotes & invoices",
-            "Give every agreement a place.",
+            "Prepare quotes and track unpaid invoices.",
             "Selling",
             Icons.Outlined.Description,
         ),
@@ -106,7 +113,7 @@ internal val businessFeatures =
             7,
             "register",
             "Daily cash register",
-            "Close the day with clarity.",
+            "Set the opening float and reconcile cash at closing.",
             "Selling",
             Icons.Outlined.Payments,
         ),
@@ -114,7 +121,7 @@ internal val businessFeatures =
             8,
             "stocktakes",
             "Stocktaking",
-            "Every shelf. Every little difference.",
+            "Compare physical counts with recorded stock.",
             "Stock",
             Icons.Outlined.FactCheck,
         ),
@@ -122,7 +129,7 @@ internal val businessFeatures =
             9,
             "expiry",
             "Batches & expiry",
-            "Fresh stock. Fewer surprises.",
+            "Track batch quantities and expiry dates.",
             "Stock",
             Icons.Outlined.EventAvailable,
         ),
@@ -130,7 +137,7 @@ internal val businessFeatures =
             10,
             "variants",
             "Variants & bundles",
-            "Every size. Every useful combination.",
+            "Group product options or sell items together.",
             "Stock",
             Icons.Outlined.Layers,
         ),
@@ -138,7 +145,7 @@ internal val businessFeatures =
             11,
             "movements",
             "Stock movements",
-            "The story behind your shelves.",
+            "Review stock changes by product and branch.",
             "Stock",
             Icons.Outlined.SwapVert,
         ),
@@ -146,7 +153,7 @@ internal val businessFeatures =
             12,
             "transfers",
             "Branch transfers",
-            "The right stock, in the right shop.",
+            "Send and receive stock between branches.",
             "Stock",
             Icons.Outlined.LocalShipping,
         ),
@@ -154,7 +161,7 @@ internal val businessFeatures =
             13,
             "compare",
             "Compare suppliers",
-            "A little comparison goes a long way.",
+            "Compare quotes, minimum orders and delivery fees.",
             "Growth",
             Icons.Outlined.CompareArrows,
         ),
@@ -162,7 +169,7 @@ internal val businessFeatures =
             14,
             "deliveries",
             "Customer deliveries",
-            "From your shelf to their doorstep.",
+            "Track orders from packing to delivery.",
             "Growth",
             Icons.Outlined.DeliveryDining,
         ),
@@ -170,7 +177,7 @@ internal val businessFeatures =
             15,
             "loyalty",
             "Customer loyalty",
-            "Good customers. Little thank-yous.",
+            "Set rewards and review customer points.",
             "Growth",
             Icons.Outlined.CardGiftcard,
         ),
@@ -178,7 +185,7 @@ internal val businessFeatures =
             16,
             "branches",
             "Your branches",
-            "More places to grow.",
+            "Switch locations and review branch totals.",
             "Growth",
             Icons.Outlined.Storefront,
         ),
@@ -186,7 +193,7 @@ internal val businessFeatures =
             17,
             "online-shop",
             "Your online shop",
-            "Your neighbourhood shop, online.",
+            "Choose which products customers can order online.",
             "Growth",
             Icons.Outlined.ShoppingBag,
         ),
@@ -194,7 +201,7 @@ internal val businessFeatures =
             18,
             "customer-portal",
             "Customer portal",
-            "A clearer view from their side.",
+            "Review orders, invoices and balances by customer.",
             "Growth",
             Icons.Outlined.AccountCircle,
         ),
@@ -202,7 +209,7 @@ internal val businessFeatures =
             19,
             "sync",
             "Connection & saved work",
-            "A little reassurance, wherever you work.",
+            "Check connection status and review pending changes.",
             "Your space",
             Icons.Outlined.Sync,
         ),
@@ -210,38 +217,29 @@ internal val businessFeatures =
             20,
             "preferences",
             "Language & appearance",
-            "Your language. Your light. Your pace.",
+            "Change the language, theme and text size.",
             "Your space",
             Icons.Outlined.Tune,
         ),
     )
 
 @Composable
-fun ToolsHubScreen(store: DemoStore, onBack: () -> Unit, onOpen: (String) -> Unit) {
+fun ToolsHubScreen(
+    store: DemoStore,
+    onBack: () -> Unit,
+    onOpen: (String) -> Unit,
+    onSectorWork: () -> Unit,
+) {
     var group by rememberSaveable { mutableStateOf("All tools") }
     Page {
-        PageTitle(
-            "Room for your next step.",
-            "Twenty useful tools for your everyday business.",
-            onBack,
-        )
-        SurfaceCard(color = Mint) {
-            Eyebrow("A little more possible", Green)
-            AppText(
-                "Your business, growing.",
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(top = 10.dp),
-            )
-            AppText(
-                "Familiar tools. Fresh possibilities. Explore one little step at a time.",
-                fontSize = 13.sp,
-                color = Muted,
-                modifier = Modifier.padding(top = 10.dp),
-            )
+        PageTitle("Business tools", onBack = onBack) {
             TextButton(onClick = { onOpen("branches") }) {
                 AppText(store.operations.branchName, color = Green)
                 AppIcon(Icons.Outlined.ExpandMore, null, Modifier.size(18.dp), tint = Green)
             }
+        }
+        if (!store.real || store.backend?.role in listOf("Owner", "Manager")) {
+            PrimaryButton("Industry workflows", onSectorWork, icon = Icons.Outlined.Assignment, tone = Green)
         }
         FilterPills(
             listOf("All tools", "Selling", "Stock", "Growth", "Your space"),
@@ -256,8 +254,7 @@ fun ToolsHubScreen(store: DemoStore, onBack: () -> Unit, onOpen: (String) -> Uni
                         IconTile(
                             f.icon,
                             Green,
-                            if (f.group == "Selling") Mint
-                            else if (f.group == "Stock") BlueMist else Lavender,
+                            Mint,
                         )
                         Column(Modifier.weight(1f).padding(start = 13.dp)) {
                             AppText(f.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -268,7 +265,7 @@ fun ToolsHubScreen(store: DemoStore, onBack: () -> Unit, onOpen: (String) -> Uni
                                 modifier = Modifier.padding(top = 5.dp),
                             )
                         }
-                        AppText(f.id.toString().padStart(2, '0'), fontSize = 11.sp, color = Muted)
+                        AppIcon(Icons.Outlined.ChevronRight, null, Modifier.size(18.dp), tint = Muted)
                     }
                 }
             }
@@ -559,7 +556,11 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
     val customer = o.optString("customer", "Walk-in customer")
     Page {
         PageTitle(
-            feature?.title ?: if (slug == "storefront") "Your demo shop" else "Customer preview",
+            feature?.title ?: when (slug) {
+                "orders" -> "Purchase orders"
+                "storefront" -> if (store.real) "Online shop" else "Your demo shop"
+                else -> "Customer preview"
+            },
             feature?.detail,
             onBack,
         )
@@ -568,7 +569,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            StatusLabel("Local UI preview")
+            if (!store.real) StatusLabel("Local UI preview")
             TextButton(onClick = { onOpen("branches") }) {
                 AppText(ops.branchName, fontSize = 11.sp, color = Green)
                 AppIcon(Icons.Outlined.ExpandMore, null, Modifier.size(17.dp), tint = Green)
@@ -582,62 +583,41 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
             }
         when (slug) {
             "scanner" -> {
-                SurfaceCard(color = Ink) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(vertical = 25.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(13.dp),
-                    ) {
-                        AppIcon(
-                            Icons.Outlined.QrCodeScanner,
-                            null,
-                            Modifier.size(72.dp),
-                            tint = Color(0xFFB6DCC5),
-                        )
-                        AppText(
-                            "Place a barcode inside the frame",
-                            fontSize = 13.sp,
-                            color = Color.White,
-                        )
-                        AppText(
-                            "Sample scanner · camera decoding is not connected",
-                            fontSize = 10.sp,
-                            color = Color(0xFFBED4C6),
-                        )
+                val canSell = !store.real || store.backend?.role in listOf("Owner", "Manager", "Cashier")
+                val canEdit = !store.real || store.backend?.role in listOf("Owner", "Manager")
+                fun findProduct(raw: String) {
+                    query = raw.trim()
+                    val match = if (query.isBlank()) null else
+                        products.firstOrNull { it.barcode == query }
+                            ?: products.firstOrNull { it.sku.equals(query, true) }
+                            ?: products.firstOrNull { query.length == 12 && it.barcode == "0$query" }
+                    found = match?.id ?: 0
+                    failed = match == null
+                    feedback = if (match == null) "No matching product. Check the barcode or SKU." else "Product found."
+                }
+                val camera = rememberLauncherForActivityResult(ScanContract()) { result ->
+                    if (result.contents != null) findProduct(result.contents)
+                    else {
+                        feedback = "No code scanned. Try again or enter the barcode or SKU."
+                        failed = false
                     }
                 }
+                PrimaryButton("Scan with camera", {
+                    camera.launch(ScanOptions().setDesiredBarcodeFormats("EAN_13", "EAN_8", "UPC_A", "CODE_128", "CODE_39")
+                        .setPrompt("Scan a product barcode").setBeepEnabled(false))
+                }, icon = Icons.Outlined.QrCodeScanner)
                 OutlinedTextField(
                     query,
-                    { query = it },
+                    { query = it; found = 0; feedback = "" },
                     label = { AppText("Barcode or SKU") },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { findProduct(query) }),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                 )
-                PrimaryButton(
-                    "Find product",
-                    {
-                        val p =
-                            products.firstOrNull {
-                                it.barcode == query.trim() || it.sku.equals(query.trim(), true)
-                            }
-                        found = p?.id ?: 0
-                        feedback =
-                            if (p == null)
-                                "No product matches this code. Try a SKU or search your catalogue."
-                            else "Product found."
-                        failed = p == null
-                    },
-                    tone = Green,
-                )
-                ActionRow(
-                    "Sample scan" to
-                        {
-                            query = productBarcode(1)
-                            found = 1
-                        },
-                    "Open checkout" to { onOpen("checkout") },
-                )
+                PrimaryButton("Find product", { findProduct(query) }, enabled = query.isNotBlank(), tone = Green)
+                if (canSell) ActionRow("Open checkout" to { onOpen("checkout") })
                 products
                     .firstOrNull { it.id == found }
                     ?.let { p ->
@@ -651,7 +631,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                                 )
                             }
                             BarcodePreview(p.barcode)
-                            PrimaryButton(
+                            if (canSell) PrimaryButton(
                                 "Add to basket",
                                 {
                                     run(
@@ -662,10 +642,10 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                                         ),
                                     )
                                 },
-                                enabled = ops.available(p.id) > 0,
+                                enabled = ops.available(p.id) > (store.cart[p.id] ?: 0),
                                 tone = Green,
                             )
-                            ActionRow(
+                            if (canEdit) ActionRow(
                                 "Edit barcode" to
                                     {
                                         ask(
@@ -675,6 +655,8 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                                             mapOf("id" to p.id.toString()),
                                         )
                                     },
+                            )
+                            ActionRow(
                                 "Print label / PDF" to
                                     {
                                         printDemo(
@@ -700,7 +682,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
             }
             "baskets" -> {
                 RecordCard(
-                    "A little space for later.",
+                    "Current basket",
                     "Holding a sale saves its customer, quantities and offers without changing stock.",
                     Mint,
                 ) {
@@ -714,7 +696,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                         {
                             ask(
                                 "hold",
-                                "Save a little space for later.",
+                                "Hold basket",
                                 listOf(ToolField("name", "Basket name", "A sale for later")),
                                 confirm = "Hold basket",
                             )
@@ -728,7 +710,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                     o.records("held").filter { it.optString("branch", ops.branch) == ops.branch }
                 if (held.isEmpty())
                     EmptyState(
-                        "A little room for later.",
+                        "No held baskets",
                         "Parked baskets will be waiting here.",
                         Icons.Outlined.PauseCircle,
                     )
@@ -764,7 +746,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                     {
                         ask(
                             "promotion",
-                            "A little offer, thoughtfully made.",
+                            "Create promotion",
                             listOf(
                                 ToolField("name", "Offer name"),
                                 ToolField("percent", "Percentage off", "5", numeric = true),
@@ -794,7 +776,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                         {
                             ask(
                                 "basket",
-                                "A little thank-you at checkout.",
+                                "Checkout discounts",
                                 listOf(
                                     ToolField(
                                         "customer",
@@ -896,11 +878,11 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                         }
                     }
                     PrimaryButton(
-                        "Split & record demo sale",
+                        if (store.real) "Record split payment" else "Split & record demo sale",
                         {
                             form =
                                 ToolForm(
-                                    "Every little portion, accounted for.",
+                                    "Payment breakdown",
                                     "Portions must equal ${minorMoney(price.optLong("total"))}. No money is collected.",
                                     listOf(
                                         ToolField(
@@ -916,6 +898,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                                             numeric = true,
                                         ),
                                         ToolField("card", "Card portion (KES)", "0", numeric = true),
+                                        ToolField("bank", "Bank transfer portion (KES)", "0", numeric = true),
                                     ),
                                     "Record sale",
                                 ) { values ->
@@ -940,7 +923,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
             "returns" -> {
                 RecordCard(
                     "Start with the original receipt.",
-                    "Legacy receipts without line details remain in Sales. Detailed demo receipts support item-level returns.",
+                    "Select a receipt with item details to record a return.",
                 )
                 o.records("receipts")
                     .filter { it.optString("branch") == ops.branch }
@@ -987,7 +970,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                                             ),
                                         ),
                                         mapOf("id" to r.optInt("id").toString()),
-                                        "Record demo refund",
+                                        if (store.real) "Record refund" else "Record demo refund",
                                         "Original net prices and payment portions are used. No money is sent.",
                                     )
                                 },
@@ -1099,7 +1082,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                                         )
                                     }
                             )
-                            if (d.optString("kind") == "Quotation")
+                            if (d.optString("kind") == "Quotation") {
                                 ActionRow(
                                     "Convert to invoice" to
                                         {
@@ -1109,7 +1092,8 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                                             )
                                         }
                                 )
-                            if (d.optString("status") == "Draft")
+                            }
+                            if (d.optString("status") == "Draft") {
                                 ActionRow(
                                     "Mark issued locally" to
                                         {
@@ -1119,6 +1103,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                                             )
                                         }
                                 )
+                            }
                             if (d.optString("kind") == "Invoice" && d.optString("status") in listOf("Draft", "Issued locally")) {
                                 val id = d.optInt("id").toString()
                                 val deposits = d.records("installments").sumOf { it.optLong("amount") }
@@ -1152,12 +1137,12 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                     }
                 if (current == null)
                     RecordCard(
-                        "A clear beginning for the day.",
+                        "Opening float",
                         "Set the opening float for this branch.",
                         Mint,
                     ) {
                         PrimaryButton(
-                            "Open demo register",
+                            if (store.real) "Open register" else "Open demo register",
                             {
                                 ask(
                                     "openRegister",
@@ -1270,7 +1255,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                     {
                         form =
                             ToolForm(
-                                "A little time with your shelves.",
+                                "Stock counts",
                                 fields = listOf(ToolField("name", "Count name", "Shelf count")),
                                 confirm = "Start count",
                             ) { values ->
@@ -1475,7 +1460,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                         {
                             form =
                                 ToolForm(
-                                    "A useful little combination.",
+                                    "Create bundle",
                                     "Choose at least two individual products.",
                                     listOf(
                                         ToolField("name", "Bundle name"),
@@ -1667,88 +1652,93 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                     }
                 }
             }
-            "compare" -> {
+            "orders", "compare" -> {
                 val canManageOrders = !store.real || store.backend?.role in listOf("Owner", "Manager")
-                RecordCard(
-                    "Compare supplier costs",
-                    if (store.real) "Compare goods, delivery fees and minimum order amounts before recording a purchase order."
-                    else "Prepare a sample restock basket, then compare goods, delivery and minimums.",
-                    Sand,
-                ) {
-                    ActionRow(
-                        "Choose comparison basket" to
-                            {
-                                form =
-                                    ToolForm(
-                                        "A useful basket to compare.",
-                                        fields =
-                                            products
-                                                .filter { it.components.isEmpty() }
-                                                .map {
-                                                    ToolField(
-                                                        "${it.id}",
-                                                        "Units of ${it.name}",
-                                                        o.objectAt("compareCart")
-                                                            .optInt(it.id.toString())
-                                                            .toString(),
-                                                        numeric = true,
-                                                    )
-                                                },
-                                        confirm = "Compare offers",
-                                    ) { values ->
-                                        run("compareBasket", values)
-                                    }
-                            }
-                    )
+                if (slug == "orders" && canManageOrders) {
+                    ActionRow("Compare suppliers and prepare an order" to { onOpen("compare") })
                 }
-                val compare = o.ints("compareCart")
-                val hasStockItems = products.any { it.components.isEmpty() && (compare[it.id] ?: 0) > 0 }
-                store.suppliers.forEachIndexed { i, supplier ->
-                    val recorded=store.liveState.records("suppliers").firstOrNull{it.optString("name")==supplier.name}
-                    val goods = products.sumOf { p ->
-                        if(store.real) purchaseUnitCostMinor(store, recorded, p.id) * (compare[p.id] ?: 0)
-                        else p.priceMinor*8/10*(compare[p.id]?:0)*listOf(100,96,103)[i]/100
+                if (slug == "compare") {
+                    RecordCard(
+                        "Compare supplier costs",
+                        if (store.real) "Compare goods, delivery fees and minimum order amounts before recording a purchase order."
+                        else "Prepare a sample restock basket, then compare goods, delivery and minimums.",
+                        Sand,
+                    ) {
+                        ActionRow(
+                            "Choose comparison basket" to
+                                {
+                                    form =
+                                        ToolForm(
+                                            "A useful basket to compare.",
+                                            fields =
+                                                products
+                                                    .filter { it.components.isEmpty() }
+                                                    .map {
+                                                        ToolField(
+                                                            "${it.id}",
+                                                            "Units of ${it.name}",
+                                                            o.objectAt("compareCart")
+                                                                .optInt(it.id.toString())
+                                                                .toString(),
+                                                            numeric = true,
+                                                        )
+                                                    },
+                                            confirm = "Compare offers",
+                                        ) { values ->
+                                            run("compareBasket", values)
+                                        }
+                                }
+                        )
                     }
-                    val fee = if(store.real)kotlin.math.round((recorded?.optDouble("deliveryFee")?:0.0)*100).toLong()else listOf(30000L,35000L,20000L)[i]
-                    val minimum = if(store.real)kotlin.math.round((recorded?.optDouble("minimum")?:0.0)*100).toLong()else listOf(100000L,150000L,80000L)[i]
-                    RecordCard(supplier.name, "${supplier.distance} · ${supplier.category}") {
-                        AppText(
-                            "Goods ${minorMoney(goods)}\nDelivery ${minorMoney(fee)}\nMinimum goods ${minorMoney(minimum)}",
-                            fontSize = 13.sp,
-                            lineHeight = 22.sp,
-                        )
-                        AppText(
-                            "Total ${minorMoney(goods+fee)}",
-                            fontSize = 23.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        if (canManageOrders) PrimaryButton(
-                            if (store.real) "Create purchase order" else "Create demo purchase order",
-                            {
-                                run(
-                                    "purchaseOrder",
-                                    mapOf(
-                                        "supplier" to supplier.name,
-                                        "fee" to if (store.real) BigDecimal.valueOf(fee, 2).toPlainString() else (fee / 100).toString(),
-                                        "factor" to if(store.real)"100" else listOf("100", "96", "103")[i],
-                                    ),
-                                )
-                            },
-                            enabled = hasStockItems && goods >= minimum,
-                            tone = Green,
-                        )
-                        if (goods < minimum)
+                    val compare = o.ints("compareCart")
+                    val hasStockItems = products.any { it.components.isEmpty() && (compare[it.id] ?: 0) > 0 }
+                    store.suppliers.forEachIndexed { i, supplier ->
+                        val recorded=store.liveState.records("suppliers").firstOrNull{it.optString("name")==supplier.name}
+                        val goods = products.sumOf { p ->
+                            if(store.real) purchaseUnitCostMinor(store, recorded, p.id) * (compare[p.id] ?: 0)
+                            else p.priceMinor*8/10*(compare[p.id]?:0)*listOf(100,96,103)[i]/100
+                        }
+                        val fee = if(store.real)kotlin.math.round((recorded?.optDouble("deliveryFee")?:0.0)*100).toLong()else listOf(30000L,35000L,20000L)[i]
+                        val minimum = if(store.real)kotlin.math.round((recorded?.optDouble("minimum")?:0.0)*100).toLong()else listOf(100000L,150000L,80000L)[i]
+                        RecordCard(supplier.name, "${supplier.distance} · ${supplier.category}") {
                             AppText(
-                                "Add ${minorMoney(minimum-goods)} in goods to meet the minimum.",
-                                fontSize = 11.sp,
-                                color = Amber,
+                                "Goods ${minorMoney(goods)}\nDelivery ${minorMoney(fee)}\nMinimum goods ${minorMoney(minimum)}",
+                                fontSize = 13.sp,
+                                lineHeight = 22.sp,
                             )
+                            AppText(
+                                "Total ${minorMoney(goods+fee)}",
+                                fontSize = 23.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            if (canManageOrders) PrimaryButton(
+                                if (store.real) "Create purchase order" else "Create demo purchase order",
+                                {
+                                    run(
+                                        "purchaseOrder",
+                                        mapOf(
+                                            "supplier" to supplier.name,
+                                            "fee" to if (store.real) BigDecimal.valueOf(fee, 2).toPlainString() else (fee / 100).toString(),
+                                            "factor" to if(store.real)"100" else listOf("100", "96", "103")[i],
+                                        ),
+                                    )
+                                },
+                                enabled = hasStockItems && goods >= minimum,
+                                tone = Green,
+                            )
+                            if (goods < minimum)
+                                AppText(
+                                    "Add ${minorMoney(minimum-goods)} in goods to meet the minimum.",
+                                    fontSize = 11.sp,
+                                    color = Amber,
+                                )
+                        }
                     }
                 }
                 Eyebrow(if (store.real) "Purchase orders · ${ops.branchName}" else "Local purchase orders")
-                o.records("purchaseOrders")
-                    .filter { it.optString("branch", "main") == ops.branch }
-                    .forEach { order ->
+                val orders = o.records("purchaseOrders").filter { it.optString("branch", "main") == ops.branch }
+                if (orders.isEmpty()) AppText("No purchase orders for this branch.", color = Muted)
+                orders.sortedBy { it.optString("status") != "Draft" }.forEach { order ->
                         RecordCard(
                             "Purchase #${order.optInt("id")} · ${order.optString("supplier")}",
                             minorMoney(order.optLong("total")),
@@ -1772,20 +1762,34 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                     }
             }
             "deliveries" -> {
-                ActionRow("Preview customer shop" to { onOpen("storefront") })
+                val canFulfil = !store.real || store.backend?.role in listOf("Owner", "Manager", "Cashier")
+                if (store.real && store.backend?.role == "Owner") {
+                    ActionRow("Shop builder" to { onOpen("online-shop") })
+                } else if (!store.real) {
+                    ActionRow("Preview customer shop" to { onOpen("storefront") })
+                }
+                var orderFilter by rememberSaveable(ops.branch) { mutableStateOf(if (store.real) "In fulfilment" else "All orders") }
                 val orders = o.records("deliveries").filter { it.optString("branch") == ops.branch }
-                if (orders.isEmpty())
-                    EmptyState(
-                        "Your next delivery starts with an order.",
-                        "Place a local demo order through your shopfront.",
-                        Icons.Outlined.LocalShipping,
-                    )
-                orders.forEach { order ->
+                val rows = if (orderFilter == "All orders") orders else orders.filter { deliveryInFulfilment(it.optString("status")) }
+                if (orders.isNotEmpty()) FilterPills(listOf("In fulfilment", "All orders"), orderFilter, { orderFilter = it })
+                if (rows.isEmpty()) EmptyState(
+                    if (orders.isEmpty()) "No customer orders for this branch" else "No orders in fulfilment",
+                    if (orders.isEmpty()) "Orders placed through your shop appear here when this branch fulfils them."
+                    else "Choose All orders to view the history.",
+                    Icons.Outlined.LocalShipping,
+                )
+                rows.forEach { order ->
+                    val pickup = order.optString("fulfillment", if (order.optString("address").startsWith("Pickup at ")) "pickup" else "delivery") == "pickup"
+                    val status = order.optString("status")
                     RecordCard(
                         "Order #${order.optInt("id")} · ${order.optString("customer")}",
                         order.optString("address"),
                     ) {
-                        StatusLabel(order.optString("status"))
+                        StatusLabel(when {
+                            pickup && status == "Dispatched" -> "Ready for pickup"
+                            pickup && status == "Delivered" -> "Picked up"
+                            else -> status
+                        })
                         AppText(
                             minorMoney(order.optLong("total")),
                             fontSize = 25.sp,
@@ -1796,7 +1800,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                                 line.optInt("productId").toString() in order.strings("packed")
                             Row(
                                 Modifier.fillMaxWidth().clickable(
-                                    enabled = order.optString("status") == "Packing"
+                                    enabled = canFulfil && order.optString("status") == "Packing"
                                 ) {
                                     run(
                                         "pack",
@@ -1811,7 +1815,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                                 Checkbox(
                                     checked,
                                     onCheckedChange =
-                                        if (order.optString("status") == "Packing") {
+                                        if (canFulfil && order.optString("status") == "Packing") {
                                             {
                                                 run(
                                                     "pack",
@@ -1838,10 +1842,10 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                             mapOf(
                                 "New" to ("Confirmed" to "Confirm & reserve stock"),
                                 "Confirmed" to ("Packing" to "Start packing"),
-                                "Packing" to ("Dispatched" to "Dispatch order"),
-                                "Dispatched" to ("Delivered" to "Mark delivered"),
+                                "Packing" to ("Dispatched" to if (pickup) "Mark ready for pickup" else "Dispatch order"),
+                                "Dispatched" to ("Delivered" to if (pickup) "Confirm pickup" else "Mark delivered"),
                             )[order.optString("status")]
-                        if (next != null)
+                        if (canFulfil && next != null) {
                             PrimaryButton(
                                 next.second,
                                 {
@@ -1855,17 +1859,34 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                                 },
                                 tone = Green,
                             )
-                        if (!order.optBoolean("paid") && order.optString("status") == "Delivered")
+                        }
+                        if (canFulfil && !order.optBoolean("paid") && (order.optString("status") == "Delivered" ||
+                            (order.has("mpesa") && order.optString("status") != "Cancelled"))) {
+                            val orderId = mapOf("id" to order.optInt("id").toString())
                             ActionRow(
-                                "Record demo cash payment" to
-                                    {
-                                        run(
+                                (if (store.real) "Record payment received" else "Record demo cash payment") to {
+                                    if (store.real) {
+                                        ask(
                                             "orderPaid",
-                                            mapOf("id" to order.optInt("id").toString()),
+                                            "Record payment received",
+                                            listOf(
+                                                ToolField(
+                                                    "method", "Payment method",
+                                                    options = (if (order.has("mpesa")) listOf("M-Pesa") else listOf("Cash", "M-Pesa", "Bank transfer")).map { it to it },
+                                                ),
+                                                ToolField("reference", "Reference (required for M-Pesa or bank transfer)"),
+                                            ) + if (order.has("mpesa")) listOf(
+                                                ToolField("received", "Amount received (KES)"),
+                                            ) else emptyList(),
+                                            orderId,
+                                            confirm = "Record payment",
+                                            description = "Check the amount and reference in your own statement. A customer screenshot is insufficient.",
                                         )
-                                    }
+                                    } else run("orderPaid", orderId)
+                                },
                             )
-                        if (order.optString("status") in listOf("New", "Confirmed", "Packing"))
+                        }
+                        if (canFulfil && !order.optBoolean("paid") && order.optString("status") in listOf("New", "Confirmed", "Packing")) {
                             ActionRow(
                                 "Cancel order" to
                                     {
@@ -1878,8 +1899,9 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                                         )
                                     }
                             )
+                        }
                         StatusLabel(
-                            if (order.optBoolean("paid")) "Paid locally" else "Unpaid",
+                            if (order.optBoolean("paid")) "Paid" else "Unpaid",
                             Amber,
                         )
                     }
@@ -1891,7 +1913,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                 ToolSelect("Customer", name, namedCustomers) {
                     run("basket", mapOf("customer" to it, "redeem" to "0"))
                 }
-                RecordCard("A little thank-you, every visit.", name, Mint) {
+                RecordCard("Customer rewards", name, Mint) {
                     AppIcon(Icons.Outlined.CardGiftcard, null, Modifier.size(35.dp), tint = Green)
                     AppText(
                         "${o.objectAt("loyalty").optInt(name)} points",
@@ -1911,7 +1933,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                         {
                             ask(
                                 "rewardRate",
-                                "Clear rules for little rewards.",
+                                "Reward rules",
                                 listOf(
                                     ToolField(
                                         "amount",
@@ -1993,17 +2015,27 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                 }
             }
             "online-shop" -> {
+                val openUri = LocalUriHandler.current
+                if (store.real && store.backend?.role == "Owner") {
+                    SurfaceCard {
+                        AppText("Shop builder", style = MaterialTheme.typography.titleMedium)
+                        AppText("Choose your shop link and design on the web. Orders and stock stay connected to this app.", color = Muted)
+                        TextButton(onClick = {
+                            val host = BuildConfig.API_URL.trimEnd('/').ifBlank { "https://biasharaworld.vercel.app" }
+                            openUri.openUri("$host/login?next=%2Fdashboard%2Fonline-shop")
+                        }) { AppText("Open Shop builder") }
+                    }
+                }
+                if (store.real) return@Page
                 val shop = o.objectAt("shop")
                 RecordCard(shop.optString("name"), shop.optString("description"), Mint) {
                     StatusLabel(
                         when {
                             !shop.optBoolean("published") -> "Hidden"
-                            store.real -> "Publishing enabled"
                             else -> "Visible in local preview"
                         },
                         Green,
                     )
-                    if (store.real) AppText("The shop is public only while the owner’s identity is verified.")
                     ActionRow(
                         "Edit shop details" to
                             {
@@ -2014,7 +2046,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                                         ToolField("name", "Shop name", shop.optString("name")),
                                         ToolField(
                                             "description",
-                                            "A little about your shop",
+                                            "Shop description",
                                             shop.optString("description"),
                                         ),
                                         ToolField(
@@ -2078,38 +2110,61 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                     }
                 }
             }
-            "storefront" -> {
-                NativeShopPreview(
-                    store,
-                    { action, values -> run(action, values) },
-                    onOpen,
-                    { it -> form = it },
-                )
-            }
-            "customer-portal" -> {
-                RecordCard(
-                    "A clearer view from their side.",
-                    "Preview a sample customer’s orders, invoices, balance and rewards. No account authentication is active.",
-                    BlueMist,
-                )
-                store.customers.forEach { c ->
+            "storefront", "customer-portal", "portal" -> {
+                if (store.real) {
+                    val openUri = LocalUriHandler.current
+                    val host = BuildConfig.API_URL.trimEnd('/').ifBlank { "https://biasharaworld.vercel.app" }
+                    val businessSlug = store.backend?.slug.orEmpty()
+                    val isShop = slug == "storefront"
+                    val published = o.objectAt("shop").optBoolean("published")
                     RecordCard(
-                        c.name,
-                        "Balance ${money(c.balance)} KES · ${o.objectAt("loyalty").optInt(c.name)} points",
+                        if (isShop) "Online shop" else "Customer portal",
+                        if (isShop && !published) "Publish your shop from Shop builder to make it available to customers."
+                        else if (isShop) "Open the shop your customers see."
+                        else "Customers sign in with their confirmed email to view their own orders and invoices.",
+                        Mint,
                     ) {
                         PrimaryButton(
-                            "Preview as customer",
+                            if (isShop) "Open online shop" else "Open customer portal",
                             {
-                                run("basket", mapOf("customer" to c.name, "redeem" to "0"))
-                                onOpen("portal")
+                                val route = if (isShop) "shop" else "portal"
+                                openUri.openUri("$host/$route/$businessSlug")
                             },
+                            enabled = businessSlug.isNotBlank() && (!isShop || published),
                             tone = Green,
                         )
                     }
+                } else when (slug) {
+                    "storefront" -> NativeShopPreview(
+                        store,
+                        { action, values -> run(action, values) },
+                        onOpen,
+                        { form = it },
+                    )
+                    "portal" -> NativeCustomerPreview(store, onOpen)
+                    else -> {
+                        RecordCard(
+                            "A clearer view from their side.",
+                            "Preview a sample customer’s orders, invoices, balance and rewards.",
+                            BlueMist,
+                        )
+                        store.customers.forEach { customer ->
+                            RecordCard(
+                                customer.name,
+                                "Balance ${money(customer.balance)} KES · ${o.objectAt("loyalty").optInt(customer.name)} points",
+                            ) {
+                                PrimaryButton(
+                                    "Preview as customer",
+                                    {
+                                        run("basket", mapOf("customer" to customer.name, "redeem" to "0"))
+                                        onOpen("portal")
+                                    },
+                                    tone = Green,
+                                )
+                            }
+                        }
+                    }
                 }
-            }
-            "portal" -> {
-                NativeCustomerPreview(store, onOpen)
             }
             "sync" -> {
                 RecordCard(
@@ -2240,7 +2295,7 @@ fun FeatureScreen(store: DemoStore, slug: String, onBack: () -> Unit, onOpen: (S
                 }
             }
         }
-        AppText(
+        if (!store.real) AppText(
             "UI preview · no live payments, messages or supplier requests.",
             fontSize = 10.sp,
             color = Muted,
@@ -2272,6 +2327,9 @@ private fun ReceiptCard(receipt: JSONObject, context: Context) {
                 "${p.optString("method")} · ${minorMoney(p.optLong("amount"))}",
                 fontSize = 12.sp,
             )
+            p.optString("reference").takeIf(String::isNotBlank)?.let {
+                AppText("Reference: $it", fontSize = 11.sp, color = Muted)
+            }
         }
         AppText(
             "${receipt.optInt("earned")} points earned · ${receipt.optInt("redeemed")} redeemed",

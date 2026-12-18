@@ -4,12 +4,17 @@ BiasharaOS starts in Kenya. The first release is a shared workspace for merchant
 
 This roadmap distinguishes work implemented in the branch, work needed for a production pilot, and later development. The release checklist tracks deployment readiness. The earlier 20-feature plan records the original UI scope. [Release checklist](backend-implementation-plan.md) · [Original feature plan](feature-expansion-plan.md)
 
+## Next release
+
+Prepare the Kenya merchant pilot, verify a live order and settlement, then improve Shops and Android using merchant feedback. The next roadmap sequences these releases and defines the evidence required at each stage. [Phases 4–7](next-release-roadmap.md)
+
 ## Phase status
 
 | Phase | Status | Latest result |
 | --- | --- | --- |
 | 1 · Kenyan merchant pilot | In progress | Owner and company activation gates and Paystack card and M-Pesa checkout are deployed on Vercel and Supabase. Provider credentials, real sandbox tests, reviewer assignment, physical-device acceptance and pilot settlement remain open. |
 | 2–3 · Business operations, suppliers and Kenyan payments | In progress | Web and Android support invoice deposits, service bookings, customer service notes, opening data imports, financial reports, supplier exchange and stock receipt, and settlement statement matching. Paystack bank transfer is wired behind an enablement setting. |
+| Sector workspaces | Web deployed, Android source ready | Web and Android onboarding offer 19 business types. The dashboard shows industry tools and shared essentials. Workspace search opens additional tools. Sector records share the Supabase backend. Hosted staging verified onboarding and sector records. Physical-device acceptance remains open. |
 
 See completed local checks and the evidence required before release. [Release checklist](backend-implementation-plan.md) · [Kenya pilot runbook](kenya-pilot-runbook.md)
 
@@ -45,21 +50,60 @@ See completed local checks and the evidence required before release. [Release ch
 
 - Open **Suppliers → Supplier network**. Publish a listing from a verified business, or find a verified supplier and request a quote. At delivery, confirm receipt and record goods against the buyer's active inventory branch. Only the buyer and supplier can view their exchange. Buyer inventory mappings stay in the buyer workspace.
 - Open **Reports → Financial overview** for recorded movements and amounts due. Open **Payment activity → Reconcile settlements** to import provider payout and deposit CSVs with headings `date,reference,amount_kes`. Match normalized references and amounts in KES. An owner can discard an incorrect imported line with a recorded reason and reimport it.
-- Open **Documents** to record an invoice amount already received. Open **Import business records** in web Settings or Android More to download a CSV template and bring in opening data.
-- Open **Services and bookings** in web Settings or Android More to schedule a service against a customer and a team member. Use **Customer service notes** under web Customers or Android More for restricted follow-up notes. Customers manage promotional email preferences in their portal.
+- Open **Documents** to record an invoice amount already received. Open **Import business records** in web Settings or through Android Search to download a CSV template and bring in opening data.
+- Open **Services and bookings** in web Settings or through Android Search to schedule a service against a customer and a team member. Use **Customer service notes** under web Customers or through Android Search for restricted follow-up notes. Customers manage promotional email preferences in their portal.
 - Enable additional payment channels only after qualifying the provider's accounts, settlement route and originating-bank coverage. [Kenyan payment setup](kenya-payments.md)
 
-## Sector development
+## Sector workspaces
 
-| Sector | First useful workflow | Later or partner-dependent work |
+Owners select their primary business type during onboarding and can change it in the business profile. Existing business type labels such as Retail shop and Mini market map to the new workspaces. Sector records stay with the business when the owner switches type. The home screen keeps quotes and invoices, expenses and reports accessible. Other tools are accessible through search.
+
+| Sector | Workflows available in the branch | Work still open |
 | --- | --- | --- |
-| Retail, grocery and e-commerce | Sell online and in person, stock by location, accept payment and handle returns | Multiple outlets, shared catalogues, delivery integrations, subscriptions and retention tools |
-| Service businesses and professionals | Quote, book, complete a job, invoice and collect | Project schedules, resource bookings, timesheets, milestones, recurring work and client approvals |
-| Restaurants and hospitality | Menu, modifiers, order queue, table or takeaway service and shift close | Kitchen display, reservations, ingredient usage and property integrations |
-| Wholesalers, suppliers and distributors | Price lists, RFQs, purchase orders, partial fulfilment, goods receipt and invoices | Dealer terms, bulk orders, warehouse transfers, distribution routes and B2B integrations |
-| Manufacturers and producers | Components, production orders, batches, quality checks and stock movement | Production planning, yield, landed cost, traceability and distribution |
-| Banks, SACCOs and other financial institutions | Start with business tools for teams, purchasing, invoicing and reports. Pilot a separate bank partner integration for collections, statements or merchant settlement. | Partner-led accounts, credit or financing require separate discovery, provider agreements and applicable compliance review. Core banking, deposit taking and custody are outside the current roadmap. |
-| Other regulated businesses | Run approved general business workflows with restricted permissions and data access | Add sector-specific records and integrations after validating the workflow, privacy obligations and applicable approvals. |
+| Insurance | Policies, premium receipts, renewals and claims review | Insurer integrations, customer policy and claims portals, scheduled notices and payouts |
+| Real estate and property management | Units, tenants, leases, rent receipts and maintenance requests | Lease signing, recurring rent collection, tenant portal and contractor dispatch |
+| Concerts, cinemas and events | Events, showtimes, seats, timed reservations, shareable tickets and single-use barcode admission | Public ticket sales, online checkout, automated delivery, refunds and high-volume venue testing |
+| Banks and SACCOs | Internal account requests, deposit exceptions and lending reviews submitted by a manager and decided by the owner | Core banking, collection and settlement integrations, regulated accounts, deposits, lending and transactions depend on partner arrangements and applicable approvals |
+| Retail and kiosks, supermarkets, wholesale and distribution, e-commerce | Sector shortcuts for checkout, inventory, purchasing, supplier sourcing, online shops and fulfilment | Advanced stock and fulfilment integrations |
+| Professional services and other businesses | Service bookings, customers, quotes, invoices, expenses and reports | Public booking and approvals |
+| Restaurants and catering | Tables and kitchen queue | Menu modifiers, ingredient consumption and customer ordering |
+| Hotels and guesthouses | Room inventory and reservations | Channel management and online bookings |
+| Manufacturing | Production orders | Bills of materials, capacity planning and yield |
+| Transport and logistics | Dispatch jobs and delivery proof references | Carrier integration, routing and digital proof attachments |
+| Construction and trades | Projects and work orders | Progress billing and subcontractor management |
+| Agriculture and farming | Growing cycles | Input planning, yield reporting and traceability |
+| Education and training | Courses, enrolment and capacity | Learning delivery, attendance and student portals |
+| Healthcare administration | Administrative appointments | Clinical information systems and provider integrations |
+| Nonprofits and community groups | Programmes and donation records | Donor self-service, recurring giving and fund restrictions |
+
+## Shops
+
+The owner opens **Shop builder** from the dashboard, reserves a unique username, and selects Market, Studio, or Directory. The setup covers branding, product and service visibility, fulfilment, contacts and a private preview. A shop can operate as a catalogue with checkout or a contact-only business website. Verified merchants publish at `https://biasharaworld.vercel.app/<username>`. The public username stays attached to the business after the first publication.
+
+Published shops use the dashboard’s current prices and stock from the chosen branch. Orders use the existing merchant order and customer portal flows. Unpublishing preserves orders and the draft. Android links owners to the web builder and keeps inventory and orders in the app.
+
+### Industry workflows for six sectors
+
+Open **Business tools → Industry workflows**, select a sector, create a work item, and open its **Records**. Owners and managers can record activity, review totals and export the records to CSV on web and Android. Corrections void the original entry and retain its history. The server checks linked entries and calculates totals in KES from the active records.
+
+| Sector | Records available on web and Android | How to use them |
+| --- | --- | --- |
+| Transport and logistics | Driver and vehicle plans, delivery proof references, collections and trip costs | Capture the recipient and signed proof reference before completing a planned run. Compare collected amounts with actual trip costs. |
+| Construction and trades | Job estimates, material usage, milestone bills and payments, other costs | Record quantity and unit cost for each material. Apply payments by invoice reference and review billed margin and outstanding bills. |
+| Agriculture and farming | Yield by plot and harvest lot, buyer lot sales and settlements | Record harvested kilograms, allocate the lot to buyers and apply payments to sale references. The work item shows yield, sold quantities and open buyer balances. |
+| Education and training | Cohort enrolments, session attendance, fee installments and payments | Enrol learners first, then log attendance and issue installments. Apply receipts by installment reference and review fee balances. |
+| Healthcare administration | Supplier lead times, lot recalls and dispositions, owner-only administrative records | Record order and receipt dates, then track recall notices through quarantine, return or disposal. Keep patient information out of these records. |
+| Nonprofits and community groups | Restricted funds, donations, fund expenses, volunteer shifts and grant reports | Create the fund before recording donations or expenses. Export grant outcomes and date-bounded receipts and spending, and review volunteer hours. |
+
+Use matching references within a work item to trace related records. Use inventory, invoices, purchasing, payments and provider reconciliation for transactions that affect those ledgers. [Existing web and Android workflows](#workflows-on-web-and-android)
+
+- **Odoo** offers Fleet, Field Service, Planning, eLearning and industry packages for construction, nonprofits and third-party logistics. Its Kenya localization includes eTIMS, a gap BiasharaOS still needs to close. Benchmark routine tasks against Odoo's sector workflows. [Odoo apps](https://www.odoo.com/page/all-apps) · [Odoo industry packages](https://www.odoo.com/industries) · [Odoo Kenya localization](https://www.odoo.com/documentation/19.0/applications/finance/fiscal_localizations/kenya.html)
+- **Zoho One** combines CRM, accounting and project management, including Gantt charts and timesheets. Benchmark the time and setup needed for a small team to start and finish common work across the suite. [Zoho One](https://www.zoho.com/one/)
+- **Kopo Kopo** offers Kenyan businesses Lipa na M-PESA tills, real-time transaction tracking and account statements, with access through mobile, web and USSD. Use it as a benchmark for how easily a merchant can find a payment and reconcile receipts at close. [Kopo Kopo Lipa na M-PESA](https://kopokopo.co.ke/lipa-na-m-pesa/)
+
+Kenyan small teams have a reason to choose BiasharaOS when they can coordinate daily work, manage stock, trade with verified suppliers and close out recorded payments from the same shared Android and web workspace. Measure whether that combination saves time in real pilot use.
+
+Use the same pilot scenarios and sample records for BiasharaOS and each relevant competitor. Measure time from sign-in to the first saved work item, time to find an overdue item and update it from the other device, and the percentage of participants who finish without help. Compare median completion times and record errors. Before claiming a workflow advantage, require a lower median completion time with accuracy at least as high, verify on a physical Android device, and confirm that one update persists across both clients after an interruption and retry. Benchmark financial workflows separately against reconciled KES amounts and confirmed provider settlements.
 
 ## Platform work across every phase
 

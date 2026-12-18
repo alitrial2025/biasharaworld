@@ -1,63 +1,352 @@
 "use client";
-import { T, LocalButton, LocalSelect } from "@/components/locale";
 
+import { customerReturn } from "@/lib/storefront";
+import { SetupGuide } from "./setup-guide";
+import {CentrePage,CentreLink} from "./centre";
 import Link from "next/link";
-import { ConnectionBanner } from "@/components/connection-banner";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   ArrowRight,
   BarChart3,
-  Bell,
+  BedDouble,
+  Boxes,
+  Building2,
+  CalendarClock,
+  CalendarDays,
+  ChartNoAxesColumn,
+  ChefHat,
   ChevronDown,
   CircleHelp,
+  ClipboardList,
   Command,
+  FileCheck,
+  FileSearch,
+  FileText,
+  Globe,
+  GraduationCap,
+  Hammer,
+  HandHeart,
+  Landmark,
   LayoutDashboard,
   Menu,
   Package,
+  Receipt,
+  Route,
+  ScanLine,
   Search,
   Settings,
+  ShieldCheck,
   ShoppingBag,
-  ShoppingCart,
-  Smartphone,
+  Store,
   Sparkles,
   Sprout,
-  Store,
+  Ticket,
   Truck,
+  UserPlus,
   Users,
-  UsersRound,
+  Utensils,
   Wallet,
+  Wheat,
+  Wrench,
   X,
-  Grid2X2,
 } from "lucide-react";
+import { T, LocalButton, LocalSelect } from "@/components/locale";
+import { ConnectionBanner } from "@/components/connection-banner";
+import { Avatar, Brand, Button, Modal, SearchField } from "@/components/ui";
 import {
-  Avatar,
-  Badge,
-  Brand,
-  Button,
-  Modal,
-  ProductArt,
-  SearchField,
-} from "@/components/ui";
+  industryFor,
+  searchWorkspace,
+  workspaceCanUse,
+  workspaceLabel,
+  workspaceTools,
+} from "@/lib/industries";
+import {
+  activityCount,
+  dailyActionPath,
+  dailyActions,
+} from "@/lib/workspace-activity";
+import { useIndustrySummary } from "@/lib/use-industry-summary";
+import { barcode } from "@/lib/operations";
 import { useDemo } from "@/lib/store";
-import { lowStock } from "@/lib/data";
 
-const mainLinks = [
-  ["Overview", "/dashboard", LayoutDashboard],
-  ["Sales", "/dashboard/sales", ShoppingBag],
-  ["Inventory", "/dashboard/inventory", Package],
-  ["Customers", "/dashboard/customers", Users],
-  ["Suppliers", "/dashboard/suppliers", Truck],
-] as const;
-const tools = [
-  ["All business tools", "/dashboard/tools", Grid2X2],
-  ["Purchase orders", "/dashboard/orders", ShoppingCart],
-  ["Expenses", "/dashboard/expenses", Wallet],
-  ["Reports", "/dashboard/reports", BarChart3],
-  ["BiasharaAI", "/dashboard/assistant", Sparkles],
-  ["Financing", "/dashboard/financing", Sprout],
-  ["Your team", "/dashboard/team", UsersRound],
-] as const;
+const icons: Record<string, typeof Package> = {
+  industry: ClipboardList,
+  "customer-holds": ShoppingBag,
+  "supplier-returns": Truck,
+  "shelf-runs": Boxes,
+  "price-audits": ScanLine,
+  "trade-orders": FileText,
+  parcels: Package,
+  engagements: FileCheck,
+  opportunities: Users,
+  tables: Utensils,
+  funds: HandHeart,
+  enrolments: GraduationCap,
+  reports: BarChart3,
+  sales: ShoppingBag,
+  inventory: Package,
+  customers: Users,
+  suppliers: Truck,
+  bookings: CalendarDays,
+  documents: FileText,
+  expenses: Wallet,
+  orders: ClipboardList,
+  "sales/new": ScanLine,
+  expiry: CalendarClock,
+  stocktakes: ClipboardList,
+  transfers: Truck,
+  deliveries: Truck,
+  "online-shop": ShoppingBag,
+  website: Globe,
+  "supplier-network": Users,
+  register: Wallet,
+  claims: ClipboardList,
+  premiums: Wallet,
+  policies: ShieldCheck,
+  rent: Wallet,
+  maintenance: Wrench,
+  leases: FileText,
+  showtimes: CalendarClock,
+  tickets: Ticket,
+  events: CalendarDays,
+  kitchen: ChefHat,
+  seatings: Utensils,
+  stays: CalendarDays,
+  rooms: BedDouble,
+  batches: Boxes,
+  dispatch: Truck,
+  jobs: Hammer,
+  projects: Building2,
+  growing: Sprout,
+  classes: GraduationCap,
+  attendance: Users,
+  appointments: CalendarClock,
+  programmes: ClipboardList,
+  donations: HandHeart,
+  "account-requests": UserPlus,
+  "deposit-requests": Landmark,
+  "loan-reviews": FileSearch,
+  "batch-yields": ChartNoAxesColumn,
+  "dispatch-assignments": Route,
+  "progress-claims": FileCheck,
+  "harvest-lots": Wheat,
+  "school-fees": Wallet,
+  "admin-handoffs": ClipboardList,
+  "clinic-bills": Receipt,
+  "fund-spend": Wallet,
+};
+
+export function IndustryHome() {
+  const { state, store } = useDemo();
+  const industry = industryFor(state.profile.type, store.workspace?.siteKind);
+  const role = store.workspace?.role ?? "";
+  const actions = dailyActions(industry.id, role, industry.siteKind);
+  const work = industry.modules.filter(
+    (module) => module.work && ["Owner", "Manager"].includes(role),
+  );
+  const summary = useIndustrySummary(
+    store.workspace?.businessId,
+    industry.id,
+    role,
+    !!actions?.some((action) => action.queue) || work.length > 0,
+  );
+  const businessWide =
+    !["retail", "supermarket", "wholesale", "online"].includes(industry.id);
+  const branch = state.operations.branches.find(
+    (item) => item.id === state.operations.activeBranch,
+  );
+  return (
+    <>
+      <div className="page-heading industry-welcome">
+        <div>
+          <p className="eyebrow">{industry.label}</p>
+          <h1>
+            <T>Hi</T> {state.profile.name.split(" ")[0]}
+          </h1>
+          <p>{state.profile.business}</p>
+        </div>
+      </div>
+      {role === "Owner" && store.workspace && <SetupGuide key={store.workspace.businessId+industry.id} businessId={store.workspace.businessId} industry={industry.id}/>}
+      {actions && (
+        <section className="commerce-home" aria-labelledby="daily-work">
+          <div className="commerce-home-heading">
+            <h2 id="daily-work">
+              <T>Daily work</T>
+            </h2>
+            {businessWide ? (
+              <p>
+                <T>All branches</T>
+              </p>
+            ) : (
+              branch && <p>{branch.name}</p>
+            )}
+          </div>
+          <div className="industry-links">
+            {actions.map((action) => {
+              const Icon = icons[action.queue?.module ?? action.slug] ?? ClipboardList;
+              const path = dailyActionPath(action);
+              const count = action.queue
+                ? summary.counts?.[action.queue.module]
+                : action.metric && activityCount(state, action.metric);
+              return (
+                <Link
+                  className="card commerce-action"
+                  href={`/dashboard/${path}`}
+                  key={path}
+                >
+                  <Icon size={20} aria-hidden="true" />
+                  <strong>
+                    <T>{action.label}</T>
+                  </strong>
+                  {typeof count === "number" && (
+                    <span className="commerce-count">{count}</span>
+                  )}
+                  <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+              );
+            })}
+          </div>
+          <div className="commerce-home-links">
+            <Link className="text-link" href="/contact">
+              <CircleHelp size={16} />
+              <T>Contact support</T>
+            </Link>
+          </div>
+        </section>
+      )}
+      {industry.id==="real-estate" && work.length>0 && (
+        <Link className="roll-entry" href="/dashboard/industry?module=apartments"><Building2 size={25}/><div><strong>Apartment rent roll</strong><small>Import units, assign agents and track rent payments</small></div><ArrowRight size={18}/></Link>
+      )}
+      {work.length > 0 && (
+        <section className="work-queues" aria-labelledby="queue-title">
+          <div className="commerce-home-heading">
+            <h2 id="queue-title"><T>Work queues</T></h2>
+            <p><T>All branches</T></p>
+          </div>
+          <div className="queue-list">
+            {work.map((module) => {
+              const count = summary.counts?.[module.id];
+              const Icon = icons[module.fields.find(field => field.module)?.module ?? module.id] ?? ClipboardList;
+              return (
+                <Link key={module.id} className="queue-entry" href={`/dashboard/industry?module=${module.id}${count ? "&view=attention" : ""}`}>
+                  <Icon aria-hidden size={20} />
+                  <div><strong>{module.label}</strong><p>{module.work}</p></div>
+                  {count !== undefined && <span className="queue-count">{count} open</span>}
+                  <ArrowRight aria-hidden size={17} />
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+      {summary.error && (
+        <p role="status">
+          <T>{summary.error}</T>{" "}
+          <LocalButton className="text-button" onClick={summary.retry}><T>Retry</T></LocalButton>
+        </p>
+      )}
+      {!actions && (
+        <>
+          {workspaceCanUse("industry", industry, role) &&
+            industry.modules.some(module => !module.work) && role !== "Cashier" && (
+              <section aria-label={industry.label}>
+                <h2>{industry.label}</h2>
+                <div className="industry-links">
+                  {industry.modules.filter(module => !module.work).map((module) => (
+                    <Link
+                      className="card industry-link"
+                      href={`/dashboard/industry?module=${module.id}`}
+                      key={module.id}
+                    >
+                      <ClipboardList size={20} />
+                      <strong>{module.label}</strong>
+                      <ArrowRight size={16} />
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
+          <section aria-label="Workspace tools">
+            <h2>
+              <T>Workspace tools</T>
+            </h2>
+            <WorkspaceLinks />
+          </section>
+        </>
+      )}
+    </>
+  );
+}
+
+export function WorkspaceLinks({
+  includeIndustry = false,
+}: {
+  includeIndustry?: boolean;
+}) {
+  const { state, store } = useDemo();
+  const industry = industryFor(state.profile.type, store.workspace?.siteKind);
+  const role = store.workspace?.role ?? "";
+  return (
+    <div className="industry-links">
+      {workspaceTools(industry)
+        .filter(
+          (slug) =>
+            workspaceCanUse(slug, industry, role) &&
+            (slug !== "industry" || role === "Cashier" || includeIndustry),
+        )
+        .map((slug) => {
+          const Icon = icons[slug] ?? LayoutDashboard;
+          return (
+            <Link
+              className="card industry-link"
+              href={`/dashboard/${slug}`}
+              key={slug}
+            >
+              <Icon size={20} />
+              <strong>
+                <T>
+                  {slug === "industry" && role === "Cashier"
+                    ? "Ticket admission"
+                    : workspaceLabel(slug)}
+                </T>
+              </strong>
+              <ArrowRight size={16} />
+            </Link>
+          );
+        })}
+    </div>
+  );
+}
+
+function NavigationItem({
+  item,
+  close,
+}: {
+  item: { slug: string; moduleId?: string; path: string; label: string };
+  close: () => void;
+}) {
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const { slug, moduleId, path, label } = item;
+  const active =
+    pathname === `/dashboard/${slug}` &&
+    (!moduleId || moduleId === params.get("module"));
+  const Icon = icons[moduleId ?? slug] ?? LayoutDashboard;
+  return (
+    <Link
+      href={`/dashboard/${path}`}
+      className={active ? "active" : ""}
+      aria-current={active ? "page" : undefined}
+      onClick={close}
+    >
+      <Icon size={19} aria-hidden="true" />
+      <span>
+        <T>{label}</T>
+      </span>
+    </Link>
+  );
+}
 
 export function WorkspaceShell({ children }: { children: ReactNode }) {
   const { state, store } = useDemo();
@@ -66,55 +355,102 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const [mobile, setMobile] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [alerts, setAlerts] = useState(false);
   useEffect(() => {
-    function shortcut(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
-        e.preventDefault();
-        setSearchOpen((v) => !v);
+    function shortcut(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen((open) => !open);
       }
-      if (e.key === "Escape") setMobile(false);
+      if (event.key === "Escape") setMobile(false);
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
   }, []);
-  useEffect(()=>{
-    if(!store.ready)return;
-    if(!store.authenticated)router.replace('/login');
-    else if(!store.workspace&&!store.error)router.replace('/onboarding');
-  },[store.ready,store.authenticated,store.workspace,store.error,router]);
-  if(!store.ready||!store.authenticated||!store.workspace)return <main id="main-content" className="container section"><Brand/><h1>{store.error?'Could not load your business':'Opening your workspace…'}</h1>{store.error&&<><p role="alert">{store.error}</p><Button onClick={()=>void store.hydrate()}>Retry connection</Button><Button href="/login">Sign in</Button></>}</main>;
-  const active = (href: string) =>
-    href === "/dashboard" ? pathname === href : pathname.startsWith(href);
+  const returnTo = customerReturn(pathname);
+  const suffix = returnTo ? "?next=" + encodeURIComponent(returnTo) : "";
+  useEffect(() => {
+    if (!store.ready) return;
+    if (!store.authenticated) router.replace("/login"+suffix);
+    else if (!store.workspace && !store.error) router.replace("/onboarding"+suffix);
+  }, [store.ready, store.authenticated, store.workspace, store.error, router,suffix]);
+  if(store.gate===423)return <CentrePage/>;
+  if (!store.ready || !store.authenticated || !store.workspace) {
+    return (
+      <main id="main-content" className="container section">
+        <Brand />
+        <h1>
+          {store.error
+            ? "Could not load your business"
+            : "Opening your workspace…"}
+        </h1>
+        {store.error && (
+          <>
+            <p role="alert">{store.error}</p>
+            <Button onClick={() => void store.hydrate()}>
+              Retry connection
+            </Button>
+            <Button href={"/login"+suffix}>Sign in</Button>
+          </>
+        )}
+      </main>
+    );
+  }
+  const role = store.workspace.role;
+  const industry = industryFor(state.profile.type, store.workspace?.siteKind);
+  const curated = dailyActions(industry.id, role, industry.siteKind);
+  const links =
+    curated?.map((action) => ({
+      slug: action.slug,
+      moduleId: action.queue?.module,
+      path: dailyActionPath(action),
+      label: action.queue
+        ? (industry.modules.find((module) => module.id === action.queue?.module)
+            ?.label ?? action.label)
+        : action.slug === "industry" ||
+            (action.slug === "customers" && industry.id === "services")
+          ? action.label
+          : workspaceLabel(action.slug),
+    })) ??
+    workspaceTools(industry)
+      .filter((slug) => workspaceCanUse(slug, industry, role))
+      .map((slug) => ({
+        slug,
+        path: slug,
+        label:
+          slug === "industry" && role === "Cashier"
+            ? "Ticket admission"
+            : workspaceLabel(slug),
+      }));
+  const results = searchWorkspace(industry, role, query);
+  const term = query.trim().toLowerCase();
+  const products = term
+    ? state.products
+        .filter((product) => [product.name, product.sku, product.barcode ?? barcode(product.id)].some(value => value.toLowerCase().includes(term)))
+        .slice(0, 4)
+    : [];
+  const customers = term
+    ? state.customers
+        .filter((customer) => [customer.name, customer.phone, customer.email].some(value => value?.toLowerCase().includes(term)))
+        .slice(0, 4)
+    : [];
+
   function go(href: string) {
     setMobile(false);
     setSearchOpen(false);
-    setAlerts(false);
+    setQuery("");
     router.push(href);
   }
-  const matchingProducts = query
-    ? state.products
-        .filter((p) => p.name.toLowerCase().includes(query.toLowerCase()))
-        .slice(0, 4)
-    : [];
-  const matchingCustomers = query
-    ? state.customers
-        .filter((c) => c.name.toLowerCase().includes(query.toLowerCase()))
-        .slice(0, 3)
-    : [];
+
   return (
     <div className="workspace">
-      <T>
-        {mobile && (
-          <LocalButton
-            className="sidebar-scrim"
-            aria-label="Close navigation"
-            onClick={() => setMobile(false)}
-          />
-        )}
-      </T>
-
-      <aside className={`workspace-sidebar ${mobile ? "sidebar-open" : ""}`}>
+      {mobile && (
+        <LocalButton
+          className="sidebar-scrim"
+          aria-label="Close navigation"
+          onClick={() => setMobile(false)}
+        />
+      )}
+      <aside id="workspace-navigation" className={`workspace-sidebar ${mobile ? "sidebar-open" : ""}`}>
         <div className="sidebar-logo">
           <Brand />
           <LocalButton
@@ -131,112 +467,84 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
           onClick={() => setMobile(false)}
         >
           <span>
-            <Store size={19} />
+            <Building2 size={19} />
           </span>
           <div>
-            <strong>
-              <T>{state.profile.business}</T>
-            </strong>
-            <small>
-              <T>Business workspace</T>
-            </small>
+            <strong>{state.profile.business}</strong>
+            <small>{industry.label}</small>
           </div>
-          <ChevronDown size={14} />
         </Link>
-        <div className="sidebar-section-label">
-          <T>YOUR BUSINESS</T>
-        </div>
         <nav aria-label="Business navigation">
-          <T>
-            {mainLinks.map(([label, href, Icon]) => (
-              <Link
-                onClick={() => setMobile(false)}
-                className={active(href) ? "active" : ""}
-                href={href}
-                key={href}
-              >
-                <Icon size={19} />
-                <span>
-                  <T>{label}</T>
-                </span>
-
-                <T>
-                  {href === "/dashboard/inventory" &&
-                    lowStock(state).length > 0 && (
-                      <small>
-                        <T>{lowStock(state).length}</T>
-                      </small>
-                    )}
-                </T>
-              </Link>
-            ))}
-          </T>
-        </nav>
-        <div className="sidebar-section-label">
-          <T>ROOM TO GROW</T>
-        </div>
-        <nav aria-label="Business tools">
-          <T>
-            {tools.map(([label, href, Icon]) => (
-              <Link
-                onClick={() => setMobile(false)}
-                className={active(href) ? "active" : ""}
-                href={href}
-                key={href}
-              >
-                <Icon size={19} />
-                <span>
-                  <T>{label}</T>
-                </span>
-
-                <T>
-                  {label === "BiasharaAI" && <span className="ai-nav-dot" />}
-                </T>
-              </Link>
-            ))}
-          </T>
+          <Link
+            href="/dashboard"
+            className={pathname === "/dashboard" ? "active" : ""}
+            aria-current={pathname === "/dashboard" ? "page" : undefined}
+            onClick={() => setMobile(false)}
+          >
+            <LayoutDashboard size={19} />
+            <span>
+              <T>Overview</T>
+            </span>
+          </Link>
+          {links.map((item) => (
+            <NavigationItem
+              key={item.path}
+              item={item}
+              close={() => setMobile(false)}
+            />
+          ))}
         </nav>
         <div className="sidebar-bottom">
-          <Link className="sidebar-app-link" href="/download">
-            <Smartphone size={20} />
-            <div>
-              <strong>
-                <T>Your shop, in your pocket.</T>
-              </strong>
-              <span>
-                <T>Meet the Android preview</T>
-                <ArrowRight size={11} />
-              </span>
-            </div>
-          </Link>
           <nav>
+            <Link href="/dashboard/assistant" onClick={()=>setMobile(false)}><Sparkles size={18}/><span>BiasharaAI</span></Link>
+            <CentreLink close={()=>setMobile(false)}/>
+            {role === "Owner" &&
+              industry.siteKind === "shop" &&
+              !curated &&
+              !links.some(({ slug }) => slug === "online-shop") && (
+                <Link
+                  href="/dashboard/online-shop"
+                  className={
+                    pathname === "/dashboard/online-shop" ? "active" : ""
+                  }
+                  onClick={() => setMobile(false)}
+                >
+                  <ShoppingBag size={18} />
+                  <span>
+                    <T>Shop builder</T>
+                  </span>
+                </Link>
+              )}
+            {industry.siteKind === "website" ? (
+              role === "Owner" && !links.some(item => item.slug === "website") && <Link href="/dashboard/website"
+                className={pathname === "/dashboard/website" ? "active" : ""}
+                onClick={() => setMobile(false)}>
+                <Globe size={18} />
+                <span><T>Website builder</T></span>
+              </Link>
+            ) : (
+              <Link href="/shops" onClick={() => setMobile(false)}>
+                <Store size={18} />
+                <span><T>Shops</T></span>
+              </Link>
+            )}
             <Link
-              className={active("/dashboard/settings") ? "active" : ""}
               href="/dashboard/settings"
+              className={pathname === "/dashboard/settings" ? "active" : ""}
               onClick={() => setMobile(false)}
             >
               <Settings size={18} />
-              <T>Settings</T>
-            </Link>
-            <Link href="/help">
-              <CircleHelp size={18} />
-              <T>Help & support</T>
-              <ArrowRight size={13} />
+              <span>
+                <T>Settings</T>
+              </span>
             </Link>
           </nav>
           <div className="sidebar-person">
             <Avatar name={state.profile.name} small />
             <div>
-              <strong>
-                <T>{state.profile.name}</T>
-              </strong>
-              <small>
-                <T>Business owner</T>
-              </small>
+              <strong>{state.profile.name}</strong>
+              <small>{role}</small>
             </div>
-            <Badge tone="gray">
-              <T>{store.workspace.role}</T>
-            </Badge>
           </div>
         </div>
       </aside>
@@ -245,6 +553,8 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
           <LocalButton
             className="icon-button workspace-menu"
             aria-label="Open workspace navigation"
+            aria-controls="workspace-navigation"
+            aria-expanded={mobile}
             onClick={() => setMobile(true)}
           >
             <Menu size={22} />
@@ -258,47 +568,32 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
               <T>Search anything…</T>
             </span>
             <kbd>
-              <Command size={11} />
-              <T>K</T>
+              <Command size={11} />K
             </kbd>
           </LocalButton>
           <div className="topbar-right">
-            <LocalSelect
-              className="branch-top-select"
-              aria-label="Active branch"
-              value={state.operations.activeBranch}
-              onChange={async (e) =>
-                await store.command({ type: "branch", id: e.target.value })
-              }
-            >
-              <T>
-                {state.operations.branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    <T>{b.name}</T>
+            {state.operations.branches.length > 1 && (
+              <LocalSelect
+                className="branch-top-select"
+                aria-label="Active branch"
+                value={state.operations.activeBranch}
+                onChange={(event) =>
+                  void store
+                    .command({ type: "branch", id: event.target.value })
+                    .catch(() => {})
+                }
+              >
+                {state.operations.branches.map((branch) => (
+                  <option key={branch.id} value={branch.id}>
+                    {branch.name}
                   </option>
                 ))}
-              </T>
-            </LocalSelect>
-            <Link
-              href="/help"
-              className="icon-button help-top"
-              aria-label="Help centre"
-            >
-              <CircleHelp size={20} />
-            </Link>
-            <LocalButton
-              className="icon-button notification-button"
-              aria-label="View notifications"
-              onClick={() => setAlerts(true)}
-            >
-              <Bell size={20} />
-              <T>{lowStock(state).length > 0 && <span />}</T>
-            </LocalButton>
-            <div className="topbar-divider" />
+              </LocalSelect>
+            )}
             <Link href="/dashboard/settings" className="topbar-profile">
               <Avatar name={state.profile.name} small />
               <span>
-                <T>{state.profile.name.split(" ")[0]}</T>
+                {state.profile.name.split(" ")[0]}
                 <small>
                   <T>Account</T>
                 </small>
@@ -308,167 +603,104 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <ConnectionBanner />
-        {store.busy&&<div role="status" className="connection-banner">Saving to your business…</div>}
-        {store.error&&<div role="alert" className="operation-error">{store.error} {store.hasPending?<button onClick={()=>void store.retry().catch(()=>{})}>Retry saved request</button>:<button onClick={()=>void store.hydrate()}>Refresh records</button>}</div>}
-        {store.busy&&<div className="saving-overlay" aria-label="Saving changes"/>}
-
-        <T>
-          {store.storageWarning && (
-            <div className="operation-error">
-              <T>{store.storageWarning}</T>
+        {store.busy && (
+          <>
+            <div role="status" className="connection-banner">
+              Saving to your business…
             </div>
-          )}
-        </T>
-
-        <div className="demo-bar">
-          <span>
-            <span className="status-dot" />
-            <T>Your private workspace · Changes saved securely.</T>
-          </span>
-          <Link href="/help">
-            <T>How it works</T>
-            <ArrowUpRightIcon />
-          </Link>
-        </div>
+            <div className="saving-overlay" aria-label="Saving changes" />
+          </>
+        )}
+        {(store.error || (store.hasPending && !store.busy)) && (
+          <div role="alert" className="operation-error">
+            {store.error || "A saved request still needs confirmation. Retry it before making more changes."}{" "}
+            {store.hasPending ? (
+              <button disabled={store.busy} onClick={() => void store.retry().catch(() => {})}>
+                Retry saved request
+              </button>
+            ) : (
+              <button onClick={() => void store.hydrate()}>
+                Refresh records
+              </button>
+            )}
+          </div>
+        )}
+        {store.storageWarning && (
+          <div className="operation-error">{store.storageWarning}</div>
+        )}
         <main className="workspace-main" id="main-content">
           <T>{children}</T>
         </main>
         <footer className="workspace-footer">
-          <span>
-            <T>BiasharaOS · A little less juggling. A lot more growing.</T>
-          </span>
-          <span>
-            <button onClick={async()=>{
- try {
-await store.signOut();router.replace("/login")
- } catch { /* The shared connection banner retains the server error and retry action. */ }
-}}>Sign out</button>
-          </span>
+          <Link href="/help">
+            <T>Help & support</T>
+          </Link>
+          <button
+            onClick={() =>
+              void store
+                .signOut()
+                .then(() => router.replace("/login"))
+                .catch(() => {})
+            }
+          >
+            <T>Sign out</T>
+          </button>
         </footer>
       </div>
       <Modal
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
-        title="A little shortcut to anywhere."
-        description="Search your products, people and business tools."
+        title="Search workspace"
+        description="Find tools, products and customers."
       >
         <SearchField
           value={query}
           onChange={setQuery}
-          placeholder="Search products or customers…"
+          placeholder="Search tools, products or customers…"
         />
         <div className="search-results">
-          <T>
-            {!query &&
-              [...mainLinks, ...tools]
-                .slice(0, 9)
-                .map(([label, href, Icon]) => (
-                  <LocalButton key={href} onClick={() => go(href)}>
-                    <Icon size={17} />
-                    <span>
-                      <T>{label}</T>
-                    </span>
-                    <ArrowRight size={14} />
-                  </LocalButton>
-                ))}
-          </T>{" "}
-          <T>
-            {matchingProducts.map((p) => (
-              <LocalButton
-                key={p.id}
-                onClick={() =>
-                  go(`/dashboard/inventory?q=${encodeURIComponent(p.name)}`)
-                }
-              >
-                <ProductArt art={p.art} name={p.name} small />
-                <span>
-                  <strong>
-                    <T>{p.name}</T>
-                  </strong>
-                  <small>
-                    <T>{p.stock}</T> <T>in stock ·</T> <T>{p.category}</T>
-                  </small>
-                </span>
-                <ArrowRight size={14} />
-              </LocalButton>
-            ))}
-          </T>{" "}
-          <T>
-            {matchingCustomers.map((c) => (
-              <LocalButton
-                key={c.id}
-                onClick={() =>
-                  go(`/dashboard/customers?q=${encodeURIComponent(c.name)}`)
-                }
-              >
-                <Avatar name={c.name} color={c.color} small />
-                <span>
-                  <T>{c.name}</T>
-                </span>
-                <ArrowRight size={14} />
-              </LocalButton>
-            ))}
-          </T>{" "}
-          <T>
-            {query && !matchingProducts.length && !matchingCustomers.length && (
-              <p className="search-empty">
-                <T>No matches yet. Try a product or customer name.</T>
-              </p>
-            )}
-          </T>
-        </div>
-      </Modal>
-      <Modal
-        open={alerts}
-        onClose={() => setAlerts(false)}
-        title="A few shelves need attention."
-        description="Sample stock alerts from your demo business."
-      >
-        <div className="alert-list">
-          <T>
-            {lowStock(state).map((p) => (
-              <LocalButton
-                key={p.id}
-                onClick={() =>
-                  go(`/dashboard/inventory?q=${encodeURIComponent(p.name)}`)
-                }
-              >
-                <ProductArt art={p.art} name={p.name} />
-                <div>
-                  <strong>
-                    <T>{p.name}</T>
-                  </strong>
-                  <span>
-                    <T>
-                      {p.stock === 0
-                        ? "Out of stock"
-                        : `${p.stock} left · time to restock`}
-                    </T>
-                  </span>
-                </div>
-                <Badge tone={p.stock === 0 ? "red" : "amber"}>
-                  <T>{p.stock}</T> <T>left</T>
-                </Badge>
-              </LocalButton>
-            ))}
-          </T>{" "}
-          <T>
-            {!lowStock(state).length && (
-              <p className="inline-note">
-                <T>All your products are above their reorder points.</T>
-              </p>
-            )}
-          </T>
-        </div>
-        <div className="modal-actions">
-          <Button href="/dashboard/inventory" arrow>
-            <T>Open inventory</T>
-          </Button>
+          {results.map(({ slug, label }) => (
+            <LocalButton key={slug} onClick={() => go(`/dashboard/${slug}`)}>
+              <Search size={16} />
+              <span>
+                <T>{label}</T>
+              </span>
+              <ArrowRight size={14} />
+            </LocalButton>
+          ))}
+          {products.map((product) => (
+            <LocalButton
+              key={product.id}
+              onClick={() =>
+                go(`/dashboard/inventory?q=${encodeURIComponent(product.sku || product.name)}`)
+              }
+            >
+              <Package size={16} />
+              <span>{product.name} · {product.sku}</span>
+              <ArrowRight size={14} />
+            </LocalButton>
+          ))}
+          {customers.map((customer) => (
+            <LocalButton
+              key={customer.id}
+              onClick={() =>
+                go(
+                  `/dashboard/customers?q=${encodeURIComponent(customer.name)}`,
+                )
+              }
+            >
+              <Users size={16} />
+              <span>{customer.name}</span>
+              <ArrowRight size={14} />
+            </LocalButton>
+          ))}
+          {!results.length && !products.length && !customers.length && (
+            <p className="search-empty">
+              <T>No matches found.</T>
+            </p>
+          )}
         </div>
       </Modal>
     </div>
   );
-}
-function ArrowUpRightIcon() {
-  return <ArrowRight size={12} style={{ transform: "rotate(-35deg)" }} />;
 }

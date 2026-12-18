@@ -1,6 +1,11 @@
 package com.biashara.app.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -79,8 +84,14 @@ fun LiveFinancialOverviewScreen(store: DemoStore, onBack: () -> Unit, onReconcil
         if (dashboard != null) {
             AppText("${dashboard.getString("from")} to ${dashboard.getString("through")} · Kenya time")
             for ((group, rows) in financeRows(dashboard).groupBy { it.first }) SurfaceCard {
-                AppText(group)
-                rows.forEach { (_, label, amount) -> AppText("$label · ${minorMoney(amount)}") }
+                SectionTitle(group)
+                rows.forEach { (_, label, amount) ->
+                    HorizontalDivider(color = Line)
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                        AppText(label, Modifier.weight(1f).padding(end = 10.dp), color = Muted)
+                        AppText(minorMoney(amount), fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
             AppText("Provider-confirmed collections use the provider payment date. Check settlement reconciliation for bank deposits.")
             PrimaryButton("Reconcile settlements", onReconcile, tone = Green)

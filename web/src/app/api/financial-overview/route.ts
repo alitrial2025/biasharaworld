@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { admin, ApiError, fail, identity, json, loadBusiness } from "@/lib/backend/server";
+import { requireSubscriptionFeature } from "@/lib/backend/subscriptions";
 import { ageBucket, emptyAgeing, type Ageing, type FinancialOverview } from "@/lib/financial-overview";
 import { invoiceBalance, localDate } from "@/lib/operations";
 import { paymentMethods, type PaymentChannel } from "@/lib/payment-methods";
@@ -11,6 +12,7 @@ export async function GET(request: Request) {
     if (!workspace || !["Owner", "Manager"].includes(workspace.role)) {
       throw new ApiError("Only owners and managers can view the financial overview.", 403);
     }
+    await requireSubscriptionFeature(workspace.businessId, "advancedReports");
     const days = z.enum(["7", "30", "90"]).parse(new URL(request.url).searchParams.get("days") ?? "30");
     const through = localDate();
     const from = new Date(Date.parse(through) - (Number(days) - 1) * 86_400_000).toISOString().slice(0, 10);

@@ -44,7 +44,9 @@ import {
   SearchField,
 } from "@/components/ui";
 import { articles, faqs } from "@/lib/data";
-import { CTABanner } from "./site-shell";
+import { useDemo } from "@/lib/store";
+import { planDestination, subscriptionPlans } from "@/lib/subscription-plans";
+import { CTABanner, WorkspaceCTA } from "./site-shell";
 import { FAQList, MiniDashboard } from "./home";
 
 function PageIntro({
@@ -78,9 +80,9 @@ export function FeaturesPage() {
   return (
     <>
       <PageIntro
-        eyebrow="THE EVERYDAY, CONNECTED"
-        title="A little less juggling. A lot more clarity."
-        text="The tools you need to run your business, with room for everything it can become."
+        eyebrow="FEATURES"
+        title="From the till to the stockroom"
+        text="See how checkout, stock counts and daily reports work together."
       >
         <Button href="/dashboard" arrow>
           <T>Explore the workspace</T>
@@ -102,22 +104,22 @@ export function FeaturesPage() {
           {
             id: "sales",
             eyebrow: "SELL WITH CONFIDENCE",
-            title: "Keep the line moving.\nKeep the details clear.",
-            text: "Find a product, build a basket and review a payment method in a few simple steps. Every demo sale updates stock and appears in your sales history.",
+            title: "Record a sale at the till",
+            text: "Find a product, build a basket and review a payment method in a few simple steps. Every completed sale updates stock and appears in your sales history.",
             checks: [
-              "Cash, card and M-Pesa checkout previews",
+              "Cash, card and M-Pesa payment records",
               "Searchable transactions and clear receipts",
               "Downloadable CSV sales exports",
             ],
-            image: "app-dashboard",
+            image: "app-sale",
             icon: ShoppingBag,
             tone: "mint",
           },
           {
             id: "stock",
             eyebrow: "A WELL-STOCKED BUSINESS",
-            title: "Know what you have.\nSee what you need.",
-            text: "Move from guesswork to a clear catalogue. Track quantities, selling prices, costs and reorder points, all in one place.",
+            title: "Check stock before you reorder",
+            text: "Search your catalogue for quantities, selling prices, costs and reorder points.",
             checks: [
               "Search, filter and organise your catalogue",
               "Low-stock and out-of-stock views",
@@ -130,40 +132,40 @@ export function FeaturesPage() {
           {
             id: "money",
             eyebrow: "EVERY SHILLING COUNTS",
-            title: "See where your\nmoney is going.",
-            text: "The small expenses matter, too. Keep transport, utilities and supplies beside the bigger picture of your sales and customer balances.",
+            title: "Track costs and profit",
+            text: "See how transport, utilities and supplies affect your profit. Compare expenses with sales over time.",
             checks: [
               "A simple expense ledger with categories",
-              "Customer credit and demo repayments",
+              "Customer credit and repayments",
               "Sales, profit and expense report previews",
             ],
-            image: "app-dashboard",
+            image: "app-reports",
             icon: Wallet,
             tone: "sand",
           },
           {
             id: "people",
             eyebrow: "BETTER BUSINESS, TOGETHER",
-            title: "Make room for\nyour people.",
+            title: "Manage contacts and balances",
             text: "Keep your customers, suppliers and team organised. Prepare restock orders and give everyone a clearer view of the work ahead.",
             checks: [
               "Customer profiles and outstanding balances",
-              "Supplier listings and demo purchase orders",
+              "Supplier listings and purchase orders",
               "Web staff directory and role previews",
             ],
-            image: "app-inventory",
+            image: "app-customers",
             icon: Users,
             tone: "rose",
           },
           {
             id: "insights",
             eyebrow: "YOUR NEXT SMART MOVE",
-            title: "Turn good questions\ninto a clearer picture.",
-            text: "Explore sample trends and ask BiasharaAI about stock, sales or balances. A friendly starting point for understanding your business.",
+            title: "Ask about your business",
+            text: "Explore sample trends and ask BiasharaAI about stock, sales or balances.",
             checks: [
               "Readable sales and product performance charts",
               "A conversational assistant interface",
-              "Local insights based on your demo shop",
+              "Insights based on your business records",
             ],
             image: "app-assistant",
             icon: Sparkles,
@@ -194,7 +196,7 @@ export function FeaturesPage() {
               </p>
               <CheckList items={item.checks} />
               <Link href="/dashboard" className="text-link">
-                <T>Try it in the demo</T>
+                <T>Open workspace</T>
                 <ArrowRight size={16} />
               </Link>
             </div>
@@ -234,9 +236,9 @@ export const solutionData: Record<
   }
 > = {
   retail: {
-    title: "Small shop. Big possibilities.",
+    title: "Keep your counter moving",
     eyebrow: "FOR RETAIL SHOPS & DUKAS",
-    text: "Your shop is part of the neighbourhood. Keep everyday sales, familiar faces and well-stocked shelves in one simple workspace.",
+    text: "Record a sale, check a customer’s balance and see which products to restock before you close.",
     icon: Store,
     benefits: [
       "A quick checkout for your everyday products",
@@ -247,7 +249,7 @@ export const solutionData: Record<
     color: "mint",
   },
   minimarkets: {
-    title: "Busy shelves. A clearer day.",
+    title: "Keep track of every shelf",
     eyebrow: "FOR MINI MARKETS",
     text: "More products shouldn’t mean more guesswork. Keep a growing catalogue organised and your next move in sight.",
     icon: ShoppingBag,
@@ -260,25 +262,25 @@ export const solutionData: Record<
     color: "blue",
   },
   wholesale: {
-    title: "Bigger orders. Better organised.",
+    title: "Manage bulk orders",
     eyebrow: "FOR WHOLESALERS",
     text: "Bring stock, customers and purchasing into the same picture. Make room for bigger baskets and longer-term relationships.",
     icon: Truck,
     benefits: [
-      "Clear customer balances and sample repayments",
-      "Purchase order drafts and receiving previews",
+      "Customer balances and repayments",
+      "Purchase orders and goods receipts",
       "Inventory quantities and cost visibility",
       "Reports and exports on a larger screen",
     ],
     color: "sand",
   },
   services: {
-    title: "Your people. Your progress.",
+    title: "Keep bookings organised",
     eyebrow: "FOR SERVICE BUSINESSES",
-    text: "A good business starts with good relationships. Keep your customers, expenses and daily progress together.",
+    text: "List services, manage bookings and keep notes on each customer’s requests.",
     icon: HeartHandshake,
     benefits: [
-      "A simple customer directory",
+      "Service bookings and customer notes",
       "Expenses organised by category",
       "A shared view of your team and roles",
       "Sales and money reports in one workspace",
@@ -290,9 +292,9 @@ export function SolutionsPage() {
   return (
     <>
       <PageIntro
-        eyebrow="YOUR KIND OF BUSINESS"
-        title="There’s room for you here."
-        text="Different shops. Different days. The same ambition to build something that lasts."
+        eyebrow="SOLUTIONS"
+        title="What do you run?"
+        text="Choose a business type to see the tools you’ll use most."
       />
       <div className="container solutions-grid">
         <T>
@@ -310,7 +312,7 @@ export function SolutionsPage() {
                 <T>{s.text}</T>
               </p>
               <span className="text-link">
-                <T>Explore your fit</T>
+                <T>See how it works</T>
                 <ArrowRight size={16} />
               </span>
             </Link>
@@ -323,6 +325,7 @@ export function SolutionsPage() {
 }
 export function SolutionPage({ slug }: { slug: string }) {
   const s = solutionData[slug];
+  const industry=slug==="minimarkets"?"supermarket":slug;
   return (
     <>
       <section className="container solution-hero">
@@ -337,11 +340,9 @@ export function SolutionPage({ slug }: { slug: string }) {
             <T>{s.text}</T>
           </p>
           <div className="button-row">
-            <Button href="/signup" arrow>
-              <T>Make it yours</T>
-            </Button>
-            <Button href="/dashboard" variant="secondary">
-              <T>Try the demo</T>
+            <WorkspaceCTA industry={industry} signedOutHref={"/signup?industry="+industry} arrow/>
+            <Button href="/features" variant="secondary">
+              <T>See features</T>
             </Button>
           </div>
         </div>
@@ -353,12 +354,12 @@ export function SolutionPage({ slug }: { slug: string }) {
       <section className="section container solution-benefits">
         <div>
           <span className="eyebrow">
-            <T>BUILT AROUND YOUR DAY</T>
+            <T>FEATURES</T>
           </span>
           <h2>
-            <T>A little more organised.</T>
+            <T>Tools for your</T>
             <br />
-            <T>A lot more possible.</T>
+            <T>daily routine</T>
           </h2>
           <p>
             <T>
@@ -388,100 +389,67 @@ export function SolutionPage({ slug }: { slug: string }) {
   );
 }
 
-const plans = [
-  {
-    name: "Starter",
-    price: 0,
+const planCopy = {
+  starter: {
     text: "For your first clear view of the business.",
     features: [
-      "Sales & payment previews",
+      "Sales and customer payments",
       "Product catalogue & stock alerts",
       "Customer balances",
       "Basic sales overview",
       "Web + Android experience",
     ],
   },
-  {
-    name: "Growth",
-    price: 990,
-    text: "For a busier shop and a bigger ambition.",
+  growth: {
+    text: "For businesses with a growing team.",
     features: [
       "Everything in Starter",
-      "Advanced report previews",
-      "Suppliers & purchase orders",
-      "Expense categories & CSV exports",
-      "BiasharaAI interface",
-      "Team role previews",
+      "Financial overview",
+      "Industry and rent roll CSV exports",
     ],
   },
-  {
-    name: "Business",
-    price: 2490,
-    text: "For the next chapter of your business.",
+  business: {
+    text: "For businesses managing more branches and team members.",
     features: [
       "Everything in Growth",
-      "Expanded team tools",
-      "Business performance views",
-      "Export-ready business records",
-      "Multi-branch tools planned",
-      "Priority support planned",
     ],
   },
-];
+};
 export function PricingPage() {
-  const [annual, setAnnual] = useState(false);
+  const { store } = useDemo();
   return (
     <>
       <PageIntro
-        eyebrow="ROOM TO START. ROOM TO GROW."
-        title="Simple plans. Bigger possibilities."
-        text="Choose the space that fits your business today. There’s always room for your next chapter."
+        eyebrow="PRICING"
+        title="One plan for web and Android"
+        text="New businesses get 30 days of Growth, then Starter for free. No card required."
       >
-        <div className="billing-toggle">
-          <LocalButton
-            className={!annual ? "active" : ""}
-            onClick={() => setAnnual(false)}
-          >
-            <T>Monthly</T>
-          </LocalButton>
-          <LocalButton
-            className={annual ? "active" : ""}
-            onClick={() => setAnnual(true)}
-          >
-            <T>Yearly</T>
-            <span>
-              <T>Save 20%</T>
-            </span>
-          </LocalButton>
-        </div>
         <p className="pricing-disclosure">
-          <T>
-            Proposed launch pricing · Billing is not connected in this preview.
-          </T>
+          <T>Prices are per business in Kenyan shillings. One month at a time, with no automatic charges. Check Plan & billing for checkout availability.</T>
         </p>
       </PageIntro>
       <div className="container pricing-grid">
         <T>
-          {plans.map((p, i) => (
+          {subscriptionPlans.map((p, i) => (
             <div
               className={`pricing-card ${i === 1 ? "popular" : ""}`}
-              key={p.name}
+              key={p.id}
             >
               <T>
                 {i === 1 && (
                   <span className="popular-label">
                     <Sparkles size={13} />
-                    <T>A LITTLE MORE POSSIBILITY</T>
+                    <T>FOR SMALL TEAMS</T>
                   </span>
                 )}
               </T>
 
               <IconBox icon={i === 0 ? Leaf : i === 1 ? Sparkles : Store} />
               <h2>
-                <T>{p.name}</T>
+                <T>{p.label}</T>
               </h2>
               <p>
-                <T>{p.text}</T>
+                <T>{planCopy[p.id].text}</T>
               </p>
               <div className="plan-price">
                 <span>
@@ -489,7 +457,7 @@ export function PricingPage() {
                 </span>
                 <strong>
                   <T>
-                    {(p.price * (annual ? 0.8 : 1)).toLocaleString("en-KE", {
+                    {p.monthlyKes.toLocaleString("en-KE", {
                       maximumFractionDigits: 0,
                     })}
                   </T>
@@ -500,22 +468,24 @@ export function PricingPage() {
               </div>
               <span className="plan-frequency">
                 <T>
-                  {p.price === 0
-                    ? "A simple place to begin"
-                    : annual
-                      ? "Billed yearly · proposed pricing"
-                      : "Billed monthly · proposed pricing"}
+                  {p.monthlyKes === 0
+                    ? "Free for one person"
+                    : "Per business, including all seats shown"}
                 </T>
               </span>
               <Button
-                href={`/signup?plan=${p.name}`}
+                href={store.authenticated ? planDestination(Boolean(store.workspace), p.id) : `/signup?plan=${p.id}`}
                 variant={i === 1 ? "primary" : "secondary"}
                 arrow
               >
-                <T>{i === 0 ? "Start with the basics" : `Explore ${p.name}`}</T>
+                <T>{store.authenticated ? "Review plan" : "Get started"}</T>
               </Button>
               <div className="plan-divider" />
-              <CheckList items={p.features} />
+              <CheckList items={[
+                ...planCopy[p.id].features,
+                `${p.branchLimit} ${p.branchLimit === 1 ? "branch" : "branches"}`,
+                `${p.teamLimit} ${p.teamLimit === 1 ? "team seat" : "team seats"}, including the owner`,
+              ]} />
             </div>
           ))}
         </T>
@@ -538,9 +508,9 @@ export function PricingPage() {
                 </th>
 
                 <T>
-                  {plans.map((p) => (
-                    <th key={p.name}>
-                      <T>{p.name}</T>
+                  {subscriptionPlans.map((p) => (
+                    <th key={p.id}>
+                      <T>{p.label}</T>
                     </th>
                   ))}
                 </T>
@@ -552,10 +522,10 @@ export function PricingPage() {
                   ["Sales & inventory", true, true, true],
                   ["Customer balances", true, true, true],
                   ["Basic reports", true, true, true],
-                  ["Expense exports", false, true, true],
-                  ["Purchase order drafts", false, true, true],
-                  ["Team role previews", false, true, true],
-                  ["Expanded business tools", false, false, true],
+                  ["Branches", ...subscriptionPlans.map(plan => plan.branchLimit)],
+                  ["Team seats", ...subscriptionPlans.map(plan => plan.teamLimit)],
+                  ["Financial overview", ...subscriptionPlans.map(plan => plan.advancedReports)],
+                  ["Industry and rent roll CSV exports", ...subscriptionPlans.map(plan => plan.csvExports)],
                 ].map(([label, ...values]) => (
                   <tr key={label as string}>
                     <td>
@@ -566,7 +536,7 @@ export function PricingPage() {
                       {values.map((v, i) => (
                         <td key={i}>
                           <T>
-                            {v ? (
+                            {typeof v === "number" ? v : v ? (
                               <Check size={17} />
                             ) : (
                               <span className="muted">
@@ -599,9 +569,9 @@ export function AboutPage() {
   return (
     <>
       <PageIntro
-        eyebrow="EVERYDAY ENTREPRENEURS. EXTRAORDINARY AMBITION."
-        title="Behind every business, a bigger story."
-        text="We’re building BiasharaOS for the people who open early, know their customers by name, and turn small steps into something that lasts."
+        eyebrow="ABOUT BIASHARAOS"
+        title="Built for local trade"
+        text="BiasharaOS brings sales, stock and customer accounts together for shop owners in Kenya."
       />
       <div className="container about-photo">
         <Image
@@ -611,23 +581,9 @@ export function AboutPage() {
           height={1536}
           priority
         />
-        <div>
-          <span className="eyebrow">
-            <T>YOUR WORK MATTERS.</T>
-          </span>
-          <h2>
-            <T>Your tools</T>
-            <br />
-            <T>should show it.</T>
-          </h2>
-        </div>
       </div>
       <section className="section container about-story">
-        <h2>
-          <T>A little less friction.</T>
-          <br />
-          <T>A lot more possibility.</T>
-        </h2>
+        <h2><T>Why we built BiasharaOS</T></h2>
         <div>
           <p>
             <T>
@@ -667,7 +623,7 @@ export function AboutPage() {
             [
               ShieldCheck,
               "Clear from the beginning",
-              "Good relationships start with honesty. We keep demo features, proposed plans and future integrations clearly identified.",
+              "Good relationships start with honesty. We identify proposed plans and upcoming integrations.",
             ],
           ].map(([Icon, title, text]) => {
             const I = Icon as typeof Store;
@@ -690,7 +646,7 @@ export function AboutPage() {
   );
 }
 
-export function ContactPage() {
+export function ContactPage({topic}: {topic?: string}) {
   const [submitted, setSubmitted] = useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
@@ -703,9 +659,9 @@ export function ContactPage() {
   return (
     <>
       <PageIntro
-        eyebrow="LET’S TALK BUSINESS"
-        title="Big questions. Little questions. We’re listening."
-        text="Tell us what you’re building, what you need, or what would make your working day a little easier."
+        eyebrow="CONTACT"
+        title="Talk to our team"
+        text="Tell us about your business or ask for help with your account."
       />
       <section className="container contact-grid">
         <div>
@@ -791,6 +747,7 @@ export function ContactPage() {
                   </label>
                   <LocalSelect
                     id="contact-topic"
+                    defaultValue={topic}
                     className="input"
                     name="topic"
                   >
@@ -803,6 +760,8 @@ export function ContactPage() {
                     <option>
                       <T>Partnerships</T>
                     </option>
+                    <option value="Plans and billing"><T>Plans and billing</T></option>
+                    <option value="Privacy and account deletion"><T>Privacy and account deletion</T></option>
                     <option>
                       <T>Something else</T>
                     </option>
@@ -848,9 +807,9 @@ export function HelpPage() {
   return (
     <>
       <PageIntro
-        eyebrow="A LITTLE HELP GOES A LONG WAY"
-        title="Let’s find your answer."
-        text="Get comfortable with the basics, explore the demo, and find a clearer way forward."
+        eyebrow="HELP CENTRE"
+        title="How can we help?"
+        text="Search for answers about your workspace, sales and payments."
       >
         <SearchField
           value={query}
@@ -897,11 +856,11 @@ export function HelpPage() {
         <div className="section-heading">
           <h2>
             <T>
-              {query ? `Answers for “${query}”` : "A few things worth knowing."}
+              {query ? `Answers for “${query}”` : "Common questions"}
             </T>
           </h2>
           <p>
-            <T>{filtered.length}</T> <T>useful answers</T>
+            <T>{filtered.length}</T> <T>answers</T>
           </p>
         </div>
 
@@ -916,7 +875,7 @@ export function HelpPage() {
               </h3>
               <p>
                 <T>
-                  Try “demo”, “stock” or “payments”, or explore the workspace.
+                  Try “stock”, “payments” or “account”.
                 </T>
               </p>
               <Button variant="secondary" onClick={() => setQuery("")}>
@@ -946,7 +905,7 @@ export function ResourcesPage() {
     <>
       <PageIntro
         eyebrow="THE BUSINESS NOTEBOOK"
-        title="Good ideas for your everyday business."
+        title="Guides for shop owners"
         text="Practical thoughts on stock, sales, money and the small decisions that make a difference."
       />
       <section className="container articles-grid">
@@ -958,9 +917,6 @@ export function ResourcesPage() {
               key={a.slug}
             >
               <div className={`article-art bg-${a.color}`}>
-                <span className="article-number">
-                  <T>0</T> <T>{i + 1}</T>
-                </span>
                 <IconBox
                   icon={i === 0 ? BarChart3 : i === 1 ? Package : Users}
                 />
@@ -1033,12 +989,11 @@ export function ArticlePage({ slug }: { slug: string }) {
           <Sparkles size={23} />
           <div>
             <h3>
-              <T>A little practice goes a long way.</T>
+              <T>Apply this in your shop</T>
             </h3>
             <p>
               <T>
-                Explore these ideas with sample products and customer balances
-                in the BiasharaOS demo.
+                Open your workspace to review your products and customer balances.
               </T>
             </p>
             <Button href="/dashboard" size="small" arrow>
@@ -1056,8 +1011,8 @@ export function DownloadPage({ androidDownloadUrl }: { androidDownloadUrl?: stri
   return (
     <>
       <PageIntro
-        eyebrow="YOUR DESK. YOUR POCKET."
-        title="Your business goes where you go."
+        eyebrow="WEB & ANDROID"
+        title="Choose your device"
         text="Use the web workspace on any screen, or explore the matching Android app."
       />
       <section className="container download-grid">
@@ -1157,8 +1112,8 @@ export function LegalPage({ type }: { type: "privacy" | "terms" }) {
       <p className="legal-lead">
         <T>
           {privacy
-            ? "This draft describes how the BiasharaOS workspace handles account, business and verification data."
-            : "These draft terms describe the current BiasharaOS workspace. Production terms are pending review."}
+            ? "BiasharaOS is a service of Phantoms Graphics DD Solutions. This draft explains how we handle account, business and verification data."
+            : "These draft terms cover the BiasharaOS service from Phantoms Graphics DD Solutions. They are pending review."}
         </T>
       </p>
 
@@ -1179,7 +1134,7 @@ export function LegalPage({ type }: { type: "privacy" | "terms" }) {
               ],
               [
                 "Online payments",
-                "When a shop enables online payments, Paystack handles its settlement details and customer checkout. BiasharaOS keeps the settlement bank name, the last four account digits, and the payment references needed to match orders and receipts.",
+                "Buyers pay the merchant directly by M-Pesa. We store the merchant’s payment instructions and the references used to match payments to orders and receipts. Paystack processes web subscription payments when enabled. For earlier Paystack shop connections, we may retain the settlement bank name, last four account digits and payment references.",
               ],
               [
                 "Messages and requests",
@@ -1187,11 +1142,15 @@ export function LegalPage({ type }: { type: "privacy" | "terms" }) {
               ],
               [
                 "Using the website",
-                "We use secure services to operate the website, protect accounts and keep business records. Operational logs may be retained to diagnose problems. We do not add advertising trackers.",
+                "Vercel hosts our website and APIs. Supabase provides authentication, database and storage services. Operational logs may be retained to diagnose problems. We do not add advertising trackers.",
               ],
               [
                 "Your controls",
-                "Sign out on shared devices. Clearing browser storage removes local session and display data. Contact support for requests about stored account or business data.",
+                "Sign out on shared devices. Clearing browser storage removes local session and display data. Use the privacy and account deletion form below to request access, correction or deletion. Include your account email and business name. Never include passwords, identity documents or payment details. A request needs identity checks before any records can be deleted.",
+              ],
+              [
+                "Support, security and sponsored access",
+                "We use device sessions to secure accounts. Authorised staff can review support messages, verification status, sponsorships and account activity. Sponsors receive aggregate reports. Confirm deletion in Account centre. We check ownership and may retain records required for tax, fraud prevention or disputes. Sync pending expenses before clearing device storage.",
               ],
               [
                 "Before launch",
@@ -1200,16 +1159,20 @@ export function LegalPage({ type }: { type: "privacy" | "terms" }) {
             ]
           : [
               [
+                "Sponsored access",
+                "Founding Merchant codes are subject to availability and expiry. Check your invitation for eligibility and duration. We review referrals for abuse. Free access expires without an automatic charge.",
+              ],
+              [
                 "Your workspace",
-                "Use your own account and keep accurate business records. The business owner must complete identity verification to publish a shop and accept customer orders.",
+                "Use your own account and keep accurate business records. The owner must complete applicable identity and business checks to publish a shop and accept customer orders.",
               ],
               [
                 "Payments and purchasing",
-                "Participating shops can accept card or M-Pesa payments for delivered orders through Paystack. BiasharaOS records online payments after provider confirmation. Cash payments are recorded by the merchant. Supplier purchase orders are internal records.",
+                "Online payment options depend on the merchant’s verification and provider setup. BiasharaOS records online payments after provider confirmation. Cash payments are recorded by the merchant. Supplier purchase orders are internal records.",
               ],
               [
                 "Plans and availability",
-                "Plans and pricing are proposed for launch. Subscriptions, lending and external AI services remain unavailable.",
+                "New businesses receive 30 days of Growth. Starter limits apply after the trial or paid term ends. Existing records stay available. Saving a plan preference is free. Where checkout is enabled, the owner can pay for one month at a time. Borrowing applications are closed.",
               ],
               [
                 "Verification and sensitive information",
@@ -1236,8 +1199,9 @@ export function LegalPage({ type }: { type: "privacy" | "terms" }) {
         ))}
       </T>
 
-      <Link href="/contact" className="text-link">
-        <T>Explore the contact form</T>
+      {privacy&&<p><Link href="/dashboard/centre" className="text-link">Manage your account or confirm deletion</Link></p>}
+      <Link href={privacy ? "/contact?topic=privacy" : "/contact?topic=billing"} className="text-link">
+        <T>{privacy ? "Privacy and account deletion" : "Plans and billing"}</T>
         <ArrowRight size={16} />
       </Link>
     </article>

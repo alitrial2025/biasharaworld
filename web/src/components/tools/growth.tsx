@@ -1,8 +1,11 @@
 "use client";
+
+import { orderFulfillment, orderStatusLabel } from "@/lib/order-progress";
+import { deliveryInFulfilment } from "@/lib/workspace-activity";
 import { T, LocalInput, LocalButton } from "@/components/locale";
 import Link from "next/link";
 import Image from "next/image";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import {
   ArrowRight,
   CheckCircle2,
@@ -27,6 +30,7 @@ import {
   Tabs,
 } from "@/components/ui";
 import { available, cash, minor, type CustomerOrder } from "@/lib/operations";
+import type { DirectPaymentRecordMethod } from "@/lib/direct-payments";
 
 import { useOperations, OperationError, ToolPanel } from "./common";
 
@@ -37,7 +41,10 @@ export function CompareTool() {
   });
   const [result, setResult] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
-  const offers = (state.suppliers??[]).map((supplier) => {
+  const [orderError, setOrderError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const canManage = ["Owner", "Manager"].includes(store.workspace?.role ?? "");
+  const offers = (state.suppliers ?? []).map((supplier) => {
     const items = state.products
       .filter((p) => quantities[p.id] > 0 && !p.components)
       .map((p) => ({
@@ -49,14 +56,20 @@ export function CompareTool() {
       (s, p) => s + Math.round(p.cost * 100) * p.quantity,
       0,
     );
-    const delivery = Math.round((supplier.deliveryFee??0)*100);
+    const delivery = Math.round((supplier.deliveryFee ?? 0) * 100);
     return { supplier, items, subtotal, delivery, total: subtotal + delivery };
   });
   return (
     <>
       <OperationError message={error} />
-      <p className="quiet-note">Comparisons use your recorded supplier quotes and delivery fees. Product cost is used where no quote has been entered. Confirm prices with the supplier.</p>
-      <Button href="/dashboard/suppliers" variant="secondary">Manage suppliers and quotes</Button>
+      <p className="quiet-note">
+        Comparisons use your recorded supplier quotes and delivery fees. Product
+        cost is used where no quote has been entered. Confirm prices with the
+        supplier.
+      </p>
+      <Button href="/dashboard/suppliers" variant="secondary">
+        Manage suppliers and quotes
+      </Button>
       <div className="tool-two-columns compare-layout">
         <ToolPanel title="The same basket. A clearer comparison.">
           <div className="bundle-picker">
@@ -94,24 +107,15 @@ export function CompareTool() {
           >
             <T>Use current checkout basket</T>
           </Button>
-          <p className="quiet-note">
-            <T>
-              Supplier prices, delivery fees and lead times are illustrative. No
-              supplier is contacted.
-            </T>
-          </p>
         </ToolPanel>
         <div className="comparison-offers">
           <T>
-            {offers.map((offer, i) => (
+            {offers.map((offer) => (
               <ToolPanel
                 key={offer.supplier.id}
                 title={offer.supplier.name}
                 description={offer.supplier.delivery}
               >
-                <Badge tone={i === 1 ? "blue" : "green"}>
-                  <T>Sample quote</T>
-                </Badge>
                 <dl className="offer-totals">
                   <div>
                     <dt>
@@ -175,15 +179,18 @@ export function CompareTool() {
       <Modal
         open={selected !== null}
         onClose={() => {
+          if (submitting) return;
           setSelected(null);
           setResult("");
+          setOrderError("");
         }}
-        title="A useful next step for your shelves."
+        title="Review supplier offer"
       >
         <T>
           {selected &&
             (() => {
-              const offer = offers.find((o) => o.supplier.id === selected)!;
+              const offer = offers.find((o) => o.supplier.id === selected);
+              if (!offer) return <OperationError message="This supplier is no longer available." />;
               return result ? (
                 <div className="success-state">
                   <CheckCircle2 size={36} />
@@ -232,18 +239,30 @@ export function CompareTool() {
                       purchase order. Nothing is sent to a supplier.
                     </T>
                   </p>
-                  <Button
-                    onClick={async () => {
-                      const order = await store.createOrder(
-                        offer.supplier.name,
-                        offer.items,
-                        offer.delivery / 100,
-                      );
-                      setResult(`Demo draft #${order.id} is ready.`);
-                    }}
-                  >
-                    <T>Prepare purchase order</T>
-                  </Button>
+                  <OperationError message={orderError} />
+                  {canManage && (
+                    <Button
+                      disabled={submitting || store.busy || store.hasPending || !offer.items.length || offer.subtotal < offer.supplier.minimum * 100}
+                      onClick={async () => {
+                        setOrderError("");
+                        setSubmitting(true);
+                        try {
+                          const order = await store.createOrder(
+                            offer.supplier.name,
+                            offer.items,
+                            offer.delivery / 100,
+                          );
+                          setResult(`Purchase order #${order.id} saved as a draft.`);
+                        } catch (failure) {
+                          setOrderError(failure instanceof Error ? failure.message : "Could not save the purchase order.");
+                        } finally {
+                          setSubmitting(false);
+                        }
+                      }}
+                    >
+                      <T>{submitting ? "Saving purchase order…" : "Prepare purchase order"}</T>
+                    </Button>
+                  )}
                 </>
               );
             })()}
@@ -252,24 +271,90 @@ export function CompareTool() {
     </>
   );
 }
+function DeliveryPaymentForm({ order, busy, onSave }: {
+  order: CustomerOrder;
+  busy: boolean;
+  onSave: (method: DirectPaymentRecordMethod, reference?: string, received?:number) => Promise<unknown>;
+}) {
+  const [method, setMethod] = useState<DirectPaymentRecordMethod>(order.mpesa?"M-Pesa":"Cash");
+  const [submitting, setSubmitting] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting || busy) return;
+    const value = new FormData(event.currentTarget).get("reference");
+    const reference = method === "Cash" ? undefined : String(value ?? "").trim();
+    setSubmitting(true);
+    try { await onSave(method, reference,order.mpesa?Math.round(Number(new FormData(event.currentTarget).get("received"))*100):undefined); }
+    finally { setSubmitting(false); }
+  }
+  return (
+    <form onSubmit={submit}>
+      <h3><T>Record received payment</T></h3>
+      <p><T>Confirm you received the full order amount of</T> {cash(order.total)} <T>before recording a receipt.</T></p>
+      {order.mpesa?<Field name="received" label="Amount received in your M-Pesa account (KES)" hint="Check your own merchant statement. A buyer screenshot is insufficient." type="number" min="0.01" step="0.01" required/>:<SelectField label="Payment received by" value={method} onChange={value => {
+        if (value === "Cash" || value === "M-Pesa" || value === "Bank transfer") setMethod(value);
+      }}>
+        <option value="Cash">Cash</option>
+        <option value="M-Pesa">M-Pesa</option>
+        <option value="Bank transfer">Bank transfer</option>
+      </SelectField>}
+      {method !== "Cash" && (
+        <Field
+          label="Payment reference"
+          hint="Enter the reference shown in your M-Pesa or bank account."
+          name="reference"
+          autoComplete="off"
+          required
+          minLength={2}
+          maxLength={80}
+          pattern="[A-Za-z0-9][A-Za-z0-9 ._\/\-]{1,79}"
+        />
+      )}
+      <Button type="submit" variant="secondary" disabled={busy || submitting}>
+        <T>{submitting ? "Recording…" : "Confirm payment received"}</T>
+      </Button>
+    </form>
+  );
+}
+
 export function DeliveriesTool() {
   const { op, store, act, error } = useOperations();
-  const [filter, setFilter] = useState("All orders");
+  const canFulfil = ["Owner", "Manager", "Cashier"].includes(
+    store.workspace?.role ?? "",
+  );
+  const [filter, setFilter] = useState("In fulfilment");
   const [selected, setSelected] = useState<number | null>(null);
-  const order = op.deliveries.find((o) => o.id === selected);
+  const branchOrders = op.deliveries.filter(
+    (order) => order.branch === op.activeBranch,
+  );
+  const rows = branchOrders.filter(
+    (order) =>
+      filter === "All orders" ||
+      (filter === "In fulfilment"
+        ? deliveryInFulfilment(order.status)
+        : order.status === filter),
+  );
+  const order = branchOrders.find((order) => order.id === selected);
   return (
     <>
       <OperationError message={error} />
       <ToolPanel
-        title="A good order, from start to doorstep."
+        title="Customer orders"
         action={
-          <Button href={`/shop/${store.workspace?.slug||""}`} variant="secondary" icon={ShoppingBag}>
-            <T>Preview customer shop</T>
-          </Button>
+          store.workspace?.role === "Owner" && (
+            <Button
+              href="/dashboard/online-shop"
+              variant="secondary"
+              icon={ShoppingBag}
+            >
+              <T>Shop builder</T>
+            </Button>
+          )
         }
       >
         <Tabs
           items={[
+            "In fulfilment",
             "All orders",
             "New",
             "Confirmed",
@@ -283,57 +368,64 @@ export function DeliveriesTool() {
         />
         <div className="delivery-board">
           <T>
-            {op.deliveries
-              .filter(
-                (o) =>
-                  o.branch === op.activeBranch &&
-                  (filter === "All orders" || o.status === filter),
-              )
-              .map((o) => (
-                <LocalButton key={o.id} onClick={() => setSelected(o.id)}>
-                  <div>
-                    <Badge
-                      tone={
-                        o.status === "Delivered"
-                          ? "green"
-                          : o.status === "Cancelled"
-                            ? "gray"
-                            : "amber"
-                      }
-                    >
-                      <T>{o.status}</T>
-                    </Badge>
-                    <strong>
-                      <T>Order #</T> <T>{o.id}</T>
-                    </strong>
-                  </div>
-                  <h3>
-                    <T>{o.customer}</T>
-                  </h3>
-                  <p>
-                    <T>{o.address}</T>
-                  </p>
-                  <div>
-                    <span>
-                      <T>{o.lines.reduce((s, l) => s + l.quantity, 0)}</T>{" "}
-                      <T>items ·</T>{" "}
-                      <T>{o.paid ? "Recorded as paid" : "Unpaid"}</T>
-                    </span>
-                    <strong>
-                      <T>{cash(o.total)}</T>
-                    </strong>
-                  </div>
-                </LocalButton>
-              ))}
+            {rows.map((o) => (
+              <LocalButton key={o.id} onClick={() => setSelected(o.id)}>
+                <div>
+                  <Badge
+                    tone={
+                      o.status === "Delivered"
+                        ? "green"
+                        : o.status === "Cancelled"
+                          ? "gray"
+                          : "amber"
+                    }
+                  >
+                    <T>
+                      {orderStatusLabel(
+                        o.status,
+                        orderFulfillment(o) === "pickup",
+                      )}
+                    </T>
+                  </Badge>
+                  <strong>
+                    <T>Order #</T> <T>{o.id}</T>
+                  </strong>
+                </div>
+                <h3>
+                  <T>{o.customer}</T>
+                </h3>
+                <p>
+                  <T>{o.address}</T>
+                </p>
+                <div>
+                  <span>
+                    <T>{o.lines.reduce((s, l) => s + l.quantity, 0)}</T>{" "}
+                    <T>items ·</T>{" "}
+                    <T>{o.paid ? "Recorded as paid" : "Unpaid"}</T>
+                  </span>
+                  <strong>
+                    <T>{cash(o.total)}</T>
+                  </strong>
+                </div>
+              </LocalButton>
+            ))}
           </T>
         </div>
 
         <T>
-          {!op.deliveries.some((o) => o.branch === op.activeBranch) && (
+          {rows.length === 0 && (
             <EmptyState
               icon={Truck}
-              title="Your next delivery starts with an order."
-              description="Place a local demo order through your shopfront and follow it here."
+              title={
+                branchOrders.length
+                  ? "No orders match this view"
+                  : "No customer orders for this branch"
+              }
+              description={
+                branchOrders.length
+                  ? "Choose another status to see more orders."
+                  : "Orders placed through your shop appear here when this branch fulfils them."
+              }
             />
           )}
         </T>
@@ -358,7 +450,7 @@ export function DeliveriesTool() {
                   </span>
                 </div>
                 <Badge tone={order.paid ? "green" : "amber"}>
-                  <T>{order.paid ? "Paid locally" : "Unpaid"}</T>
+                  <T>{order.paid ? "Paid" : "Unpaid"}</T>
                 </Badge>
               </div>
               <div className="packing-list">
@@ -367,7 +459,7 @@ export function DeliveriesTool() {
                     <label key={l.productId}>
                       <LocalInput
                         type="checkbox"
-                        disabled={order.status !== "Packing"}
+                        disabled={!canFulfil || order.status !== "Packing"}
                         checked={order.packed.includes(l.productId)}
                         onChange={async () =>
                           await act(
@@ -425,71 +517,71 @@ export function DeliveriesTool() {
               </div>
               <div className="button-row">
                 <T>
-                  {!["Delivered", "Cancelled"].includes(order.status) && (
-                    <Button
-                      onClick={async () =>
-                        await act({
-                          type: "orderStatus",
-                          id: order.id,
-                          status: (
-                            {
-                              New: "Confirmed",
-                              Confirmed: "Packing",
-                              Packing: "Dispatched",
-                              Dispatched: "Delivered",
-                            } as Record<string, CustomerOrder["status"]>
-                          )[order.status],
-                        })
-                      }
-                    >
-                      <T>
-                        {
-                          (
-                            {
-                              New: "Confirm & reserve stock",
-                              Confirmed: "Start packing",
-                              Packing: "Dispatch order",
-                              Dispatched: "Mark delivered",
-                            } as Record<string, string>
-                          )[order.status]
+                  {canFulfil &&
+                    !["Delivered", "Cancelled"].includes(order.status) && (
+                      <Button
+                        onClick={async () =>
+                          await act({
+                            type: "orderStatus",
+                            id: order.id,
+                            status: (
+                              {
+                                New: "Confirmed",
+                                Confirmed: "Packing",
+                                Packing: "Dispatched",
+                                Dispatched: "Delivered",
+                              } as Record<string, CustomerOrder["status"]>
+                            )[order.status],
+                          })
                         }
-                      </T>
-                    </Button>
-                  )}
+                      >
+                        <T>
+                          {
+                            (
+                              {
+                                New: "Confirm & reserve stock",
+                                Confirmed: "Start packing",
+                                Packing:
+                                  orderFulfillment(order) === "pickup"
+                                    ? "Mark ready for pickup"
+                                    : "Dispatch order",
+                                Dispatched:
+                                  orderFulfillment(order) === "pickup"
+                                    ? "Confirm pickup"
+                                    : "Mark delivered",
+                              } as Record<string, string>
+                            )[order.status]
+                          }
+                        </T>
+                      </Button>
+                    )}
                 </T>{" "}
                 <T>
-                  {!order.paid && order.status === "Delivered" && (
-                    <Button
-                      variant="secondary"
-                      onClick={async () => await act({ type: "orderPaid", id: order.id })}
-                    >
-                      <T>Record cash received</T>
-                    </Button>
-                  )}
-                </T>{" "}
-                <T>
-                  {["New", "Confirmed", "Packing"].includes(order.status) && (
-                    <Button
-                      variant="danger"
-                      onClick={async () =>
-                        await act({
-                          type: "orderStatus",
-                          id: order.id,
-                          status: "Cancelled",
-                        })
-                      }
-                    >
-                      <T>Cancel order</T>
-                    </Button>
-                  )}
+                  {canFulfil &&
+                    !order.paid && ["New", "Confirmed", "Packing"].includes(order.status) && (
+                      <Button
+                        variant="danger"
+                        onClick={async () =>
+                          await act({
+                            type: "orderStatus",
+                            id: order.id,
+                            status: "Cancelled",
+                          })
+                        }
+                      >
+                        <T>Cancel order</T>
+                      </Button>
+                    )}
                 </T>
               </div>
-              <p className="quiet-note">
-                <T>
-                  Local fulfilment preview. No driver, customer or payment
-                  service is contacted.
-                </T>
-              </p>
+              {canFulfil && !order.paid && (order.status === "Delivered" || (order.mpesa && order.status!=="Cancelled")) && (
+                <DeliveryPaymentForm
+                  key={order.id}
+                  order={order}
+                  busy={store.busy}
+                  onSave={(method, reference,received) => act({ type: "orderPaid", id: order.id, method, received, ...(reference ? { reference } : {}) })}
+                />
+              )}
             </>
           )}
         </T>
@@ -504,7 +596,7 @@ export function LoyaltyTool() {
     <>
       <OperationError message={error} />
       <div className="tool-two-columns">
-        <ToolPanel title="A little thank-you, every visit.">
+        <ToolPanel title="Customer rewards">
           <SelectField label="Customer" value={customer} onChange={setCustomer}>
             <T>
               {state.customers.map((c) => (
@@ -597,7 +689,7 @@ export function LoyaltyTool() {
             {!op.rewards.some((r) => r.customer === customer) && (
               <EmptyState
                 icon={Gift}
-                title="A little history, still to come."
+                title="No activity yet"
                 description="This customer’s earned, redeemed and adjusted points will appear here."
               />
             )}
@@ -779,8 +871,14 @@ export function OnlineShopTool() {
             </Badge>
           }
         >
-          <p className="quiet-note">The shop is public only while the owner’s identity is verified.</p>
-          {store.workspace?.role === "Owner" && <Link href="/dashboard/verification">Owner identity verification</Link>}
+          <p className="quiet-note">
+            The shop is public only while the owner’s identity is verified.
+          </p>
+          {store.workspace?.role === "Owner" && (
+            <Link href="/dashboard/verification">
+              Owner identity verification
+            </Link>
+          )}
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -801,7 +899,7 @@ export function OnlineShopTool() {
               required
             />
             <Field
-              label="A little about your shop"
+              label="Shop description"
               name="description"
               defaultValue={op.shop.description}
               required
@@ -838,18 +936,21 @@ export function OnlineShopTool() {
                   await act({ type: "shop", published: !op.shop.published })
                 }
               >
-                <T>
-                  {op.shop.published ? "Unpublish shop" : "Publish shop"}
-                </T>
+                <T>{op.shop.published ? "Unpublish shop" : "Publish shop"}</T>
               </Button>
             </div>
           </form>
           <p className="quiet-note">
             <T>
-              Publishing makes your selected products, prices and availability public. Customer orders are saved to your business.
+              Publishing makes your selected products, prices and availability
+              public. Customer orders are saved to your business.
             </T>
           </p>
-          <Button href={`/shop/${store.workspace?.slug||""}`} variant="dark" icon={Globe}>
+          <Button
+            href={`/shop/${store.workspace?.slug || ""}`}
+            variant="dark"
+            icon={Globe}
+          >
             <T>Open your online shop</T>
           </Button>
         </ToolPanel>
@@ -898,9 +999,9 @@ export function PortalTool() {
   const c = state.customers.find((c) => c.id === +customer);
   return (
     <div className="tool-two-columns">
-      <ToolPanel title="A little clarity, from their side.">
+      <ToolPanel title="Customer view">
         <SelectField
-          label="Preview as customer"
+          label="Customer record"
           value={customer}
           onChange={setCustomer}
         >
@@ -925,11 +1026,14 @@ export function PortalTool() {
                   Orders, invoices, balance and rewards in a familiar place.
                 </T>
               </p>
-              <Button href={`/portal/${store.workspace?.slug||""}`} icon={Globe}>
-                <T>Open customer preview</T>
+              <Button
+                href={`/portal/${store.workspace?.slug || ""}`}
+                icon={Globe}
+              >
+                <T>Open customer portal</T>
               </Button>
               <Badge tone="amber">
-                <T>Sample access · no authentication</T>
+                <T>Confirmed email required</T>
               </Badge>
             </div>
           )}
@@ -937,8 +1041,8 @@ export function PortalTool() {
 
         <p className="quiet-note">
           <T>
-            This is a merchant preview of sample customer data. Secure portal
-            access is available after signing in with a confirmed email.
+            Customers sign in with their confirmed email to view their own
+            orders and invoices.
           </T>
         </p>
       </ToolPanel>
@@ -1087,7 +1191,9 @@ export function SyncTool() {
                       <Button
                         size="small"
                         variant="secondary"
-                        onClick={async () => await act({ type: "retrySync", id: e.id })}
+                        onClick={async () =>
+                          await act({ type: "retrySync", id: e.id })
+                        }
                       >
                         <T>Review / retry</T>
                       </Button>
@@ -1119,7 +1225,10 @@ export function PreferencesTool() {
             label="Language / Lugha"
             value={op.preferences.language}
             onChange={async (language) =>
-              await act({ type: "preferences", language: language as "en" | "sw" })
+              await act({
+                type: "preferences",
+                language: language as "en" | "sw",
+              })
             }
           >
             <option value="en">
@@ -1610,7 +1719,10 @@ export function CustomerPortal({ id }: { id: number }) {
                     <T>{op.shop.name}</T> <T>.</T>
                   </p>
                 </div>
-                <Button href={`/shop/${store.workspace?.slug||""}`} icon={ShoppingBag}>
+                <Button
+                  href={`/shop/${store.workspace?.slug || ""}`}
+                  icon={ShoppingBag}
+                >
                   <T>Visit the demo shop</T>
                 </Button>
               </section>
@@ -1706,9 +1818,11 @@ export function CustomerPortal({ id }: { id: number }) {
                           <EmptyState
                             icon={ShoppingBag}
                             title="Your next order is waiting to happen."
-                            description="Explore the demo shop and place a local sample order using this customer’s name."
+                            description="Customers can place orders from the published shop."
                           >
-                            <Button href={`/shop/${store.workspace?.slug||""}`}>
+                            <Button
+                              href={`/shop/${store.workspace?.slug || ""}`}
+                            >
                               <T>Explore the shop</T>
                             </Button>
                           </EmptyState>

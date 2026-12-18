@@ -1,6 +1,6 @@
 # BiasharaOS · Android + web
 
-BiasharaOS is a business workspace for Kenyan merchants, with a native Android app and a web application. Built in **Kotlin with Jetpack Compose and Material 3**. The UI follows the supplied BiasharaOS reference: photographic shop headers and onboarding, clean white surfaces, pastel metric cards, familiar product imagery, green M-Pesa actions, compact lists and a flat bottom navigation bar.
+BiasharaOS is a business workspace for Kenyan merchants, with a native Android app and a web application. Built in **Kotlin with Jetpack Compose and Material 3**. The UI follows the supplied BiasharaOS reference: photographic shop headers and onboarding, clean white surfaces, pastel metric cards, familiar product imagery, green M-Pesa actions, compact lists and a floating Android navigation bar.
 
 
 ## Next.js website
@@ -26,6 +26,8 @@ Open **More → Explore all 20 business tools** on Android or **Business tools �
 
 ## Android app
 
+In a business workspace, tap the lightning button for **Quick actions** or hold it to open the first action. Shortcuts follow the industry and staff role. An unfinished sale appears first for users who can sell. Shop workspaces include **Shops**, and website owners have **Website**. In the sample shop, tap **+** to start or resume a sale, or hold it for the scanner and customer shortcuts.
+
 Open this folder in a current Android Studio, let Gradle sync, then run `app` on an Android 8.0+ emulator or device. For live builds, provide `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `API_URL` as build environment variables or in ignored `backend.properties`. Use HTTPS services and a publishable client key.
 
 Requirements: JDK 17 or 21, Android SDK 35, Build Tools 35.0.0. The checked-in wrapper downloads Gradle 8.11.1. Point `ANDROID_HOME` at your SDK or set `sdk.dir` in an ignored `local.properties`.
@@ -38,6 +40,19 @@ Requirements: JDK 17 or 21, Android SDK 35, Build Tools 35.0.0. The checked-in w
 ```
 
 The APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
+
+### Android against the local web preview
+
+With the local Supabase stack running on port 54321 and the web server using that stack on port 3000, run the following from the repository root on the development host. Use a disposable test account. The optional build installs as **BiasharaOS Local** with separate storage. Only this build permits HTTP to the device loopback address. The standard debug and release clients use HTTPS.
+
+```sh
+bash tools/android-local.sh
+adb reverse tcp:3000 tcp:3000
+adb reverse tcp:54321 tcp:54321
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Keep both services running on the computer connected to the device. Repeat the port forwarding after reconnecting it. The build script uses the public client key from the local Supabase CLI. It leaves `backend.properties` untouched.
 
 ## Cloud environment
 

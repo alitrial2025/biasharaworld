@@ -4,73 +4,172 @@ import { T, LocalButton, LocalInput } from "@/components/locale";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
-  ArrowRight,
-  Check,
   CheckCircle2,
   Eye,
   EyeOff,
-  Package,
   ShieldCheck,
   Sparkles,
+  Globe,
   Store,
-  Users,
-  Wallet,
+  WalletCards,
 } from "lucide-react";
 import {
   Brand,
   Button,
   Field,
   IconBox,
-  Modal,
   SelectField,
   useToast,
 } from "@/components/ui";
 import { useDemo } from "@/lib/store";
+import { customerReturn } from "@/lib/storefront";
+import "./onboarding.css";
+import { industries } from "@/lib/industries";
+import {
+  planDestination,
+  subscriptionPlanId,
+  subscriptionPlan,
+} from "@/lib/subscription-plans";
 import { supabase } from "@/lib/supabase";
 
 export function AuthPage({
   mode,
-  plan = "Starter",
+  plan,
+  next,
+  industry,
 }: {
   mode: "login" | "signup" | "forgot";
   plan?: string;
+  industry?: string;
+  next?: string;
 }) {
   const [show, setShow] = useState(false);
   const [success, setSuccess] = useState(false);
-  const [social, setSocial] = useState(false);
   const router = useRouter();
   const { store } = useDemo();
   const toast = useToast();
-  const [error,setError]=useState("");
-  const [busy,setBusy]=useState(false);
-  const [notice,setNotice]=useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
+  const [notice, setNotice] = useState("");
+  const [confirmEmail, setConfirmEmail] = useState("");
+  async function resend() {
+    if (submitting.current || !confirmEmail) return;
+    submitting.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const { error } = await supabase().auth.resend({
+        type: "signup",
+        email: confirmEmail,
+        options: {
+          emailRedirectTo: location.origin + "/auth/callback" + nextQuery,
+        },
+      });
+      if (error) throw error;
+      setNotice(
+        "If your account needs confirmation, a new link is on its way.",
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Please try again.");
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  }
+  const destination = customerReturn(next);
+  const isCustomer = Boolean(
+    destination && !destination.startsWith("/dashboard/"),
+  );
+  const preferred = destination ? undefined : subscriptionPlanId(plan);
+  const chosen = destination
+    ? undefined
+    : industries.find((i) => i.id === industry);
+  const params = new URLSearchParams();
+  if (destination) params.set("next", destination);
+  if (preferred) params.set("plan", preferred);
+  if (chosen) params.set("industry", chosen.id);
+  const nextQuery = params.size ? "?" + params.toString() : "";
+  function afterLogin() {
+    if(store.gate===423)return "/dashboard/centre";
+    if (destination) return destination;
+    return store.workspace
+      ? planDestination(true, preferred)
+      : "/onboarding" + nextQuery;
+  }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data=new FormData(event.currentTarget);
-    const email=String(data.get('email')||'').trim();
-    setError("");setNotice("");setBusy(true);
+    if (submitting.current) return;
+    const data = new FormData(event.currentTarget);
+    const email = String(data.get("email") || "").trim();
+    submitting.current = true;
+    setError("");
+    setNotice("");
+    setBusy(true);
     try {
-      const client=supabase();
-      if(mode==='forgot') {
-        const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:location.origin+'/auth/callback?intent=recovery'});
-        if(error)throw error;setSuccess(true);return;
+      const client = supabase();
+      if (mode === "forgot") {
+        const callback = new URL("/auth/callback", location.origin);
+        callback.searchParams.set("intent", "recovery");
+        if (destination) callback.searchParams.set("next", destination);
+        const { error } = await client.auth.resetPasswordForEmail(email, {
+          redirectTo: callback.href,
+        });
+        if (error) throw error;
+        setSuccess(true);
+        return;
       }
-      const password=String(data.get('password')||'');
-      if(mode==='signup') {
-        const {data:result,error}=await client.auth.signUp({email,password,options:{emailRedirectTo:location.origin+'/auth/callback',data:{name:String(data.get('name')||'').trim(),business:String(data.get('business')||'').trim()}}});
-        if(error)throw error;
-        if(!result.session){setNotice('Check your email to confirm your account, then sign in. If you already have an account, use Log in.');return;}
-        store.session(result.user?.id||'');await store.hydrate();router.push('/onboarding');
+      const password = String(data.get("password") || "");
+      if (mode === "signup") {
+        const name = String(data.get("name") || "").trim();
+        const business = String(data.get("business") || "").trim();
+        if (!name || (!isCustomer && !business))
+          throw new Error("Enter a name in each required field.");
+        const { data: result, error } = await client.auth.signUp({
+          email,
+          password,
+          options: {
+            emailRedirectTo: location.origin + "/auth/callback" + nextQuery,
+            data: {
+              name,
+              business,
+              preferredPlan: preferred,
+              industry: chosen?.id,
+            },
+          },
+        });
+        if (error) throw error;
+        if (!result.session) {
+          setConfirmEmail(email);
+          return;
+        }
+        store.session(result.user?.id || "");
+        await store.hydrate();
+        router.push(afterLogin());
       } else {
-        const {data:result,error}=await client.auth.signInWithPassword({email,password});
-        if(error)throw error;store.session(result.user.id);await store.hydrate();
-        toast('Welcome back.');router.push(store.workspace?'/dashboard':'/onboarding');
+        const { data: result, error } = await client.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (error?.code === "email_not_confirmed") {
+          setConfirmEmail(email);
+          return;
+        }
+        if (error) throw error;
+        store.session(result.user.id);
+        await store.hydrate();
+        if (!destination && !preferred) toast("Welcome back");
+        router.push(afterLogin());
       }
-    } catch(e) {setError(e instanceof Error?e.message:'Please try again.');}
-    finally{setBusy(false);}
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Please try again.");
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
   }
 
   return (
@@ -86,27 +185,14 @@ export function AuthPage({
         <div className="auth-scrim" />
         <Brand light />
         <div className="auth-story">
-          <span className="auth-eyebrow">
-            <T>FOR YOUR NEXT BIG THING</T>
-          </span>
           <h2>
-            <T>Small shop.</T>
+            <T>Your business,</T>
             <br />
-            <T>Big possibilities.</T>
+            <em>
+              <T>all together.</T>
+            </em>
           </h2>
-          <p>
-            <T>A little less juggling.</T>
-            <br />
-            <T>A lot more growing.</T>
-          </p>
-          <div className="auth-story-badge">
-            <CheckCircle2 size={17} />
-            <T>Your business. All together.</T>
-          </div>
         </div>
-        <span className="auth-photo-caption">
-          <T>Wanjiku General Shop · Our sample business</T>
-        </span>
       </aside>
       <section className="auth-form-area">
         <div className="auth-mobile-brand">
@@ -117,17 +203,59 @@ export function AuthPage({
           <T>Back to home</T>
         </Link>
         <div className="auth-form-wrap">
-          {error && <p role="alert" className="operation-error">{error}</p>}
-          {notice && <p role="status" className="auth-demo-note">{notice}</p>}
+          {error && (
+            <p role="alert" className="operation-error">
+              {error}
+            </p>
+          )}
+          {notice && (
+            <p role="status" className="auth-demo-note">
+              {notice}
+            </p>
+          )}
           <T>
-            {mode === "forgot" ? (
+            {confirmEmail ? (
+              <>
+                <IconBox icon={CheckCircle2} />
+                <h1>Check your email</h1>
+                <p>
+                  Open the confirmation link sent to{" "}
+                  <strong className="account-email">{confirmEmail}</strong> in
+                  this browser. Already confirmed? Sign in to continue.
+                </p>
+                <div className="button-row">
+                  <Button disabled={busy} onClick={resend}>
+                    Resend confirmation
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setConfirmEmail("");
+                      setNotice("");
+                      setError("");
+                    }}
+                  >
+                    Change email
+                  </Button>
+                </div>
+                <Link
+                  className="text-link"
+                  href={"/login" + nextQuery}
+                  onClick={() => {
+                    setConfirmEmail("");
+                    setNotice("");
+                    setError("");
+                  }}
+                >
+                  Back to sign in
+                </Link>
+              </>
+            ) : mode === "forgot" ? (
               <>
                 <IconBox icon={success ? CheckCircle2 : ShieldCheck} />
                 <h1>
                   <T>
-                    {success
-                      ? "Check your email."
-                      : "Let’s get you back in."}
+                    {success ? "Check your email." : "Let’s get you back in."}
                   </T>
                 </h1>
                 <p>
@@ -140,7 +268,7 @@ export function AuthPage({
 
                 <T>
                   {success ? (
-                    <Button href="/login" arrow>
+                    <Button href={"/login" + nextQuery} arrow>
                       <T>Back to sign in</T>
                     </Button>
                   ) : (
@@ -154,7 +282,9 @@ export function AuthPage({
                         required
                       />
                       <Button type="submit" disabled={busy} arrow>
-                        <T>Send reset link</T>
+                        <T>
+                          {busy ? "Sending reset link…" : "Send reset link"}
+                        </T>
                       </Button>
                     </form>
                   )}
@@ -162,37 +292,36 @@ export function AuthPage({
               </>
             ) : (
               <>
-                <span className="eyebrow">
-                  <T>
-                    {mode === "signup"
-                      ? "A SIMPLE START"
-                      : "YOUR BUSINESS IS WAITING"}
-                  </T>
-                </span>
                 <h1>
                   <T>
-                    {mode === "signup"
-                      ? "Your next chapter\nstarts here."
-                      : "Welcome back."}
+                    {mode === "signup" ? "Create your account" : "Welcome back"}
                   </T>
                 </h1>
                 <p>
                   <T>
                     {mode === "signup"
-                      ? "Make room for a more organised day."
-                      : "A clearer view of your business is one step away."}
+                      ? isCustomer
+                        ? "Use your email to create an account."
+                        : "First, create your login. Next, choose your industry and see your workspace."
+                      : "Log in to BiasharaOS."}
                   </T>
                 </p>
 
                 <T>
-                  {mode === "signup" && plan !== "Starter" && (
+                  {mode === "signup" && chosen && (
+                    <p className="selected-plan">
+                      <Store size={17} />
+                      {chosen.label} · You can change this next.
+                    </p>
+                  )}
+                  {mode === "signup" && preferred && (
                     <div className="selected-plan">
                       <Sparkles size={17} />
                       <span>
-                        <T>Exploring the</T>
+                        <T>Exploring the</T>{" "}
                         <strong>
-                          <T>{plan}</T>
-                        </strong>
+                          <T>{subscriptionPlan(preferred).label}</T>
+                        </strong>{" "}
                         <T>plan</T>
                       </span>
                       <Link href="/pricing">
@@ -202,23 +331,14 @@ export function AuthPage({
                   )}
                 </T>
 
-                <LocalButton
-                  className="google-button"
-                  disabled
-                  title="Google sign-in is not configured yet"
-                  onClick={() => setSocial(true)}
-                >
-                  <span>
-                    <T>G</T>
-                  </span>
-                  <T>Continue with Google</T>
-                </LocalButton>
-                <div className="auth-divider">
-                  <span />
-                  <T>or continue with email</T>
-                  <span />
-                </div>
                 <form onSubmit={submit}>
+                  {mode === "signup" && !isCustomer && (
+                    <div className="account-steps">
+                      <b>01 Account</b>
+                      <span>02 Business</span>
+                      <span>03 Setup</span>
+                    </div>
+                  )}
                   <T>
                     {mode === "signup" && (
                       <div className="form-grid">
@@ -226,16 +346,20 @@ export function AuthPage({
                           label="Your name"
                           name="name"
                           placeholder="Wanjiku Njeri"
+                          maxLength={200}
                           required
                           autoComplete="name"
                         />
-                        <Field
-                          label="Business name"
-                          name="business"
-                          placeholder="Your shop name"
-                          required
-                          autoComplete="organization"
-                        />
+                        {!isCustomer && (
+                          <Field
+                            label="Business name"
+                            name="business"
+                            placeholder="Your business name"
+                            maxLength={200}
+                            required
+                            autoComplete="organization"
+                          />
+                        )}
                       </div>
                     )}
                   </T>
@@ -256,7 +380,7 @@ export function AuthPage({
 
                       <T>
                         {mode === "login" && (
-                          <Link href="/forgot-password">
+                          <Link href={"/forgot-password" + nextQuery}>
                             <T>Forgot password?</T>
                           </Link>
                         )}
@@ -268,7 +392,7 @@ export function AuthPage({
                         className="input"
                         name="password"
                         type={show ? "text" : "password"}
-                        minLength={8}
+                        minLength={mode === "signup" ? 8 : undefined}
                         required
                         placeholder={
                           mode === "signup"
@@ -297,11 +421,11 @@ export function AuthPage({
                         <LocalInput type="checkbox" required />
 
                         <span>
-                          <T>I agree to the</T>
+                          <T>I agree to the</T>{" "}
                           <Link href="/terms" target="_blank">
                             <T>preview terms</T>
-                          </Link>
-                          <T>and</T>
+                          </Link>{" "}
+                          <T>and</T>{" "}
                           <Link href="/privacy" target="_blank">
                             <T>privacy policy</T>
                           </Link>
@@ -314,8 +438,14 @@ export function AuthPage({
                   <Button type="submit" disabled={busy} arrow>
                     <T>
                       {mode === "signup"
-                        ? "Create workspace"
-                        : "Continue to workspace"}
+                        ? isCustomer
+                          ? "Create customer account"
+                          : "Create workspace"
+                        : isCustomer
+                          ? destination.startsWith("/portal/")
+                            ? "Return to portal"
+                            : "Return to shop"
+                          : "Continue to workspace"}
                     </T>
                   </Button>
                 </form>
@@ -326,7 +456,11 @@ export function AuthPage({
                       : "New around here?"}
                   </T>{" "}
                   <T> </T>
-                  <Link href={mode === "signup" ? "/login" : "/signup"}>
+                  <Link
+                    href={
+                      (mode === "signup" ? "/login" : "/signup") + nextQuery
+                    }
+                  >
                     <T>{mode === "signup" ? "Log in" : "Get started"}</T>
                   </Link>
                 </p>
@@ -334,14 +468,17 @@ export function AuthPage({
             )}
           </T>
 
-          <div className="auth-demo-note">
-            <ShieldCheck size={15} />
-            <p>
-              <T>
-                Keep your business private. Confirm your email to get started.
-              </T>
-            </p>
-          </div>
+          {mode === "signup" && !isCustomer && !confirmEmail && (
+            <div className="auth-demo-note">
+              <ShieldCheck size={15} />
+              <p>
+                <T>
+                  You can explore your workspace before verifying your identity
+                  or setting up payments.
+                </T>
+              </p>
+            </div>
+          )}
         </div>
         <div className="auth-bottom">
           <span>
@@ -352,256 +489,387 @@ export function AuthPage({
           </Link>
         </div>
       </section>
-      <Modal
-        open={social}
-        onClose={() => setSocial(false)}
-        title="Google sign-in preview"
-        description="Google sign-in is not available yet. Use your email to continue."
-      >
-        <p className="muted">
-          <T>
-            For now, explore the web workspace with sample data. No Google
-            account is accessed.
-          </T>
-        </p>
-        <div className="modal-actions">
-          <Button href="/dashboard" arrow>
-            <T>Explore the demo</T>
-          </Button>
-        </div>
-      </Modal>
     </main>
   );
 }
 
-export function OnboardingPage() {
-  return <OnboardingContent />;
-}
-function OnboardingContent() {
-  const { state, store } = useDemo();
-  const [step, setStep] = useState(0);
-  const [goals, setGoals] = useState(["Sales & payments", "Inventory"]);
-  const router = useRouter();
-  const [error,setError]=useState('');
-  async function submit(e:FormEvent<HTMLFormElement>) {
-    e.preventDefault();const d=new FormData(e.currentTarget);setError('');
+export function PasswordResetPage({ next }: { next?: string }) {
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const destination = customerReturn(next);
+  const nextQuery = destination
+    ? "?next=" + encodeURIComponent(destination)
+    : "";
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const data = new FormData(event.currentTarget);
+    const password = String(data.get("password") ?? "");
+    setBusy(true);
+    setError("");
     try {
-      if(!store.authenticated){router.replace('/login');return;}
-      if(store.workspace) await store.updateProfile({business:String(d.get('business')),type:String(d.get('type')),location:String(d.get('location'))});
-      else {const {data:{user}}=await supabase().auth.getUser();await store.createBusiness({name:user?.user_metadata?.name||user?.email?.split('@')[0]||'Owner',business:String(d.get('business')),type:String(d.get('type')),location:String(d.get('location'))});}
-      setStep(1);
-    }catch(e){setError(e instanceof Error?e.message:'Could not save your business.');}
+      if (password !== data.get("confirm"))
+        throw new Error("Passwords do not match.");
+      const { error } = await supabase().auth.updateUser({ password });
+      if (error) throw error;
+      setDone(true);
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : "Could not update your password. Try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <main id="main-content" className="onboarding-page">
-      <div className="container onboarding-top">
-        <Brand />
-        <Link href="/dashboard">
-          <T>Explore first</T>
-          <ArrowRight size={15} />
-        </Link>
-      </div>
-      <div className="onboarding-layout">
-        <aside>
-          <span className="eyebrow">
-            <T>LET’S MAKE IT YOURS</T>
-          </span>
-          <h2>
-            <T>A good beginning</T>
-            <br />
-            <T>for a growing business.</T>
-          </h2>
-          <ol>
-            <T>
-              {[
-                "Your business",
-                "Your everyday tools",
-                "Ready for your next step",
-              ].map((s, i) => (
-                <li className={i <= step ? "current" : ""} key={s}>
-                  <span>
-                    <T>{i < step ? <Check size={15} /> : i + 1}</T>
-                  </span>
-                  <div>
-                    <strong>
-                      <T>{s}</T>
-                    </strong>
-                    <small>
-                      <T>
-                        {i === 0
-                          ? "A few familiar details"
-                          : i === 1
-                            ? "Choose what matters to you"
-                            : "Open your business workspace"}
-                      </T>
-                    </small>
-                  </div>
-                </li>
-              ))}
-            </T>
-          </ol>
-          <p>
-            <T>Progress, one little step at a time.</T>
-          </p>
-        </aside>
-        <section className="onboarding-card">
-          {error&&<p role="alert" className="operation-error">{error}</p>}
-          <span className="step-count">
-            <T>STEP</T> <T>{step + 1}</T> <T>OF 3</T>
-          </span>
+    <main id="main-content" className="auth-page">
+      <section className="auth-form-area">
+        <div className="auth-form-wrap">
+          <Brand />
+          <h1>{done ? "Password updated" : "Choose a new password"}</h1>
+          {error && (
+            <p role="alert" className="operation-error">
+              {error}
+            </p>
+          )}
+          {done ? (
+            <Button href={destination || "/dashboard"}>
+              {destination ? "Continue" : "Open workspace"}
+            </Button>
+          ) : (
+            <>
+              <form onSubmit={submit}>
+                <Field
+                  label="New password"
+                  name="password"
+                  type="password"
+                  minLength={8}
+                  autoComplete="new-password"
+                  required
+                />
+                <Field
+                  label="Confirm password"
+                  name="confirm"
+                  type="password"
+                  minLength={8}
+                  autoComplete="new-password"
+                  required
+                />
+                <Button type="submit" disabled={busy}>
+                  {busy ? "Saving password…" : "Save password"}
+                </Button>
+              </form>
+              <p>
+                <Link href={"/forgot-password" + nextQuery}>
+                  Request a new reset link
+                </Link>
+              </p>
+            </>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}
 
-          <T>
-            {step === 0 ? (
-              <>
-                <IconBox icon={Store} />
-                <h1>
-                  <T>Tell us about your business.</T>
-                </h1>
-                <p>
-                  <T>A few details to make your workspace feel like home.</T>
-                </p>
-                <form onSubmit={submit} key={state.profile.business}>
-                  <Field
-                    label="Business name"
-                    name="business"
-                    defaultValue={state.profile.business}
-                    required
-                  />
-                  <SelectField
-                    label="Business type"
-                    name="type"
-                    defaultValue={state.profile.type}
-                  >
-                    <option>
-                      <T>Retail shop</T>
-                    </option>
-                    <option>
-                      <T>Mini market</T>
-                    </option>
-                    <option>
-                      <T>Wholesale</T>
-                    </option>
-                    <option>
-                      <T>Service business</T>
-                    </option>
-                  </SelectField>
-                  <Field
-                    label="Location"
-                    name="location"
-                    defaultValue={state.profile.location}
-                    required
-                  />
-                  <div className="onboarding-currency">
-                    <span>
-                      <T>🇰🇪</T>
-                    </span>
-                    <div>
-                      <small>
-                        <T>BUSINESS CURRENCY</T>
-                      </small>
-                      <strong>
-                        <T>KES · Kenyan Shilling</T>
-                      </strong>
-                    </div>
-                    <CheckCircle2 size={18} />
-                  </div>
-                  <Button type="submit" disabled={store.busy} arrow>
-                    <T>Continue</T>
-                  </Button>
-                </form>
-              </>
-            ) : step === 1 ? (
-              <>
-                <IconBox icon={Sparkles} />
-                <h1>
-                  <T>What would make your day easier?</T>
-                </h1>
-                <p>
-                  <T>Choose a few tools to explore first.</T>
-                </p>
-                <div className="goal-options">
-                  <T>
-                    {[
-                      [Wallet, "Sales & payments"],
-                      [Package, "Inventory"],
-                      [Users, "Customers & balances"],
-                      [Sparkles, "Insights & reports"],
-                    ].map(([Icon, label]) => {
-                      const I = Icon as typeof Store;
-                      const text = label as string;
-                      return (
-                        <LocalButton
-                          key={text}
-                          className={goals.includes(text) ? "selected" : ""}
-                          onClick={() =>
-                            setGoals(
-                              goals.includes(text)
-                                ? goals.filter((g) => g !== text)
-                                : [...goals, text],
-                            )
-                          }
-                        >
-                          <I size={21} />
-                          <span>
-                            <T>{text}</T>
-                          </span>
-                          <span className="goal-check">
-                            <T>{goals.includes(text) && <Check size={13} />}</T>
-                          </span>
-                        </LocalButton>
-                      );
-                    })}
-                  </T>
-                </div>
-                <Button onClick={() => setStep(2)} arrow>
-                  <T>Looking good. Continue</T>
-                </Button>
-                <LocalButton className="text-button" onClick={() => setStep(0)}>
-                  <T>Back</T>
-                </LocalButton>
-              </>
-            ) : (
-              <>
-                <span className="ready-icon">
-                  <Check size={31} />
-                </span>
-                <h1>
-                  <T>Your space is ready.</T>
-                </h1>
-                <p>
-                  <T>
-                    We’ve prepared a sample shop so you can explore without
-                    starting from a blank page.
-                  </T>
-                </p>
-                <div className="ready-list">
-                  <T>
-                    {[
-                      "Products and shelves to explore",
-                      "Sample sales and customer balances",
-                      "A clear view of your everyday business",
-                    ].map((t) => (
-                      <span key={t}>
-                        <CheckCircle2 size={17} />
-                        <T>{t}</T>
-                      </span>
-                    ))}
-                  </T>
-                </div>
-                <div className="inline-note">
-                  <T>
-                    This is a demo workspace. Changes stay in this browser and
-                    no payment or supplier order is sent.
-                  </T>
-                </div>
-                <Button onClick={() => router.push("/dashboard")} arrow>
-                  <T>Welcome to your business</T>
-                </Button>
-              </>
-            )}
-          </T>
+export function OnboardingPage({
+  plan,
+  next,
+  industry,
+}: {
+  plan?: string;
+  industry?: string;
+  next?: string;
+}) {
+  const { store } = useDemo();
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [profile, setProfile] = useState({
+    business: "",
+    type: "",
+    location: "",
+  });
+  const [account, setAccount] = useState<{
+    id: string;
+    name: string;
+    plan?: string;
+  }>();
+  const [saving, setSaving] = useState(false);
+  const submitted = useRef(false);
+  const type = industries.find((item) => item.id === profile.type);
+  const requested = customerReturn(next);
+  const destination = requested.startsWith("/dashboard/") ? requested : "";
+  const preferred = subscriptionPlanId(plan);
+  const finish = destination || planDestination(true, preferred);
+  const selectedIndustry = industries.find((i) => i.id === industry)?.id;
+  useEffect(() => {
+    if (!store.ready || submitted.current) return;
+    if (!store.authenticated) {
+      router.replace(
+        "/login" +
+          (destination
+            ? "?next=" + encodeURIComponent(destination)
+            : preferred
+              ? "?plan=" + preferred
+              : selectedIndustry
+                ? "?industry=" + selectedIndustry
+                : ""),
+      );
+      return;
+    }
+    if (store.workspace) {
+      router.replace(finish);
+      return;
+    }
+    let active = true;
+    void supabase()
+      .auth.getSession()
+      .then(({ data }) => {
+        const user = data.session?.user;
+        if (!user || !active) return;
+        const meta = user.user_metadata;
+        let draft: Partial<typeof profile> = {};
+        try {
+          draft =
+            JSON.parse(
+              sessionStorage.getItem("biashara.onboarding." + user.id) || "{}",
+            ) || {};
+        } catch {
+          /* Storage can be disabled. */
+        }
+        const text = (value: unknown) =>
+          typeof value === "string" ? value.slice(0, 200) : "";
+        setProfile({
+          business:
+            typeof draft.business === "string"
+              ? text(draft.business)
+              : text(meta.business),
+          location: text(draft.location),
+          type:
+            industries.find((i) => i.id === draft.type)?.id ||
+            selectedIndustry ||
+            industries.find((i) => i.id === meta.industry)?.id ||
+            "",
+        });
+        setAccount({
+          id: user.id,
+          name: text(meta.name).trim() || user.email?.split("@")[0] || "Owner",
+          plan: meta.preferredPlan,
+        });
+      })
+      .catch(() => {
+        if (active)
+          setError("Could not load your account. Please sign in again.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [
+    store.ready,
+    store.authenticated,
+    store.workspace,
+    router,
+    destination,
+    preferred,
+    finish,
+    selectedIndustry,
+  ]);
+  function edit(changes: Partial<typeof profile>) {
+    const draft = { ...profile, ...changes };
+    setProfile(draft);
+    if (account)
+      try {
+        sessionStorage.setItem(
+          "biashara.onboarding." + account.id,
+          JSON.stringify(draft),
+        );
+      } catch {
+        /* Current tab stays usable. */
+      }
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!account || submitted.current || store.workspace || store.error) return;
+    const business = profile.business.trim(),
+      location = profile.location.trim();
+    if (!business || !location || !type) {
+      setError("Enter your business name, industry and location.");
+      return;
+    }
+    submitted.current = true;
+    setSaving(true);
+    setError("");
+    try {
+      await store.createBusiness({
+        business,
+        location,
+        type: type.id,
+        name: account.name,
+      });
+      try {
+        sessionStorage.removeItem("biashara.onboarding." + account.id);
+      } catch {
+        /* Storage is optional. */
+      }
+      router.replace(
+        destination ||
+          planDestination(true, preferred || subscriptionPlanId(account.plan)),
+      );
+    } catch (e) {
+      setError(
+        store.error
+          ? ""
+          : e instanceof Error
+            ? e.message
+            : "Could not save your business.",
+      );
+      submitted.current = false;
+      setSaving(false);
+    }
+  }
+  return (
+    <main id="main-content" className="business-welcome">
+      <header>
+        <Brand />
+        <Link href="/help">Get help</Link>
+      </header>
+      <div className="welcome-layout">
+        <section className="welcome-form">
+          <div className="account-steps">
+            <span>
+              <CheckCircle2 size={15} /> Account
+            </span>
+            <b>02 Business</b>
+            <span>03 Setup</span>
+          </div>
+          <h1>Tell us about your business.</h1>
+          <p>
+            Choose the work you do most. You can change your industry later in
+            Settings.
+          </p>
+          {error && (
+            <p role="alert" className="operation-error">
+              {error}
+            </p>
+          )}
+          {store.error && !saving && (
+            <p role="alert" className="operation-error">
+              {store.error}{" "}
+              <Button variant="secondary" onClick={() => void store.hydrate()}>
+                Retry
+              </Button>
+            </p>
+          )}
+          {!account ? (
+            <p role="status">Opening your account…</p>
+          ) : (
+            <form onSubmit={submit}>
+              <Field
+                label="Business name"
+                name="business"
+                required
+                maxLength={200}
+                autoComplete="organization"
+                value={profile.business}
+                onChange={(e) => edit({ business: e.target.value })}
+              />
+              <SelectField
+                label="Business type"
+                name="type"
+                value={profile.type}
+                required
+                onChange={(type) => edit({ type })}
+              >
+                <option value="" disabled>
+                  Choose your business type
+                </option>
+                {industries.map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {i.label}
+                  </option>
+                ))}
+              </SelectField>
+              <Field
+                label="Location"
+                name="location"
+                required
+                maxLength={200}
+                placeholder="Town or county"
+                autoComplete="address-level2"
+                value={profile.location}
+                onChange={(e) => edit({ location: e.target.value })}
+              />
+              <Button
+                type="submit"
+                disabled={saving || store.busy || !!store.error}
+                arrow
+              >
+                {saving ? "Creating workspace…" : "Open workspace"}
+              </Button>
+            </form>
+          )}
         </section>
+        <aside className="welcome-preview" aria-live="polite">
+          <span className="welcome-kicker">Your workspace</span>
+          <h2>{profile.business.trim() || "Make it yours"}</h2>
+          <p>
+            {type?.label ||
+              "Select an industry for a personalised setup guide."}
+          </p>
+          <div className="welcome-tasks">
+            <div>
+              <Store />
+              <span>
+                <strong>{type?.firstTask.title || "Your first task"}</strong>
+                <small>
+                  {type?.firstTask.detail ||
+                    "Start with tools that fit your daily work."}
+                </small>
+              </span>
+            </div>
+            <div>
+              <ShieldCheck />
+              <span>
+                <strong>Merchant verification</strong>
+                <small>
+                  Verify your identity before publishing. Registered entities
+                  also need company review.
+                </small>
+              </span>
+            </div>
+            <div>
+              <Globe />
+              <span>
+                <strong>
+                  {type
+                    ? type.siteKind === "website"
+                      ? "Business website"
+                      : "Online shop"
+                    : "Your public page"}
+                </strong>
+                <small>
+                  {type?.siteKind === "website"
+                    ? "Showcase your work and share contact or booking links."
+                    : "Choose your design and publish when you’re ready."}
+                </small>
+              </span>
+            </div>
+            {type?.siteKind === "shop" && (
+              <div>
+                <WalletCards />
+                <span>
+                  <strong>Get paid</strong>
+                  <small>Choose how customers pay for delivered orders.</small>
+                </span>
+              </div>
+            )}
+          </div>
+        </aside>
       </div>
     </main>
   );

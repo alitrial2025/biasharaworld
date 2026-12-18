@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useId,
@@ -38,21 +39,8 @@ export function Brand({
       className={`brand ${light ? "brand-light" : ""}`}
       aria-label="BiasharaOS home"
     >
-      <span className="brand-symbol">
-        <T>b</T>
-        <span />
-      </span>
-
-      <T>
-        {!compact && (
-          <span>
-            <T>Biashara</T>
-            <span className="brand-os">
-              <T>OS</T>
-            </span>
-          </span>
-        )}
-      </T>
+      <span className="brand-mark" aria-hidden="true"><i/><i/><i/></span>
+      {!compact && <span>BiasharaOS</span>}
     </Link>
   );
 }
@@ -175,6 +163,8 @@ export function Field({
 }) {
   const generated = useId();
   const id = props.id ?? generated;
+  const describedBy = [props["aria-describedby"], hint || error ? `${id}-hint` : undefined]
+    .filter(Boolean).join(" ") || undefined;
   return (
     <div className="field">
       <label htmlFor={id}>
@@ -184,8 +174,8 @@ export function Field({
         {...props}
         id={id}
         className={`input ${error ? "input-error" : ""} ${props.className ?? ""}`}
-        aria-invalid={Boolean(error)}
-        aria-describedby={hint || error ? `${id}-hint` : undefined}
+        aria-invalid={error ? true : props["aria-invalid"]}
+        aria-describedby={describedBy}
       />
 
       <T>
@@ -202,6 +192,7 @@ export function SelectField({
   label,
   name,
   required,
+  disabled,
   children,
   defaultValue,
   value,
@@ -210,6 +201,7 @@ export function SelectField({
   label: string;
   name?: string;
   required?: boolean;
+  disabled?: boolean;
   children: ReactNode;
   defaultValue?: string;
   value?: string;
@@ -227,6 +219,7 @@ export function SelectField({
           id={id}
           name={name}
           required={required}
+          disabled={disabled}
           defaultValue={defaultValue}
           value={value}
           onChange={(e) => onChange?.(e.target.value)}
@@ -306,38 +299,42 @@ export function Modal({
   wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const pointerStartedOutside = useRef(false);
   const titleId = useId();
+  const descriptionId = useId();
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
     const dialog = ref.current;
-    dialog?.showModal();
+    pointerStartedOutside.current = false;
+    if (dialog && !dialog.open) dialog.showModal();
     return () => {
       dialog?.close();
-      previous?.focus();
+      if (previous?.isConnected) previous.focus();
     };
   }, [open]);
   if (!open) return null;
+  function isBackdrop(event: { target: EventTarget; currentTarget: HTMLDialogElement; clientX: number; clientY: number }) {
+    if (event.target !== event.currentTarget) return false;
+    const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+    return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
+  }
   return (
     <dialog
       ref={ref}
       className={`modal ${wide ? "modal-wide" : ""}`}
       aria-labelledby={titleId}
+      aria-describedby={description ? descriptionId : undefined}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
       }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          const r = e.currentTarget.getBoundingClientRect();
-          if (
-            e.clientX < r.left ||
-            e.clientX > r.right ||
-            e.clientY < r.top ||
-            e.clientY > r.bottom
-          )
-            onClose();
-        }
+      onPointerDown={(event) => { pointerStartedOutside.current = isBackdrop(event); }}
+      onPointerCancel={() => { pointerStartedOutside.current = false; }}
+      onClick={(event) => {
+        const close = pointerStartedOutside.current && isBackdrop(event);
+        pointerStartedOutside.current = false;
+        if (close) onClose();
       }}
     >
       <div className="modal-heading">
@@ -348,13 +345,14 @@ export function Modal({
 
           <T>
             {description && (
-              <p>
+              <p id={descriptionId}>
                 <T>{description}</T>
               </p>
             )}
           </T>
         </div>
         <LocalButton
+          type="button"
           className="icon-button"
           onClick={onClose}
           aria-label="Close dialog"
@@ -381,37 +379,34 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     },
     [],
   );
-  function notify(message: string, tone = "success") {
+  const dismiss = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    setToast(null);
+  }, []);
+  const notify = useCallback((message: string, tone = "success") => {
     if (timer.current) clearTimeout(timer.current);
     setToast({ message, tone });
-    timer.current = setTimeout(() => setToast(null), 4500);
-  }
+    timer.current = setTimeout(dismiss, 4500);
+  }, [dismiss]);
   return (
     <ToastContext.Provider value={notify}>
-      <T>{children}</T>{" "}
-      <T>
+      <T>{children}</T>
+      <div className={toast ? "toast" : undefined}>
+        {toast && (toast.tone === "success" ? (
+          <CheckCircle2 size={19} aria-hidden="true" />
+        ) : (
+          <Sparkles size={19} aria-hidden="true" />
+        ))}
+        <span aria-live="polite" aria-atomic="true">
+          {toast && <T>{toast.message}</T>}
+        </span>
         {toast && (
-          <div className="toast" role="status">
-            <T>
-              {toast.tone === "success" ? (
-                <CheckCircle2 size={19} />
-              ) : (
-                <Sparkles size={19} />
-              )}
-            </T>
-
-            <span>
-              <T>{toast.message}</T>
-            </span>
-            <LocalButton
-              aria-label="Dismiss notification"
-              onClick={() => setToast(null)}
-            >
-              <X size={16} />
-            </LocalButton>
-          </div>
+          <LocalButton type="button" aria-label="Dismiss notification" onClick={dismiss}>
+            <X size={16} aria-hidden="true" />
+          </LocalButton>
         )}
-      </T>
+      </div>
     </ToastContext.Provider>
   );
 }
@@ -574,7 +569,7 @@ export function SalesChart({
         : [20, 33, 27, 49, 39, 58, 43, 65, 56, 78, 72, 94, 85];
   const id = useId().replaceAll(":", "");
   const points = values
-    .map((v, i) => `${28 + i * 42},${190 - v * 1.65}`)
+    .map((v, i) => `${28 + (i * 504) / Math.max(1, values.length - 1)},${190 - v * 1.65}`)
     .join(" ");
   return (
     <div
@@ -589,8 +584,8 @@ export function SalesChart({
             <stop offset="100%" stopColor="#00815d" stopOpacity="0" />
           </linearGradient>
           <linearGradient id={`bar${id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#20aa80" />
-            <stop offset="100%" stopColor="#c4ebdb" />
+            <stop offset="0%" stopColor="#30a676" />
+            <stop offset="100%" stopColor="#94dab9" />
           </linearGradient>
         </defs>
         <T>
@@ -611,12 +606,12 @@ export function SalesChart({
             values.map((v, i) => (
               <rect
                 key={i}
-                x={23 + i * 41}
+                x={28 + (i * 504) / Math.max(1, values.length - 1) - 11.5}
                 y={190 - v * 1.65}
                 width="23"
                 height={v * 1.65}
                 rx="5"
-                fill={i === 8 ? "#00815d" : `url(#bar${id})`}
+                fill={i === values.length - 1 ? "#087c52" : `url(#bar${id})`}
               />
             ))
           ) : (
@@ -652,8 +647,8 @@ export function SalesChart({
             : period === "Month"
               ? ["1 Oct", "7 Oct", "14 Oct", "21 Oct", "31 Oct"]
               : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-          ).map((t) => (
-            <span key={t}>
+          ).map((t, index) => (
+            <span key={index}>
               <T>{t}</T>
             </span>
           ))}

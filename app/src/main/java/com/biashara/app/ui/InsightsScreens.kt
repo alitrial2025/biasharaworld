@@ -41,7 +41,7 @@ fun ReportsScreen(store: DemoStore, onBack: () -> Unit) {
         PageTitle("Business Reports", onBack = onBack)
         Row(
             Modifier.fillMaxWidth()
-                .background(Color.White, RoundedCornerShape(16.dp))
+                .background(Surface, RoundedCornerShape(16.dp))
                 .padding(15.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -127,7 +127,7 @@ fun ReportsScreen(store: DemoStore, onBack: () -> Unit) {
             SurfaceCard(Modifier.weight(1f)) {
                 IconTile(
                     Icons.AutoMirrored.Outlined.TrendingUp,
-                    background = Color(0xFFF5EEDC),
+                    background = Sand,
                     color = Amber,
                     size = 36,
                 )
@@ -182,20 +182,43 @@ fun ReportsScreen(store: DemoStore, onBack: () -> Unit) {
 }
 
 @Composable
-fun AssistantScreen(store: DemoStore, onBack: () -> Unit) {
+internal fun AssistantScreen(
+    store: DemoStore,
+    onBack: () -> Unit,
+    actions: List<DailyAction> = emptyList(),
+    open: (String, String) -> Unit = { _, _ -> },
+    sector: String = "",
+    role: String = "",
+) {
+    val summary = rememberIndustrySummary(store.backend, sector, role, actions.any { it.queue != null })
+    val limited=store.real && role !in listOf("Owner","Manager")
+    val questions = if(limited)actions.mapNotNull { it.question }.take(4) else if (store.real) (actions.mapNotNull { it.question } + listOf(
+        "What are today’s sales?", "Who owes me money?", "Where is my money going?",
+    )).take(4) else listOf("What should I restock?", "Who owes me money?", "Show profit this week")
+    fun ask(question: String) {
+        val action = actions.firstOrNull { it.question.equals(question, ignoreCase = true) }
+        if(limited && action==null){
+            store.messages.add(ChatMessage(question, true))
+            store.messages.add(ChatMessage("Ask your manager about business totals. Open Account centre for help.",false,"centre"))
+        } else if (action?.queue != null) {
+            val count = summary.count(action.module)
+            val answer = if (count == null) "Current work counts are unavailable. Open the records to check the latest status."
+                else "All branches · ${action.label}: $count"
+            store.messages.add(ChatMessage(question, true))
+            store.messages.add(ChatMessage(answer, false, action.destination, action.module))
+        } else {
+            store.reply(question, action?.metric, action?.label.orEmpty(), action?.destination)
+        }
+    }
     var input by rememberSaveable { mutableStateOf("") }
     var about by remember { mutableStateOf(false) }
     val scroll = rememberLazyListState()
     LaunchedEffect(store.messages.size) {
-        scroll.animateScrollToItem(store.messages.lastIndex.coerceAtLeast(0))
+        if (store.messages.isNotEmpty()) scroll.animateScrollToItem(store.messages.lastIndex)
     }
     Column(
         Modifier.fillMaxSize()
-            .background(
-                androidx.compose.ui.graphics.Brush.verticalGradient(
-                    listOf(Color.White, Color(0xFFF4F6FF))
-                )
-            )
+            .background(Canvas)
             .padding(horizontal = 18.dp)
             .padding(top = 12.dp)
             .imePadding()
@@ -205,25 +228,14 @@ fun AssistantScreen(store: DemoStore, onBack: () -> Unit) {
                 AppIcon(Icons.Outlined.ChevronLeft, "Go back")
             }
             Box(
-                Modifier.size(37.dp)
-                    .background(
-                        androidx.compose.ui.graphics.Brush.sweepGradient(
-                            listOf(
-                                Color(0xFF35D8EE),
-                                Color(0xFF4567F8),
-                                Color(0xFF9146FF),
-                                Color(0xFF35D8EE),
-                            )
-                        ),
-                        CircleShape,
-                    ),
+                Modifier.size(40.dp).background(Forest, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 AppIcon(
                     Icons.Outlined.AutoAwesome,
                     null,
                     Modifier.size(18.dp),
-                    tint = Color.White.copy(alpha = .7f),
+                    tint = Spring,
                 )
             }
             Column(Modifier.weight(1f).padding(start = 11.dp)) {
@@ -254,7 +266,7 @@ fun AssistantScreen(store: DemoStore, onBack: () -> Unit) {
                     Column(
                         Modifier.widthIn(max = if (m.user) 265.dp else 355.dp)
                             .background(
-                                if (m.user) Color(0xFF266CDE) else Surface,
+                                if (m.user) Forest else Surface,
                                 RoundedCornerShape(
                                     topStart = 16.dp,
                                     topEnd = 16.dp,
@@ -270,12 +282,22 @@ fun AssistantScreen(store: DemoStore, onBack: () -> Unit) {
                             lineHeight = 20.sp,
                             color = if (m.user) Color.White else Ink,
                         )
-                        if (index == 1 && !m.user) {
+                        m.tool?.let { tool ->
+                            val label = when (tool) {
+                                "inventory" -> "Inventory"
+                                "customers" -> "Customers"
+                                "expenses" -> "Expenses"
+                                "reports" -> "Reports"
+                                else -> actions.firstOrNull { it.destination == tool && it.module == m.module }?.label ?: tool
+                            }
+                            TextButton(onClick = { open(tool, m.module) }) { AppText(label) }
+                        }
+                        if (!store.real && index == 1 && !m.user) {
                             Spacer(Modifier.height(15.dp))
                             listOf(
                                     Triple("Total sales", "KES 12,450", Mint),
-                                    Triple("Profit", "KES 3,890", Color(0xFFECF5FF)),
-                                    Triple("Expenses", "KES 2,300", Color(0xFFFFF3DF)),
+                                    Triple("Profit", "KES 3,890", Mint),
+                                    Triple("Expenses", "KES 2,300", Sand),
                                 )
                                 .forEachIndexed { i, (label, value, bg) ->
                                     Row(
@@ -339,12 +361,11 @@ fun AssistantScreen(store: DemoStore, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(7.dp),
             modifier = Modifier.padding(bottom = 13.dp),
         ) {
-            listOf("What should I restock?", "Who owes me money?", "Show profit this week")
-                .forEach { q ->
+            questions.forEach { q ->
                     Row(
                         Modifier.fillMaxWidth()
-                            .background(Color(0xFFEAECFB), RoundedCornerShape(20.dp))
-                            .clickable { store.reply(q) }
+                            .background(Mint, RoundedCornerShape(20.dp))
+                            .clickable(enabled = summary.counts != null || summary.failed || actions.none { it.queue != null && it.question == q }) { ask(q) }
                             .padding(horizontal = 13.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -367,7 +388,7 @@ fun AssistantScreen(store: DemoStore, onBack: () -> Unit) {
             Modifier.fillMaxWidth()
                 .padding(bottom = 14.dp)
                 .navigationBarsPadding()
-                .background(Color.White, RoundedCornerShape(22.dp))
+                .background(Surface, RoundedCornerShape(22.dp))
                 .border(1.dp, Line, RoundedCornerShape(22.dp))
                 .padding(6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -380,12 +401,12 @@ fun AssistantScreen(store: DemoStore, onBack: () -> Unit) {
                 decorationBox = { inner ->
                     Box {
                         if (input.isEmpty())
-                            AppText("Ask anything…", fontSize = 12.sp, color = Muted)
+                            AppText(if (store.real) "Ask about recorded activity…" else "Ask anything…", fontSize = 12.sp, color = Muted)
                         inner()
                     }
                 },
             )
-            AppIcon(
+            if (!store.real) AppIcon(
                 Icons.Outlined.MicNone,
                 null,
                 Modifier.padding(end = 10.dp).size(17.dp),
@@ -395,7 +416,7 @@ fun AssistantScreen(store: DemoStore, onBack: () -> Unit) {
                 Modifier.size(34.dp).background(Forest, CircleShape).clickable(
                     enabled = input.isNotBlank()
                 ) {
-                    store.reply(input.trim())
+                    ask(input.trim())
                     input = ""
                 },
                 contentAlignment = Alignment.Center,
@@ -412,86 +433,13 @@ fun AssistantScreen(store: DemoStore, onBack: () -> Unit) {
     if (about)
         AlertDialog(
             onDismissRequest = { about = false },
-            title = { AppText("BiasharaAI preview") },
+            title = { AppText(if (store.real) "About BiasharaAI" else "BiasharaAI preview") },
             text = {
                 AppText(
-                    "This UI preview uses local sample responses based on your demo stock and customer balances. Live AI will be connected in the next phase."
+                    if (store.real) "Summaries use rules and the records loaded in your workspace."
+                    else "This preview uses sample responses based on demo stock and customer balances."
                 )
             },
             confirmButton = { TextButton(onClick = { about = false }) { AppText("Done") } },
-        )
-}
-
-@Composable
-fun FinanceScreen(onBack: () -> Unit) {
-    var interest by remember { mutableStateOf(false) }
-    Page {
-        PageTitle("Business Financing", onBack = onBack)
-        androidx.compose.foundation.Image(
-            painter =
-                androidx.compose.ui.res.painterResource(com.biashara.app.R.drawable.finance_growth),
-            contentDescription = "A green plant growing from gold coins",
-            modifier = Modifier.fillMaxWidth().height(210.dp),
-        )
-        AppText(
-            "Get funding to grow\nyour business",
-            style = MaterialTheme.typography.headlineMedium,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        )
-        AppText(
-            "Based on your actual sales and\ntrading history.",
-            fontSize = 13.sp,
-            lineHeight = 20.sp,
-            color = Muted,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        )
-        Spacer(Modifier.height(12.dp))
-        listOf(
-                "Quick application",
-                "Competitive rates",
-                "No collateral (for eligible businesses)",
-                "Grow your stock and profits",
-            )
-            .forEach { label ->
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AppIcon(
-                        Icons.Outlined.CheckCircleOutline,
-                        null,
-                        Modifier.size(18.dp),
-                        tint = Green,
-                    )
-                    AppText(label, fontSize = 12.sp, modifier = Modifier.padding(start = 13.dp))
-                }
-            }
-        Spacer(Modifier.height(14.dp))
-        PrimaryButton("Check My Eligibility  →", { interest = true })
-        TextButton(
-            onClick = { interest = true },
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        ) {
-            AppText("Learn More", fontSize = 12.sp, color = Green)
-        }
-        AppText(
-            "Financing preview · no applications or credit checks.",
-            fontSize = 10.sp,
-            color = Muted,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        )
-    }
-    if (interest)
-        AlertDialog(
-            onDismissRequest = { interest = false },
-            title = { AppText("Financing preview") },
-            text = {
-                AppText(
-                    "Eligibility, lending partners, rates and applications will be connected in the next phase. No application has been submitted and no credit check will be made."
-                )
-            },
-            confirmButton = { TextButton(onClick = { interest = false }) { AppText("Got it") } },
         )
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { execute, recordedMethods, type Action } from '../operations';
+import { barcode, validBarcode, execute, recordedMethods, type Action } from '../operations';
+import { directPaymentRecordMethods, directPaymentReference } from '../direct-payments';
 import { today, type DemoState } from '../data';
 import type { ProviderPaymentMethod } from '../payment-methods';
 import { businessImport, type ImportKind } from '../business-import';
@@ -23,7 +24,7 @@ const shape:Record<string,z.ZodRawShape>={
  cancelInvoice:{id:documentId,reason:text,confirmedRefund:z.boolean()},
  ...bookingCommands,
  inviteMember:{member},updateMember:{id,role:z.enum(['Manager','Cashier','Viewer'])},removeMember:{id},
- branch:{id:text},addBranch:{name:text,location:note},cart:{id,quantity:qty},basket:{customer:text.optional(),discount:int.optional(),discountKind:z.enum(['percent','fixed']).optional(),promotion:z.string().max(30).optional(),redeem:int.optional()},clearCart:{},hold:{name:text},resume:{id},discard:{id},checkout:{payments:z.array(payment).min(1).max(5),documentId:documentId.optional()},promotion:{name:text,percent:z.number().int().min(1).max(100),ends:date,productId:id.nullable()},return:{id,productId:id,quantity:qty.positive(),restock:z.boolean(),reason:text},document:{kind:z.enum(['Quotation','Invoice']),due:date},convertDocument:{id:documentId},issueDocument:{id:documentId},payDocument:{id:documentId},openRegister:{amount:int},cashEntry:{amount:z.number().int().min(-1e9).max(1e9),label:text},closeRegister:{amount:int},startCount:{name:text},count:{id,productId:id,quantity:qty},finaliseCount:{id,reason:note.optional()},refreshCount:{id,reason:note.optional()},batch:{productId:id,quantity:qty.positive(),expires:date,code:text},writeOff:{id,reason:text},variant:{parentId:id,name:text,size:note,sku:text,price:int.positive(),stock:qty},bundle:{name:text,price:int.positive(),components:z.array(z.object({productId:id,quantity:qty.positive()}).strict()).min(1).max(50)},barcode:{id,code:z.string().regex(/^\d{13}$/)},transfer:{productId:id,quantity:qty.positive(),to:text},dispatchTransfer:{id},receiveTransfer:{id},cancelTransfer:{id},shop:{name:text.optional(),description:note.optional(),published:z.boolean().optional(),branch:text.optional(),hidden:z.array(id).max(10000).optional(),fee:int.optional()},placeOrder:{customer:text,cart:z.record(z.string().regex(/^\d+$/),qty),address:text},orderStatus:{id,status:z.enum(['New','Confirmed','Packing','Dispatched','Delivered','Cancelled'])},pack:{id,productId:id},orderPaid:{id},rewardRate:{amount:int.positive()},preferences:{language:z.enum(['en','sw']).optional(),theme:z.enum(['light','dark','system']).optional(),textSize:z.union([z.literal(100),z.literal(115),z.literal(130)]).optional()},
+ branch:{id:text},addBranch:{name:text,location:note},cart:{id,quantity:qty},basket:{customer:text.optional(),discount:int.optional(),discountKind:z.enum(['percent','fixed']).optional(),promotion:z.string().max(30).optional(),redeem:int.optional()},clearCart:{},hold:{name:text},resume:{id},discard:{id},checkout:{payments:z.array(payment).min(1).max(5),documentId:documentId.optional()},promotion:{name:text,percent:z.number().int().min(1).max(100),ends:date,productId:id.nullable()},return:{id,productId:id,quantity:qty.positive(),restock:z.boolean(),reason:text},document:{kind:z.enum(['Quotation','Invoice']),due:date},convertDocument:{id:documentId},issueDocument:{id:documentId},payDocument:{id:documentId},openRegister:{amount:int},cashEntry:{amount:z.number().int().min(-1e9).max(1e9),label:text},closeRegister:{amount:int},startCount:{name:text},count:{id,productId:id,quantity:qty},finaliseCount:{id,reason:note.optional()},refreshCount:{id,reason:note.optional()},batch:{productId:id,quantity:qty.positive(),expires:date,code:text},writeOff:{id,reason:text},variant:{parentId:id,name:text,size:note,sku:text,price:int.positive(),stock:qty},bundle:{name:text,price:int.positive(),components:z.array(z.object({productId:id,quantity:qty.positive()}).strict()).min(1).max(50)},barcode:{id,code:z.string().regex(/^\d{13}$/)},transfer:{productId:id,quantity:qty.positive(),to:text},dispatchTransfer:{id},receiveTransfer:{id},cancelTransfer:{id},shop:{name:text.optional(),description:note.optional(),published:z.boolean().optional(),branch:text.optional(),hidden:z.array(id).max(10000).optional(),fee:int.optional()},placeOrder:{customer:text,cart:z.record(z.string().regex(/^\d+$/),qty),address:z.string().trim().min(1).max(800),fulfillment:z.enum(['pickup','delivery']).optional()},orderStatus:{id,status:z.enum(['New','Confirmed','Packing','Dispatched','Delivered','Cancelled'])},pack:{id,productId:id},orderPaid:{id,received:int.positive().optional(),method:z.enum(directPaymentRecordMethods).optional(),reference:z.string().trim().regex(directPaymentReference).optional()},rewardRate:{amount:int.positive()},preferences:{language:z.enum(['en','sw']).optional(),theme:z.enum(['light','dark','system']).optional(),textSize:z.union([z.literal(100),z.literal(115),z.literal(130)]).optional()},
  updateProfile:{profile:z.object({name:text.optional(),business:text.optional(),email:z.email().optional(),phone:note.optional(),location:note.optional(),type:text.optional()}).strict()},setTarget:{target:amount.positive()},addProduct:{product},updateProduct:{id,changes:product.partial()},addCustomer:{customer},payBalance:{id,amount:amount.positive()},addExpense:{expense:z.object({name:text,category:text,amount:amount.positive(),date,method:text}).strict()},removeExpense:{id},toggleNotification:{name:text},createOrder:{supplier:text,items:z.array(z.object({productId:id,quantity:qty.positive(),cost:amount}).strict()).min(1).max(500),deliveryFee:amount},receiveOrder:{id}
 };
 export function parseCommand(input:unknown):Record<string,unknown> & {type:string} {
@@ -33,6 +34,17 @@ export function parseCommand(input:unknown):Record<string,unknown> & {type:strin
 }
 const personal=new Set(['branch','cart','basket','clearCart','hold','resume','discard','preferences']);
 const cashier=new Set([...personal,'checkout','document','convertDocument','issueDocument','payDocument','invoicePayment','openRegister','cashEntry','closeRegister','addCustomer','payBalance','placeOrder','pack','orderStatus','orderPaid']);
+function validateProductCodes(state: DemoState, id: number, sku: string, code: string) {
+ if (!validBarcode(code)) throw new Error('Enter a valid EAN-13 barcode.');
+ for (const product of state.products) {
+  if (product.id === id) continue;
+  const existing = product.barcode ?? barcode(product.id);
+  if (product.sku.toLowerCase() === sku.toLowerCase()) throw new Error('SKU already exists.');
+  if (existing === code || existing === sku || product.sku === code)
+   throw new Error('This code identifies another product. Use a unique SKU and barcode.');
+ }
+}
+
 export function authorizeCommand(role:string,type:string) {
  if(['inviteMember','updateMember','removeMember'].includes(type)&&role!=='Owner')throw new Error('Only the owner can manage team access.');
  if(role==='Owner'||role==='Manager'||(role==='Cashier'&&cashier.has(type))||(role==='Viewer'&&personal.has(type))) return;
@@ -75,18 +87,21 @@ export function applyCommand(original:DemoState,input:unknown,role:string,confir
  case 'updateMember': {const m=state.members.find(x=>x.id===v.id);if(!m||m.role==='Owner')throw new Error('The owner cannot be changed here.');m.role=a.role as string;break;}
  case 'removeMember': {const m=state.members.find(x=>x.id===v.id);if(!m||m.role==='Owner')throw new Error('The owner cannot be removed.');state.members=state.members.filter(x=>x.id!==v.id);break;}
 
- case 'updateProfile': Object.assign(state.profile,v.profile);break;
+ case 'updateProfile':
+  if(role!=='Owner' && v.profile.type!==undefined && v.profile.type!==state.profile.type) throw new Error('Only the owner can change the business type.');
+  Object.assign(state.profile,v.profile);break;
  case 'setTarget': state.target=v.target;break;
  case 'addProduct': {
-  if(state.products.some(p=>p.sku===v.product.sku)) throw new Error('SKU already exists.');
-  resultId=next(state.products);state.products.push({...v.product,id:resultId,stock:0});
+  resultId=next(state.products);
+  validateProductCodes(state,resultId,v.product.sku,v.product.barcode ?? barcode(resultId));
+  state.products.push({...v.product,id:resultId,stock:0});
   for(const b of state.operations.branches) state.operations.stock[b.id][resultId]=0;
   if(v.product.stock) state=execute(state,{type:'batch',productId:resultId,quantity:v.product.stock,code:'OPENING',expires:'2099-12-31'}).state;
   break;
  }
  case 'updateProduct': {
   const p=state.products.find(p=>p.id===v.id);if(!p) throw new Error('Product not found.');
-  if(v.changes.sku&&state.products.some(q=>q.id!==p.id&&q.sku===v.changes.sku)) throw new Error('SKU already exists.');
+  if(v.changes.sku || v.changes.barcode) validateProductCodes(state,p.id,v.changes.sku ?? p.sku,v.changes.barcode ?? p.barcode ?? barcode(p.id));
   if(v.changes.stock!==undefined&&v.changes.stock!==p.stock) throw new Error('Use Stocktake or Receive batch to adjust stock with an audit trail.');
   Object.assign(p,v.changes);break;
  }
@@ -110,7 +125,7 @@ export function applyCommand(original:DemoState,input:unknown,role:string,confir
  }
  default: {
   const result=execute(state,a as Action,confirmedOrderPayment);state=result.state;resultId=result.id;
-  if(a.type==='invoicePayment'||a.type==='cancelInvoice')message=result.message;
+  if(a.type==='invoicePayment'||a.type==='cancelInvoice'||a.type==='orderPaid')message=result.message;
  }
  }
  // Snapshot cost at creation, so later product edits cannot rewrite historical margins.

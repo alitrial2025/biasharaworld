@@ -35,6 +35,7 @@ export function CustomersPage({
   initialQuery?: string;
 }) {
   const { state, store } = useDemo();
+  const canManage = ["Owner", "Manager", "Cashier"].includes(store.workspace?.role ?? "");
   const [query, setQuery] = useState(initialQuery);
   const [filter, setFilter] = useState("Everyone");
   const [open, setOpen] = useState(false);
@@ -42,7 +43,7 @@ export function CustomersPage({
   const toast = useToast();
   const rows = state.customers.filter(
     (c) =>
-      (c.name + " " + c.phone).toLowerCase().includes(query.toLowerCase()) &&
+      [c.name, c.phone, c.email].some(value => value?.toLowerCase().includes(query.trim().toLowerCase())) &&
       (filter === "Everyone" ||
         (filter === "With balance" ? c.balance > 0 : c.balance === 0)),
   );
@@ -81,9 +82,8 @@ export function CustomersPage({
   return (
     <>
       <PageHeading
-        eyebrow="PEOPLE MAKE A BUSINESS"
-        title="A familiar face. A clearer record."
-        description="Keep your customers close and your balances easy to follow."
+        title="Customers"
+        description="Manage contact details and track outstanding balances."
       >
         {store.workspace && ["Owner", "Manager"].includes(store.workspace.role) && (
           <Button href="/dashboard/customer-service" variant="secondary">Customer service notes</Button>
@@ -107,9 +107,9 @@ export function CustomersPage({
         >
           <T>Export</T>
         </Button>
-        <Button icon={Plus} onClick={() => setOpen(true)}>
+        {canManage && <Button icon={Plus} onClick={() => setOpen(true)}>
           <T>Add customer</T>
-        </Button>
+        </Button>}
       </PageHeading>
       <div className="stats-grid three-stats">
         <StatCard
@@ -217,7 +217,7 @@ export function CustomersPage({
           {!rows.length && (
             <EmptyState
               icon={Users}
-              title="No familiar faces here yet."
+              title="No customers found"
               description="Try a different search or add a customer."
             />
           )}
@@ -231,8 +231,8 @@ export function CustomersPage({
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title="A new face in your business."
-        description="Use sample details while exploring the preview."
+        title="Add customer"
+        description="Add contact details and any opening balance."
       >
         <form onSubmit={add}>
           <Field label="Full name" name="name" required maxLength={80} />
@@ -243,6 +243,7 @@ export function CustomersPage({
           <Field
             label="Opening balance (KES)"
             name="balance"
+            step="0.01"
             type="number"
             min={0}
             max={10000000}
@@ -260,7 +261,7 @@ export function CustomersPage({
         open={!!customer}
         onClose={() => setCustomer(null)}
         title={customer?.name ?? "Customer"}
-        description="A little clarity on your customer’s account."
+        description="Contact details and account balance."
       >
         <T>
           {customer && (
@@ -289,20 +290,21 @@ export function CustomersPage({
               </div>
 
               <T>
-                {customer.balance > 0 ? (
+                {customer.balance > 0 ? canManage && (
                   <form onSubmit={repay}>
                     <Field
-                      label="Record a demo repayment (KES)"
+                      label="Record a repayment (KES)"
                       name="amount"
                       type="number"
-                      min={1}
+                      min={0.01}
+                      step="0.01"
                       max={customer.balance}
                       defaultValue={customer.balance}
                       required
                     />
                     <p className="quiet-note">
                       <T>
-                        Updates the sample balance. No money is collected or
+                        Updates the customer balance. No money is collected or
                         reminder sent.
                       </T>
                     </p>
@@ -329,6 +331,7 @@ export function CustomersPage({
 export function TeamPage() {
   const { state, store } = useDemo();
   const [open, setOpen] = useState(false);
+  const owner = store.workspace?.role === "Owner";
   const [remove, setRemove] = useState<number | null>(null);
   const toast = useToast();
   async function invite(e: FormEvent<HTMLFormElement>) {
@@ -340,7 +343,7 @@ export function TeamPage() {
     if (
       state.members.some((m) => m.email.toLowerCase() === email.toLowerCase())
     ) {
-      toast("That email is already on your demo team.", "info");
+      toast("That email is already on your team.", "info");
       return;
     }
     await store.inviteMember({
@@ -356,13 +359,12 @@ export function TeamPage() {
   return (
     <>
       <PageHeading
-        eyebrow="GOOD PEOPLE. SHARED PROGRESS."
-        title="Your team, together."
-        description="Give everyone a clear place in your business."
+        title="Team members"
+        description={owner ? "Invite team members and manage their access." : "Only the owner can change team access."}
       >
-        <Button icon={Plus} onClick={() => setOpen(true)}>
+        {owner && <Button icon={Plus} onClick={() => setOpen(true)}>
           <T>Invite teammate</T>
-        </Button>
+        </Button>}
       </PageHeading>
       <div className="stats-grid three-stats">
         <StatCard
@@ -391,12 +393,11 @@ export function TeamPage() {
         <div className="panel-heading">
           <div>
             <h2>
-              <T>The people behind your progress.</T>
+              <T>Team members</T>
             </h2>
             <p>
               <T>
-                Preview roles and invitations. Access controls are not active
-                yet.
+                Review invitations and access levels.
               </T>
             </p>
           </div>
@@ -445,7 +446,7 @@ export function TeamPage() {
                     </td>
                     <td>
                       <T>
-                        {m.role === "Owner" ? (
+                        {!owner ? <T>{m.role}</T> : m.role === "Owner" ? (
                           <span className="role-owner">
                             <ShieldCheck size={14} />
                             <T>Owner</T>
@@ -487,7 +488,7 @@ export function TeamPage() {
                     </td>
                     <td>
                       <T>
-                        {m.role !== "Owner" && (
+                        {owner && m.role !== "Owner" && (
                           <LocalButton
                             className="icon-button text-red"
                             aria-label={`Remove ${m.name}`}
@@ -535,14 +536,13 @@ export function TeamPage() {
       </div>
       <p className="quiet-note">
         <T>
-          Role descriptions show the intended product experience. This preview
-          does not enforce permissions.
+          Teammates join using the verified email address on their invitation.
         </T>
       </p>
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title="There’s room for good people."
+        title="Invite a teammate"
         description="Save an invitation for this email. Ask your teammate to sign up and confirm their address. Invitation email delivery is not connected."
       >
         <form onSubmit={invite}>
@@ -568,7 +568,7 @@ export function TeamPage() {
         open={remove !== null}
         onClose={() => setRemove(null)}
         title="Remove this teammate?"
-        description="You can add them back with a new demo invitation."
+        description="You can add them back with a new invitation."
       >
         <div className="modal-actions">
           <Button variant="secondary" onClick={() => setRemove(null)}>

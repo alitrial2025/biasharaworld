@@ -433,9 +433,21 @@ export const today = () =>
     month: "2-digit",
     day: "2-digit",
   }).format(new Date());
-export const salesTotal = (state:DemoState) =>
- state.operations.receipts.filter(r=>r.branch===state.operations.activeBranch&&r.date===today()).reduce((sum,r)=>sum+r.total/100,0)-
- state.operations.returns.filter(r=>r.date===today()&&state.operations.receipts.some(s=>s.id===r.saleId&&s.branch===state.operations.activeBranch)).reduce((sum,r)=>sum+r.amount/100,0);
+export const salesTotal = (state: DemoState) => {
+  const date = today();
+  const branch = state.operations.activeBranch;
+  const receiptIds = new Set<number>();
+  let total = 0;
+  for (const receipt of state.operations.receipts) {
+    if (receipt.branch !== branch) continue;
+    receiptIds.add(receipt.id);
+    if (receipt.date === date) total += receipt.total;
+  }
+  for (const refund of state.operations.returns) {
+    if (refund.date === date && receiptIds.has(refund.saleId)) total -= refund.amount;
+  }
+  return total / 100;
+};
 export const lowStock = (state: DemoState) =>
   state.products.filter((p) => p.stock <= p.reorder);
 
@@ -534,30 +546,30 @@ export const faqs = [
   ],
   [
     "Can I use it without downloading an app?",
-    "Yes. The responsive web workspace works in your browser on a laptop, tablet or phone. You can explore it now with the demo store.",
+    "Yes. The responsive web workspace works in your browser on a laptop, tablet or phone. Sign in to open your workspace.",
   ],
   [
     "Is this connected to real M-Pesa payments?",
-    "Not in this UI preview. Checkout records a demo sale and updates sample stock. No payment request is sent and no money is collected.",
+    "You can record M-Pesa payments in your workspace. Online collection is available when your business is verified and its payment provider is configured.",
   ],
   [
-    "Will my demo changes be saved?",
-    "Web demo changes are saved in this browser’s local storage. They are not synced to another device or to the Android preview. Reset the demo from Settings whenever you want a fresh start.",
+    "Will my records stay in sync?",
+    "Confirmed business records are saved to your account. Sign in with the same account on the web and Android to open them.",
   ],
   [
-    "Are the prices on the pricing page final?",
-    "The plans are proposed launch pricing for review. Billing is not connected, and choosing a demo plan will not charge you.",
+    "What happens after the free trial?",
+    "New businesses get 30 days of Growth. You then move to free Starter limits unless the owner activates a paid plan. Existing records remain available. Saving a plan preference never charges you.",
   ],
   [
     "Can I place a real supplier order?",
-    "You can prepare a sample purchase order and explore receiving it in the demo. It is not sent to a supplier. Live ordering will be connected in a later phase.",
+    "Verified businesses can request quotes and send orders through the supplier network.",
   ],
   [
-    "Does the preview work offline?",
-    "There is no offline web mode yet. The Android preview uses in-memory sample data. Offline support and cross-device sync need additional implementation.",
+    "Can I work offline?",
+    "An internet connection is needed to sign in and confirm changes to your shared records.",
   ],
   [
-    "Is BiasharaAI a live AI service?",
-    "This preview uses local sample responses informed by your demo stock and customer balances. No question is sent to an external AI service.",
+    "What insights can I see?",
+    "Your workspace can summarise recorded sales, stock and customer balances.",
   ],
 ];

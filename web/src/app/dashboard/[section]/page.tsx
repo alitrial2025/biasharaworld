@@ -1,3 +1,9 @@
+import {CentrePage} from "@/components/workspace/centre";
+import { FinancingPage } from "@/components/workspace/borrowing";
+import { subscriptionPlanId } from "@/lib/subscription-plans";
+import { StorefrontBuilder } from "@/components/workspace/storefront-builder";
+import { CustomerAccessPage } from "@/components/workspace/customer-access";
+import { IndustryPage } from "@/components/workspace/industry-page";
 import { ToolPage } from "@/components/tools/tool-page";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -13,14 +19,19 @@ import { BusinessImportPage } from "@/components/workspace/business-import";
 import { FinancialOverviewPage } from "@/components/workspace/financial-overview";
 import { ServiceBookingsPage } from "@/components/workspace/service-bookings";
 import { CustomerServicePage } from "@/components/workspace/customer-service";
+import { SectorWorkPage } from "@/components/workspace/sector-work";
 import {
   ExpensesPage,
   ReportsPage,
   AssistantPage,
-  FinancingPage,
   SettingsPage,
 } from "@/components/workspace/management";
 const titles: Record<string, string> = {
+  centre:"Account centre",
+  industry: "Industry operations",
+  "customer-access": "Customer access",
+  "online-shop": "Shop builder",
+  website: "Website builder",
   sales: "Sales",
   inventory: "Inventory",
   customers: "Customers",
@@ -29,9 +40,10 @@ const titles: Record<string, string> = {
   expenses: "Expenses",
   reports: "Reports",
   assistant: "BiasharaAI",
-  financing: "Business financing",
+  financing: "Business borrowing",
   team: "Your team",
   settings: "Settings",
+  subscription: "Plan & billing",
   verification: "Owner identity verification",
   "company-verification": "Kenyan company verification",
   payments: "Online payments",
@@ -42,6 +54,7 @@ const titles: Record<string, string> = {
   "financial-overview": "Financial overview",
   bookings: "Services and bookings",
   "customer-service": "Customer service notes",
+  industries: "Industry workflows",
 };
 export async function generateMetadata({
   params,
@@ -55,11 +68,19 @@ export default async function Page({
   searchParams,
 }: {
   params: Promise<{ section: string }>;
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; module?: string; view?: string; plan?: string }>;
 }) {
   const { section } = await params;
-  const { q } = await searchParams;
+  const { q, module, view, plan } = await searchParams;
   switch (section) {
+    case "centre": return <CentrePage/>;
+    case "website":
+    case "online-shop":
+      return <StorefrontBuilder />;
+    case "customer-access":
+      return <CustomerAccessPage />;
+    case "industry":
+      return <IndustryPage moduleId={module} attention={view === "attention"} />;
     case "sales":
       return <SalesPage />;
     case "inventory":
@@ -80,6 +101,8 @@ export default async function Page({
       return <FinancingPage />;
     case "team":
       return <TeamPage />;
+    case "subscription":
+      return <SettingsPage key={plan} billing preferred={subscriptionPlanId(plan)} />;
     case "settings":
       return <SettingsPage />;
     case "verification":
@@ -99,9 +122,11 @@ export default async function Page({
     case "financial-overview":
       return <FinancialOverviewPage />;
     case "bookings":
-      return <ServiceBookingsPage />;
+      return <ServiceBookingsPage key={view ?? "all"} todayOnly={view === "today"} />;
     case "customer-service":
       return <CustomerServicePage />;
+    case "industries":
+      return <SectorWorkPage />;
     default:
       if (
         [
@@ -122,7 +147,6 @@ export default async function Page({
           "deliveries",
           "loyalty",
           "branches",
-          "online-shop",
           "customer-portal",
           "sync",
           "preferences",

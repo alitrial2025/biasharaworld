@@ -63,9 +63,11 @@ class UiRenderTest {
         compose.onNodeWithText("BiasharaAI").performScrollTo().performClick()
         capture("07-assistant")
         compose.onNodeWithContentDescription("Go back").performClick()
-        compose.onNodeWithText("Business Financing").performScrollTo().performClick()
+        compose.onNodeWithText("Borrowing planner").performScrollTo().performClick()
         capture("09-financing")
-        compose.onNodeWithContentDescription("Go back").performClick()
+        compose.onNodeWithText("Loan applications · Coming soon", ignoreCase = true).assertExists()
+        compose.onNodeWithText("Option A costs KES 1,900 less").performScrollTo().assertExists()
+        compose.onNodeWithContentDescription("Go back").performScrollTo().performClick()
         compose.onNodeWithText("Meet Biashara").performScrollTo().performClick()
         capture("10-welcome")
         compose.onNodeWithContentDescription("Continue welcome").performClick()
@@ -87,5 +89,21 @@ class UiRenderTest {
         compose.onNodeWithText("View sales").performClick()
         compose.onNodeWithText("#1049 · 1 item · M-Pesa").assertExists()
         capture("08-sales")
+    }
+
+    @Test
+    fun stockSearchSurvivesSwitchingTabsAndLongPressOpensScannerShortcut() {
+        compose.onNodeWithText("Stock").performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("Soko")
+        compose.onNodeWithText("More").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Stock").performClick()
+        compose.onNode(hasSetTextAction()).assertTextContains("Soko")
+        compose.onNodeWithContentDescription("New sale").performTouchInput { longClick() }
+        compose.onNodeWithText("Barcode scanner").performClick()
+        compose.onNodeWithText("Scan with camera").assertExists()
+        compose.onNodeWithContentDescription("Go back").performClick()
+        compose.onNodeWithText("Stock").assertIsSelected()
+        compose.onNode(hasSetTextAction()).assertTextContains("Soko")
     }
 }

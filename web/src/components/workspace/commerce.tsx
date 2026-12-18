@@ -33,25 +33,32 @@ import {
 import { money, salesTotal, type Product, type Sale } from "@/lib/data";
 import { useDemo } from "@/lib/store";
 import { downloadCSV } from "@/lib/csv";
+import { barcode, recordedMethods } from "@/lib/operations";
 
 export function SalesPage() {
-  const { state } = useDemo();
+  const { state, store } = useDemo();
+  const canSell = ["Owner", "Manager", "Cashier"].includes(store.workspace?.role ?? "");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All payments");
   const [receipt, setReceipt] = useState<Sale | null>(null);
-  const rows = state.sales
-    .filter((s) => (s.branch ?? "main") === state.operations.activeBranch)
-    .filter(
+  const branchSales = state.sales.filter(
+    (sale) => (sale.branch ?? "main") === state.operations.activeBranch,
+  );
+  const averageSale = branchSales.length
+    ? branchSales.reduce((sum, sale) => sum + sale.amount, 0) / branchSales.length
+    : 0;
+  const rows = branchSales.filter(
       (s) =>
         (s.customer + " " + s.id).toLowerCase().includes(query.toLowerCase()) &&
-        (filter === "All payments" || s.method === filter),
+        (filter === "All payments" || s.method.split(" + ").some(
+          (method) => (method === "Bank" ? "Bank transfer" : method) === filter,
+        )),
     );
   return (
     <>
       <PageHeading
-        eyebrow="EVERY SALE IS A STEP FORWARD"
         title="Your sales"
-        description="From the first customer to the last receipt. All in one place."
+        description="Find receipts by customer or payment method."
       >
         <Button
           variant="secondary"
@@ -73,27 +80,25 @@ export function SalesPage() {
         >
           <T>Export</T>
         </Button>
-        <Button href="/dashboard/sales/new" icon={Plus}>
+        {canSell && <Button href="/dashboard/sales/new" icon={Plus}>
           <T>New sale</T>
-        </Button>
+        </Button>}
       </PageHeading>
       <div className="stats-grid three-stats">
         <StatCard
           label="Today’s sales"
           value={`KES ${money(salesTotal(state))}`}
-          change="12%"
           icon={ShoppingBag}
         />
         <StatCard
-          label="Receipts in this preview"
-          value={String(state.sales.length)}
+          label="Recorded receipts"
+          value={String(branchSales.length)}
           tone="blue"
           icon={Receipt}
-          note="Includes five sample receipts"
         />
         <StatCard
-          label="Average listed sale"
-          value={`KES ${money(state.sales.reduce((s, r) => s + r.amount, 0) / state.sales.length)}`}
+          label="Average recorded sale"
+          value={`KES ${money(averageSale)}`}
           tone="amber"
           icon={Wallet}
         />
@@ -106,7 +111,7 @@ export function SalesPage() {
             placeholder="Search customer or receipt…"
           />
           <Tabs
-            items={["All payments", "M-Pesa", "Cash", "Card"]}
+            items={["All payments", ...recordedMethods]}
             value={filter}
             onChange={setFilter}
           />
@@ -197,7 +202,7 @@ export function SalesPage() {
 
         <div className="table-foot">
           <T>{rows.length}</T>{" "}
-          <T>receipts shown · Sample records for this preview</T>
+          <T>receipts shown</T>
         </div>
       </section>
       <ReceiptModal sale={receipt} close={() => setReceipt(null)} />
@@ -213,12 +218,14 @@ function ReceiptModal({
   close: () => void;
 }) {
   const { state } = useDemo();
+  const references = state.operations.receipts.find(({ id }) => id === sale?.id)?.payments
+    .flatMap(({ reference }) => reference ? [reference] : []) ?? [];
   return (
     <Modal
       open={!!sale}
       onClose={close}
-      title="A sale worth keeping."
-      description="Recorded receipt · no payment request was sent."
+      title="Sales receipt"
+      description="Payment recorded for this sale."
     >
       <T>
         {sale && (
@@ -265,9 +272,15 @@ function ReceiptModal({
                   <T>Payment method</T>
                 </dt>
                 <dd>
-                  <T>{sale.method}</T> <T>(demo)</T>
+                  <T>{sale.method}</T>
                 </dd>
               </div>
+              {references.length > 0 && (
+                <div>
+                  <dt><T>Payment reference</T></dt>
+                  <dd style={{ overflowWrap: "anywhere" }}>{references.join(" · ")}</dd>
+                </div>
+              )}
               <div>
                 <dt>
                   <T>Time</T>
@@ -320,7 +333,7 @@ export function NewSalePage() {
   const toast = useToast();
   const products = state.products.filter(
     (p) =>
-      (p.name + " " + p.sku).toLowerCase().includes(query.toLowerCase()) &&
+      [p.name, p.sku, p.barcode ?? barcode(p.id)].some(value => value.toLowerCase().includes(query.trim().toLowerCase())) &&
       (category === "All" || p.category === category),
   );
   const lines = state.products.filter((p) => cart[p.id] > 0);
@@ -352,14 +365,7 @@ export function NewSalePage() {
         <ArrowLeft size={15} />
         <T>Back to sales</T>
       </Link>
-      <PageHeading
-        title="A good day starts with a sale."
-        description="Quick checkout. Clear records. One less thing to juggle."
-      >
-        <Badge>
-          <T>Record a sale</T>
-        </Badge>
-      </PageHeading>
+      <PageHeading title="New sale" description="Select products or scan a barcode to start a sale." />
       <div className="pos-layout">
         <section className="panel pos-catalog">
           <div className="pos-search">
@@ -473,8 +479,8 @@ export function NewSalePage() {
               {!lines.length ? (
                 <EmptyState
                   icon={ShoppingBag}
-                  title="A little room for good things."
-                  description="Choose products on the left to start your sale."
+                  title="Your basket is empty"
+                  description="Select a product to add it here."
                 />
               ) : (
                 lines.map((p) => (
@@ -572,7 +578,7 @@ export function NewSalePage() {
             <T>Record received payment</T>
           </Button>
           <p className="quiet-note centered">
-            <T>No payment request is sent. Sample stock will update.</T>
+            <T>Recording a sale updates stock. No payment request is sent.</T>
           </p>
         </aside>
       </div>
@@ -587,14 +593,16 @@ export function InventoryPage({
   initialQuery?: string;
 }) {
   const { state, store } = useDemo();
+  const canEdit = ["Owner", "Manager"].includes(store.workspace?.role ?? "");
   const [query, setQuery] = useState(initialQuery);
   const [filter, setFilter] = useState("All stock");
   const [editing, setEditing] = useState<Product | null>(null);
   const [open, setOpen] = useState(false);
+  const [formError, setFormError] = useState("");
   const toast = useToast();
   const rows = state.products.filter(
     (p) =>
-      (p.name + " " + p.sku).toLowerCase().includes(query.toLowerCase()) &&
+      [p.name, p.sku, p.barcode ?? barcode(p.id)].some(value => value.toLowerCase().includes(query.trim().toLowerCase())) &&
       (filter === "All stock" ||
         (filter === "Low stock"
           ? p.stock > 0 && p.stock <= p.reorder
@@ -602,9 +610,9 @@ export function InventoryPage({
   );
   const value = state.products.reduce((sum, p) => sum + p.cost * p.stock, 0);
   async function submit(e: FormEvent<HTMLFormElement>) {
- try {
-
     e.preventDefault();
+    if (store.busy) return;
+    setFormError("");
     const f = new FormData(e.currentTarget);
     const product = {
       name: String(f.get("name")).trim(),
@@ -613,7 +621,6 @@ export function InventoryPage({
       category: String(f.get("category")),
       price: Number(f.get("price")),
       cost: Number(f.get("cost")),
-      stock: Number(f.get("stock")),
       reorder: Number(f.get("reorder")),
       art: editing?.art ?? 0,
     };
@@ -624,26 +631,23 @@ export function InventoryPage({
           p.sku.toLowerCase() === product.sku.toLowerCase(),
       )
     ) {
-      toast("That SKU already belongs to another product.", "info");
+      setFormError("That SKU already belongs to another product.");
       return;
     }
-    if (editing) await store.updateProduct(editing.id, product);
-    else await store.addProduct(product);
-    setOpen(false);
-    toast(
-      editing
-        ? "Product and stock updated."
-        : "A new product, ready for your shelves.",
-    );
-  
- } catch { /* The shared connection banner retains the server error and retry action. */ }
-}
+    try {
+      if (editing) await store.updateProduct(editing.id, product);
+      else await store.addProduct({ ...product, stock: Number(f.get("stock")) });
+      setOpen(false);
+      toast(editing ? "Product details saved." : "Product added.");
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Could not save this product.");
+    }
+  }
   return (
     <>
       <PageHeading
-        eyebrow="A PLACE FOR EVERYTHING"
-        title="Know your shelves."
-        description="The right products. The right quantities. A little more peace of mind."
+        title="Inventory"
+        description="Track stock levels, prices and reorder points."
       >
         <Button
           variant="secondary"
@@ -676,30 +680,31 @@ export function InventoryPage({
         >
           <T>Export stock</T>
         </Button>
-        <Button
+        {canEdit && <Button
           icon={Plus}
           onClick={() => {
+            setFormError("");
             setEditing(null);
             setOpen(true);
           }}
         >
           <T>Add product</T>
-        </Button>
+        </Button>}
       </PageHeading>
       <div className="stats-grid three-stats">
         <StatCard
-          label="Products on your shelves"
+          label="Products"
           value={String(state.products.length)}
           icon={Package}
         />
         <StatCard
-          label="Stock value · at cost"
+          label="Stock at cost"
           value={`KES ${money(value)}`}
           tone="blue"
           icon={Wallet}
         />
         <StatCard
-          label="Need a little attention"
+          label="Low stock"
           value={String(
             state.products.filter((p) => p.stock <= p.reorder).length,
           )}
@@ -713,7 +718,7 @@ export function InventoryPage({
           <SearchField
             value={query}
             onChange={setQuery}
-            placeholder="Search products or SKU…"
+            placeholder="Search by name, SKU or barcode…"
           />
           <Tabs
             items={["All stock", "Low stock", "Out of stock"]}
@@ -743,7 +748,7 @@ export function InventoryPage({
                 <th>
                   <T>Status</T>
                 </th>
-                <th />
+                {canEdit && <th><T>Actions</T></th>}
               </tr>
             </thead>
             <tbody>
@@ -797,17 +802,18 @@ export function InventoryPage({
                         </T>
                       </Badge>
                     </td>
-                    <td>
+                    {canEdit && <td>
                       <LocalButton
                         className="text-button"
                         onClick={() => {
+                          setFormError("");
                           setEditing(p);
                           setOpen(true);
                         }}
                       >
-                        <T>Edit / restock</T>
+                        <T>Edit product</T>
                       </LocalButton>
-                    </td>
+                    </td>}
                   </tr>
                 ))}
               </T>
@@ -819,7 +825,7 @@ export function InventoryPage({
           {!rows.length && (
             <EmptyState
               icon={Package}
-              title="A clear shelf, for now."
+              title="No products found"
               description="Try another search or add your next product."
             />
           )}
@@ -834,18 +840,17 @@ export function InventoryPage({
         open={open}
         onClose={() => setOpen(false)}
         title={
-          editing
-            ? "Keep your shelves in good shape."
-            : "Make room for something new."
+          editing ? "Edit product" : "Add product"
         }
         description={
           editing
-            ? "Update product details or set the new stock quantity."
-            : "Add a product to your demo shop."
+            ? "Update product details. Record stock changes separately."
+            : "Add a product and its opening stock to this branch."
         }
         wide
       >
         <form onSubmit={submit}>
+          {formError && <p role="alert" className="operation-error"><T>{formError}</T></p>}
           <div className="form-grid">
             <Field
               label="Product name"
@@ -889,7 +894,8 @@ export function InventoryPage({
               label="Selling price (KES)"
               name="price"
               type="number"
-              min={1}
+              min={0.01}
+              step="0.01"
               max={10000000}
               required
               defaultValue={editing?.price}
@@ -899,19 +905,20 @@ export function InventoryPage({
               name="cost"
               type="number"
               min={0}
+              step="0.01"
               max={10000000}
               required
               defaultValue={editing?.cost}
             />
-            <Field
+            {!editing && <Field
               label="Stock quantity"
               name="stock"
               type="number"
               min={0}
               max={1000000}
               required
-              defaultValue={editing?.stock ?? 0}
-            />
+              defaultValue={0}
+            />}
             <Field
               label="Reorder point"
               name="reorder"
@@ -922,11 +929,16 @@ export function InventoryPage({
               defaultValue={editing?.reorder ?? 10}
             />
           </div>
+          {editing && <p className="quiet-note">
+            <T>Current stock</T>{" · "}{editing.stock}{" · "}
+            <Link href="/dashboard/expiry"><T>Receive a batch</T></Link>{" · "}
+            <Link href="/dashboard/stocktakes"><T>Start a stocktake</T></Link>
+          </p>}
           <div className="modal-actions">
             <Button variant="secondary" onClick={() => setOpen(false)}>
               <T>Cancel</T>
             </Button>
-            <Button type="submit">
+            <Button type="submit" disabled={store.busy}>
               <T>{editing ? "Save product" : "Add product"}</T>
             </Button>
           </div>

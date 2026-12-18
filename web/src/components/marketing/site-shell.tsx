@@ -10,7 +10,6 @@ import {
   ChevronDown,
   CircleHelp,
   HeartHandshake,
-  Laptop,
   Menu,
   Package,
   ShoppingBag,
@@ -21,32 +20,28 @@ import {
   X,
 } from "lucide-react";
 import { Brand, Button } from "@/components/ui";
+import { useDemo } from "@/lib/store";
+import type { ComponentProps } from "react";
 
 const menus = {
   Product: [
     {
       href: "/features",
       icon: ShoppingBag,
-      title: "One connected workspace",
+      title: "Product overview",
       text: "Sales, stock, money and more",
     },
     {
       href: "/features#insights",
       icon: Sparkles,
-      title: "Insights that make sense",
-      text: "Find your next smart move",
+      title: "Business insights",
+      text: "Sales trends and reports",
     },
     {
       href: "/download",
       icon: Smartphone,
       title: "Web + Android",
-      text: "Your business, wherever you are",
-    },
-    {
-      href: "/dashboard",
-      icon: Laptop,
-      title: "Explore the demo",
-      text: "Take a look around a sample shop",
+      text: "Compare your options",
     },
   ],
   Solutions: [
@@ -54,7 +49,7 @@ const menus = {
       href: "/solutions/retail",
       icon: Store,
       title: "Retail shops & dukas",
-      text: "Everyday tools for everyday trade",
+      text: "Checkout and customer balances",
     },
     {
       href: "/solutions/minimarkets",
@@ -66,13 +61,13 @@ const menus = {
       href: "/solutions/wholesale",
       icon: Package,
       title: "Wholesalers",
-      text: "Bigger orders, a clearer picture",
+      text: "Purchase orders and bulk sales",
     },
     {
       href: "/solutions/services",
       icon: Users,
       title: "Service businesses",
-      text: "People, payments and progress",
+      text: "Services and bookings",
     },
   ],
   Resources: [
@@ -86,13 +81,13 @@ const menus = {
       href: "/help",
       icon: CircleHelp,
       title: "Help centre",
-      text: "Find your feet and your answers",
+      text: "Guides and common questions",
     },
     {
       href: "/about",
       icon: HeartHandshake,
       title: "Why BiasharaOS",
-      text: "Built around your ambition",
+      text: "Our story",
     },
     {
       href: "/contact",
@@ -103,9 +98,51 @@ const menus = {
   ],
 };
 
+function useWorkspaceEntry() {
+  const { store } = useDemo();
+  const authenticated = store.authenticated;
+  const setup =
+    authenticated && store.ready && !store.workspace && !store.error;
+  return {
+    store,
+    authenticated,
+    href: setup ? "/onboarding" : "/dashboard",
+    label: setup ? "Finish setup" : "Open workspace",
+  };
+}
+
+export function WorkspaceCTA({
+  signedOutLabel = "Get started",
+  signedOutHref = "/signup",
+  industry,
+  ...props
+}: Omit<ComponentProps<typeof Button>, "href" | "children"> & {
+  signedOutLabel?: string;
+  signedOutHref?: string;
+  industry?: string;
+}) {
+  const entry = useWorkspaceEntry();
+  return (
+    <Button
+      {...props}
+      href={
+        entry.authenticated
+          ? entry.href === "/onboarding" && industry
+            ? "/onboarding?industry=" + encodeURIComponent(industry)
+            : entry.href
+          : signedOutHref
+      }
+    >
+      <T>{entry.authenticated ? entry.label : signedOutLabel}</T>
+    </Button>
+  );
+}
+
 export function SiteHeader() {
+  const entry = useWorkspaceEntry();
   const [open, setOpen] = useState<string | null>(null);
   const [mobile, setMobile] = useState(false);
+  const [sessionError, setSessionError] = useState("");
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     function close(e: MouseEvent) {
@@ -127,6 +164,28 @@ export function SiteHeader() {
       document.removeEventListener("keydown", escape);
     };
   }, []);
+  async function signOut() {
+    setSessionError("");
+    try {
+      await entry.store.signOut();
+      setMobile(false);
+    } catch (error) {
+      setSessionError(
+        error instanceof Error
+          ? error.message
+          : "Could not sign out. Please try again.",
+      );
+    }
+  }
+  const signOutButton = (
+    <LocalButton
+      className="nav-link site-signout"
+      onClick={() => void signOut()}
+    >
+      <T>Sign out</T>
+    </LocalButton>
+  );
+
   return (
     <header className="site-header" ref={ref}>
       <div className="container nav-inner">
@@ -183,6 +242,16 @@ export function SiteHeader() {
           </T>
 
           <Link
+            href="/shops"
+            className="nav-link"
+            onClick={() => {
+              setOpen(null);
+              setMobile(false);
+            }}
+          >
+            <T>Shops</T>
+          </Link>
+          <Link
             href="/pricing"
             className="nav-link"
             onClick={() => setMobile(false)}
@@ -190,21 +259,25 @@ export function SiteHeader() {
             <T>Pricing</T>
           </Link>
           <div className="mobile-auth">
-            <Button href="/login" variant="secondary">
-              <T>Log in</T>
-            </Button>
-            <Button href="/signup" arrow>
-              <T>Get started</T>
-            </Button>
+            {entry.authenticated ? (
+              signOutButton
+            ) : (
+              <Button href="/login" variant="secondary">
+                <T>Log in</T>
+              </Button>
+            )}
+            <WorkspaceCTA arrow />
           </div>
         </nav>
         <div className="nav-auth">
-          <Link href="/login">
-            <T>Log in</T>
-          </Link>
-          <Button href="/signup" size="small" arrow>
-            <T>Get started</T>
-          </Button>
+          {entry.authenticated ? (
+            signOutButton
+          ) : (
+            <Link href="/login">
+              <T>Log in</T>
+            </Link>
+          )}
+          <WorkspaceCTA size="small" arrow />
         </div>
         <LocalButton
           className="mobile-menu icon-button"
@@ -218,6 +291,11 @@ export function SiteHeader() {
           <T>{mobile ? <X size={23} /> : <Menu size={23} />}</T>
         </LocalButton>
       </div>
+      {sessionError && (
+        <div role="alert" className="operation-error site-session-error">
+          {sessionError}
+        </div>
+      )}
     </header>
   );
 }
@@ -230,14 +308,10 @@ export function SiteFooter() {
           <div className="footer-brand">
             <Brand />
             <p>
-              <T>For the people who keep</T>
+              <T>Sales, stock and accounts</T>
               <br />
-              <T>our neighbourhoods moving.</T>
+              <T>for Kenyan businesses.</T>
             </p>
-            <span className="location-note">
-              <span className="status-dot" />
-              <T>Made for everyday entrepreneurs.</T>
-            </span>
           </div>
 
           <T>
@@ -245,6 +319,7 @@ export function SiteFooter() {
               [
                 "Product",
                 ["Features", "/features"],
+                ["Shops", "/shops"],
                 ["Pricing", "/pricing"],
                 ["Web workspace", "/dashboard"],
                 ["Android app", "/download"],
@@ -282,8 +357,7 @@ export function SiteFooter() {
         </div>
         <div className="footer-bottom">
           <span>
-            <T>©</T> <T>{new Date().getFullYear()}</T>{" "}
-            <T>BiasharaOS. Everyday progress.</T>
+            <T>©</T> <T>{new Date().getFullYear()}</T> <T>BiasharaOS</T>
           </span>
           <div>
             <Link href="/privacy">
@@ -292,9 +366,6 @@ export function SiteFooter() {
             <Link href="/terms">
               <T>Terms</T>
             </Link>
-            <span className="footer-demo">
-              <T>UI preview</T>
-            </span>
           </div>
         </div>
       </div>
@@ -303,8 +374,8 @@ export function SiteFooter() {
 }
 
 export function CTABanner({
-  title = "Here’s to your next chapter.",
-  text = "A little less juggling. A lot more growing. Make room for what’s next.",
+  title = "Set up your business",
+  text = "Create an account, add your products and record your first sale.",
 }: {
   title?: string;
   text?: string;
@@ -313,9 +384,6 @@ export function CTABanner({
     <section className="cta-section container">
       <div className="cta-banner">
         <div>
-          <span className="eyebrow">
-            <T>YOUR BUSINESS, GROWING</T>
-          </span>
           <h2>
             <T>{title}</T>
           </h2>
@@ -324,16 +392,12 @@ export function CTABanner({
           </p>
         </div>
         <div>
-          <Button href="/signup" variant="white" size="large" arrow>
-            <T>Let’s get started</T>
-          </Button>
-          <Link href="/dashboard">
-            <T>Or take the demo for a spin</T>
+          <WorkspaceCTA variant="white" size="large" arrow />
+          <Link href="/features">
+            <T>Explore features</T>
             <ArrowRight size={14} />
           </Link>
         </div>
-        <span className="cta-orbit orbit-one" />
-        <span className="cta-orbit orbit-two" />
       </div>
     </section>
   );

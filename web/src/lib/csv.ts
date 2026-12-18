@@ -13,12 +13,20 @@ export function downloadCSV(
   const content =
     "\uFEFF" +
     [headers, ...rows].map((row) => row.map(escape).join(",")).join("\r\n");
-  const url = URL.createObjectURL(
+  downloadCsvBlob(
+    name,
     new Blob([content], { type: "text/csv;charset=utf-8;" }),
   );
+}
+
+export function downloadCsvBlob(name: string, content: Blob) {
+  const url = URL.createObjectURL(content);
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = name;
-  anchor.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  try {
+    anchor.click();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 }

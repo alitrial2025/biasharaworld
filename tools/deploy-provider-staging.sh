@@ -4,13 +4,17 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$repo_root"
 
+if ! git diff --quiet HEAD -- .vercelignore web shared ||
+  [[ -n $(git ls-files --others --exclude-standard -- .vercelignore web shared) ]]; then
+  echo 'Commit the website and shared changes you intend to release before deploying staging.' >&2
+  exit 1
+fi
+
 release_dir="$(mktemp -d)"
 trap 'rm -rf -- "$release_dir"' EXIT
 source_dir="$release_dir/source"
 mkdir "$source_dir"
-git ls-files --cached --others --exclude-standard -z -- .vercelignore web shared |
-  tar --null -T - -cf - |
-  tar -xf - -C "$source_dir"
+git archive HEAD -- .vercelignore web shared | tar -xf - -C "$source_dir"
 test -f "$source_dir/web/package.json"
 test -f "$source_dir/shared/operation-contracts.json"
 
@@ -26,12 +30,29 @@ if (deployment?.readyState !== "READY" || !deployment.verification?.ok || deploy
 console.log(deployment.url);
 JS
 )"
-bash tools/backend-cli.sh vercel alias set "$deployment_url" biasharaworld-staging.vercel.app \
-  --cwd "$source_dir" --scope biasharaworld
-curl --silent --show-error --max-time 15 \
-  --output "$release_dir/public-check.json" https://biasharaworld-staging.vercel.app/api/workspace
-node --input-type=module - "$release_dir/public-check.json" <<'JS'
+
+check_workspace_route() {
+  local status="$1"
+  local response_path="$2"
+  if [[ "$status" != 401 ]]; then
+    echo "Expected the workspace API to require sign-in. Received HTTP $status." >&2
+    return 1
+  fi
+  node --input-type=module - "$response_path" <<'JS'
 import { readFileSync } from "node:fs";
 const response = JSON.parse(readFileSync(process.argv[2], "utf8"));
-if (response.error !== "Sign in to continue.") throw new Error("The staging alias did not reach the public app routes.");
+if (response.error !== "Sign in to continue.") throw new Error("Unexpected workspace API response.");
 JS
+}
+
+candidate_status="$(cd "$source_dir" &&
+  bash "$repo_root/tools/backend-cli.sh" vercel curl /api/workspace --deployment "$deployment_url" \
+    --scope biasharaworld -- --silent --show-error --max-time 20 \
+    --output "$release_dir/candidate-check.json" --write-out '%{http_code}')"
+check_workspace_route "$candidate_status" "$release_dir/candidate-check.json"
+
+bash tools/backend-cli.sh vercel alias set "$deployment_url" biasharaworld-staging.vercel.app \
+  --cwd "$source_dir" --scope biasharaworld
+alias_status="$(curl --silent --show-error --max-time 15 --output "$release_dir/public-check.json" \
+  --write-out '%{http_code}' https://biasharaworld-staging.vercel.app/api/workspace)"
+check_workspace_route "$alias_status" "$release_dir/public-check.json"

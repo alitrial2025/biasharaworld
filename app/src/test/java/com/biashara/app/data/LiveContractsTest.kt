@@ -13,6 +13,15 @@ class LiveContractsTest {
   assertThrows(IllegalArgumentException::class.java){DemoPersistence.restore(store,DemoPersistence.snapshot(DemoStore()))}
   assertThrows(IllegalArgumentException::class.java){store.operations.reset()}
  }
+ @Test fun bankTransferCanCompleteAnExactSplitPayment() {
+  val store = DemoStore()
+  store.add(1)
+  val parts = mapOf("split" to "true", "cash" to "80.25", "bank" to "99.75")
+  val sale = nativeCommand("checkout", parts, store)
+  val transfer = sale.records("payments").single { it.optString("method") == "Bank transfer" }
+  assertEquals(9975L, transfer.getLong("amount"))
+  assertTrue(runCatching { nativeCommand("checkout", parts + ("cash" to "80.26"), store) }.isFailure)
+ }
  @Test fun nativeFormsUseSharedServerCommandsAndMinorCurrencyUnits(){
   val store=DemoStore();store.add(1)
   val branch=nativeCommand("branch",mapOf("branch" to "westlands"),store);assertEquals("westlands",branch.getString("id"));assertFalse(branch.has("branch"))
@@ -28,6 +37,25 @@ class LiveContractsTest {
   val operations=store.operations.state;seed.put("operations",operations)
   store.restoreLive(seed)
   assertEquals("Real business",store.businessName);assertTrue(store.products.isEmpty());assertEquals(0L,store.report().sales)
+ }
+
+ @Test fun deliveredPaymentUsesTheSelectedMethodAndItsReference() {
+  val store = DemoStore()
+  val cash = nativeCommand("orderPaid", mapOf("id" to "14"), store)
+  assertEquals(14, cash.getInt("id"))
+  assertEquals("Cash", cash.getString("method"))
+  assertFalse(cash.has("reference"))
+
+  val transfer = nativeCommand(
+   "orderPaid",
+   mapOf("id" to "14", "method" to "Bank transfer", "reference" to "  0031-Transfer  "),
+   store,
+  )
+  assertEquals("Bank transfer", transfer.getString("method"))
+  assertEquals("0031-Transfer", transfer.getString("reference"))
+  assertThrows(IllegalArgumentException::class.java) {
+   nativeCommand("orderPaid", mapOf("id" to "14", "method" to "M-Pesa"), store)
+  }
  }
 
  @Test fun purchaseOrdersUseSupplierQuotesAndKeepDeliveryCents() {

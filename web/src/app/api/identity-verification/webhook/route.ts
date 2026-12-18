@@ -3,6 +3,7 @@ import { z } from "zod";
 import { refreshCompanyFromWebhook } from "@/lib/backend/company-verification";
 import { refreshVerificationFromWebhook } from "@/lib/backend/identity-verification";
 import { ApiError, fail, json } from "@/lib/backend/server";
+import { readWebhookBody } from "@/lib/backend/webhook-body.mjs";
 
 export async function POST(request: Request) {
   try {
@@ -13,8 +14,8 @@ export async function POST(request: Request) {
     if (!Number.isInteger(timestamp) || Math.abs(Date.now() / 1000 - timestamp) > 300 || !/^[a-f0-9]{64}$/i.test(signature)) {
       throw new ApiError("Invalid notification signature.", 401);
     }
-    const body = Buffer.from(await request.arrayBuffer());
-    if (body.length > 1_000_000) throw new ApiError("Notification is too large.", 413);
+    const body = await readWebhookBody(request);
+    if (!body) throw new ApiError("Notification is too large.", 413);
     const expected = createHmac("sha256", key).update(body).digest();
     if (!timingSafeEqual(expected, Buffer.from(signature, "hex"))) {
       throw new ApiError("Invalid notification signature.", 401);

@@ -5,7 +5,8 @@ import { paymentMethods, type PaymentChannel } from "../../payment-methods";
 import { admin, ApiError } from "../server";
 import { applyCommand } from "../commands";
 import { merchantVerificationStatus } from "../merchant-verification";
-import { checkoutChannels, hostedCheckoutUrl, initializeCheckout, paystackConfig, PaystackError, settlementVerified, verifyCheckout } from "./paystack";
+import { directPayments } from "./direct";
+import { checkoutChannels, hostedCheckoutUrl, initializeCheckout, paystackConfig, shopSandbox, PaystackError, settlementVerified, verifyCheckout } from "./paystack";
 
 export const paymentReference = /^biashara-[a-f0-9-]{36}$/;
 type OrderPayment = {
@@ -47,16 +48,21 @@ export async function customerOrderPayment(user: User, slug: string, orderId: nu
   if (accessError) throw new ApiError("Could not check this order.", 503);
   if (!purchase) throw new ApiError("Order not found.", 404);
 
+  if (action==="start" && !shopSandbox())throw new ApiError("Use the merchant’s M-Pesa instructions in My orders.",409);
   const existing = await orderPayment(business.id, orderId);
   if (existing) {
     if (action === "refresh" && !existing.paid_at) await reconcilePayment(existing.reference);
     const recorded = (await orderPayment(business.id, orderId)) ?? existing;
-    if (!recorded.paid_at && (!paystackConfig() || await merchantVerificationStatus(business.id) !== "verified")) {
+    if (!recorded.paid_at && (!paystackConfig() || await merchantVerificationStatus(business.id) !== "verified" ||
+      await merchantSettlementCode(business.id) !== recorded.subaccount_code || !await settlementVerified(recorded.subaccount_code))) {
       return { status: "suspended", checkoutUrl: null, receiptId: null };
     }
     return paymentStatus(recorded);
   }
   if (action === "refresh") return { status: "unpaid", checkoutUrl: null, receiptId: null };
+  if ((await directPayments(business.id)).length) {
+    throw new ApiError("This merchant accepts direct payments. Follow the instructions on your order.", 409);
+  }
   const code = paystackConfig() && await merchantSettlementCode(business.id);
   if (!code || await merchantVerificationStatus(business.id) !== "verified" || !(await settlementVerified(code))) {
     throw new ApiError("This shop’s settlement account is not ready for online payments.", 409);
@@ -66,7 +72,12 @@ export async function customerOrderPayment(user: User, slug: string, orderId: nu
     payment_reference: `biashara-${randomUUID()}`, destination: code,
   });
   if (reservation.error?.code === "22023") throw new ApiError("Online payment is available for delivered orders with an unpaid balance.", 409);
-  if (reservation.error?.code === "42501") throw new ApiError("Online payments are unavailable for this order.", 403);
+  if (reservation.error?.code === "42501") {
+    if (reservation.error.message.includes("accepts direct payments")) {
+      throw new ApiError("This merchant accepts direct payments. Follow the instructions on your order.", 409);
+    }
+    throw new ApiError("Online payments are unavailable for this order.", 403);
+  }
   if (reservation.error || !reservation.data) throw new ApiError("Could not prepare the payment.", 503);
   const payment = reservation.data as OrderPayment & { created: boolean };
   if (!payment.created) return paymentStatus(payment);

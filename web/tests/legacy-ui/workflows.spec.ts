@@ -11,8 +11,8 @@ test("marketing navigation, pricing and contact stay honest about the preview", 
   await page.getByRole("link", { name: /One connected workspace/ }).click();
   await expect(page).toHaveURL(/features/);
   await page.goto("/pricing");
-  await page.getByRole("button", { name: /Yearly/ }).click();
-  await expect(page.locator(".plan-price").nth(1)).toContainText("792");
+  await expect(page.getByRole("button", { name: /Yearly/ })).toHaveCount(0);
+  await expect(page.locator(".plan-price").nth(1)).toContainText("500");
   await page.goto("/contact");
   await page.getByLabel("Your name").fill("Demo Owner");
   await page.getByLabel("Email address").fill("owner@example.com");

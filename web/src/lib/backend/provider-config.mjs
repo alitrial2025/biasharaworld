@@ -37,6 +37,21 @@ export function paystackConfig() {
   return { key, origin, domain };
 }
 
+export function expectedDiditEnvironment() {
+  if (process.env.VERCEL_ENV === "production") return "live";
+  if (process.env.VERCEL_ENV === "preview") return "sandbox";
+  return null;
+}
+
+/** @param {"live" | "sandbox" | undefined} environment @param {boolean} decision */
+export function matchesDiditSessionEnvironment(environment, decision) {
+  const expected = expectedDiditEnvironment();
+  if (!expected) return true;
+  // The generation response can omit its mode. Hosted production decisions must prove live origin.
+  if (!environment) return expected !== "live" || !decision;
+  return environment === expected;
+}
+
 /** @param {"user" | "business"} kind */
 export function diditConfig(kind) {
   if (!isolatedProviderEnvironment()) return null;
@@ -45,6 +60,11 @@ export function diditConfig(kind) {
   const ownerWorkflow = process.env.DIDIT_WORKFLOW_ID?.trim();
   const envWorkflow = kind === "business" ? process.env.DIDIT_COMPANY_WORKFLOW_ID?.trim() : ownerWorkflow;
   const workflow = z.uuid().safeParse(envWorkflow);
-  if (!apiKey || !secret || !workflow.success || (kind === "business" && workflow.data === ownerWorkflow)) return null;
-  return { apiKey, workflowId: workflow.data, secret };
+  if (!apiKey || !secret || !workflow.success) return null;
+  if (kind === "business" && (!z.uuid().safeParse(ownerWorkflow).success ||
+    workflow.data.toLowerCase() === ownerWorkflow?.toLowerCase())) return null;
+  const mode = apiKey.startsWith("sk_test_") ? "sandbox" : apiKey.startsWith("sk_live_") ? "live" : null;
+  const expected = expectedDiditEnvironment();
+  if (mode && expected && mode !== expected) return null;
+  return { apiKey, workflowId: workflow.data.toLowerCase(), secret };
 }

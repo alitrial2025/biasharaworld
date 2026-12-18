@@ -1,6 +1,7 @@
 package com.biashara.app.ui
 
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,19 +27,29 @@ fun LivePaymentSettingsScreen(store: DemoStore, onBack: () -> Unit, onVerify: (c
     }
 
     Page {
-        PageTitle("Online payments", onBack = onBack)
-        AppText("Connect a Kenyan bank account for settlement from card and M-Pesa payments.")
+        PageTitle("Payment methods", onBack = onBack)
         if (backend == null || backend.role != "Owner") {
-            AppText("Ask the business owner to manage settlement.")
+            AppText("Ask the business owner to manage payment methods.")
         } else {
+            val verification = settlement?.optString("verification").orEmpty()
+            if (verification.isNotBlank() && verification != "verified") {
+                AppText("You can save direct methods now. Verify your business before customers can use them.")
+                PrimaryButton("Complete verification", { onVerify(verification == "company_verification_required") }, tone = Green)
+            }
+            DirectPaymentSettings(backend)
+            if (settlement == null || settlement?.optString("status") == "unavailable") {
+                AppText("Buyers pay your own M-Pesa Till or PayBill. Confirm each payment against your merchant statement.")
+                return@Page
+            }
+            AppText("Online checkout", style = MaterialTheme.typography.titleLarge)
+            AppText("Connect a Kenyan bank account for settlement from card and M-Pesa payments.")
+            AppText("Enabled direct methods take precedence for new payments.")
             val status = settlement?.optString("status")
             when (status) {
                 null -> if (backend.error.isBlank()) AppText("Checking settlement setup…")
                 "unavailable" -> AppText("Online payment setup is unavailable.")
                 "verification_required" -> {
                     AppText("Complete merchant verification to connect a settlement account.")
-                    val company = settlement?.optString("verification") == "company_verification_required"
-                    PrimaryButton("Complete verification", { onVerify(company) }, tone = Green)
                 }
                 "unconnected" -> {
                     val banks = settlement?.records("banks").orEmpty().map { it.getString("code") to it.getString("name") }
@@ -52,14 +63,17 @@ fun LivePaymentSettingsScreen(store: DemoStore, onBack: () -> Unit, onVerify: (c
                     AppText("Paystack verifies the account. BiasharaOS saves the bank name and last four digits.")
                     PrimaryButton("Connect bank account", {
                         val details = json("bankCode" to bankCode, "accountNumber" to accountNumber)
-                        accountNumber = ""
-                        backend.action { settlement = backend.paymentSettlement(details) }
+                        backend.action {
+                            settlement = backend.paymentSettlement(details)
+                            accountNumber = ""
+                        }
                     }, enabled = bankCode.isNotBlank() && accountNumber.length in 6..24 && !backend.busy, tone = Green)
                 }
+                "review" -> AppText("Bank setup is not confirmed. Check again shortly. Contact support before resubmitting.")
                 "pending", "connected" -> {
                     val current = settlement
                     AppText("${current?.optString("bankName")} · ending ${current?.optString("lastFour")}")
-                    AppText(if (status == "connected") "Customers can pay delivered orders by card or M-Pesa in My orders."
+                    AppText(if (status == "connected") "Your Paystack settlement account is verified."
                         else "Paystack must verify the account before customers can pay online.")
                 }
             }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas as DrawingCanvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -42,7 +43,7 @@ fun Page(content: @Composable ColumnScope.() -> Unit) {
         Modifier.fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp)
-            .padding(top = 12.dp, bottom = 22.dp),
+            .padding(top = 18.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         content = content,
     )
@@ -70,8 +71,9 @@ fun PageTitle(
             Box(
                 modifier =
                     Modifier.padding(end = 10.dp)
-                        .size(36.dp)
-                        .background(Color(0xFFF3F5F7), CircleShape)
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(Surface)
                         .clickable(onClick = onBack),
                 contentAlignment = Alignment.Center,
             ) {
@@ -101,10 +103,11 @@ fun SurfaceCard(
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(color)
-            .border(1.dp, Line.copy(alpha = 0.65f), RoundedCornerShape(16.dp))
+            .border(1.dp, Line, RoundedCornerShape(14.dp))
             .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         content = content,
     )
 }
@@ -117,7 +120,7 @@ fun SectionTitle(title: String, link: String? = null, onClick: () -> Unit = {}) 
             TextButton(
                 onClick = onClick,
                 contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.height(32.dp),
+                modifier = Modifier.heightIn(min = 44.dp),
             ) {
                 AppText(link, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 AppIcon(
@@ -140,29 +143,15 @@ fun PrimaryButton(
 ) {
     Button(
         onClick = onClick,
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .background(
-                    if (enabled)
-                        Brush.horizontalGradient(
-                            listOf(
-                                if (tone == Green) Color(0xFF00815D) else Color(0xFF26342F),
-                                if (tone == Green) Color(0xFF007653) else tone,
-                            )
-                        )
-                    else Brush.horizontalGradient(listOf(Line, Line)),
-                    RoundedCornerShape(14.dp),
-                ),
+        modifier = modifier.fillMaxWidth().heightIn(min = 50.dp),
         enabled = enabled,
-        shape = RoundedCornerShape(14.dp),
-        colors =
-            ButtonDefaults.buttonColors(
-                containerColor = Color.Transparent,
-                contentColor = Color.White,
-                disabledContainerColor = Color.Transparent,
-            ),
+        shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = tone,
+            contentColor = if (tone == Green && AppDark || tone == Spring) Forest else Color.White,
+            disabledContainerColor = Line,
+            disabledContentColor = Muted,
+        ),
     ) {
         if (icon != null) AppIcon(icon, null, Modifier.padding(end = 10.dp).size(20.dp))
         AppText(text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -178,10 +167,10 @@ fun SearchBox(
 ) {
     Row(
         Modifier.fillMaxWidth()
-            .height(44.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(14.dp))
             .background(Surface)
-            .border(1.dp, Line, RoundedCornerShape(16.dp))
+            .border(1.dp, Line, RoundedCornerShape(14.dp))
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -191,10 +180,10 @@ fun SearchBox(
             onChange,
             modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
             singleLine = true,
-            textStyle = TextStyle(color = Ink, fontFamily = AppFont, fontSize = 13.sp),
+            textStyle = TextStyle(color = Ink, fontFamily = AppFont, fontSize = 14.sp),
             decorationBox = { inner ->
                 Box {
-                    if (value.isEmpty()) AppText(placeholder, fontSize = 12.sp, color = Muted)
+                    if (value.isEmpty()) AppText(placeholder, fontSize = 13.sp, color = Muted)
                     inner()
                 }
             },
@@ -213,16 +202,16 @@ fun FilterPills(items: List<String>, selected: String, onSelect: (String) -> Uni
             val active = item == selected
             Box(
                 Modifier.clip(RoundedCornerShape(50))
-                    .background(if (active) Green else Color(0xFFF3F5F8))
-                    .border(1.dp, if (active) Green else Color(0xFFF3F5F8), RoundedCornerShape(50))
-                    .clickable { onSelect(item) }
-                    .padding(horizontal = 13.dp, vertical = 8.dp)
+                    .background(if (active) Forest else Surface)
+                    .border(1.dp, if (active) Forest else Line, RoundedCornerShape(50))
+                    .selectable(selected = active) { onSelect(item) }
+                    .padding(horizontal = 15.dp, vertical = 11.dp)
             ) {
                 AppText(
                     item,
                     fontSize = 12.sp,
                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (active) Color.White else Muted,
+                    color = if (active) Spring else Ink,
                 )
             }
         }
@@ -230,7 +219,7 @@ fun FilterPills(items: List<String>, selected: String, onSelect: (String) -> Uni
 }
 
 @Composable
-fun IconTile(icon: ImageVector, color: Color = Forest, background: Color = Mint, size: Int = 44) {
+fun IconTile(icon: ImageVector, color: Color = Green, background: Color = Mint, size: Int = 44) {
     Box(
         Modifier.size(size.dp).background(background, RoundedCornerShape(14.dp)),
         contentAlignment = Alignment.Center,
@@ -264,20 +253,28 @@ fun ShopPhoto(modifier: Modifier = Modifier, alignment: Alignment = Alignment.Ce
 }
 
 @Composable
-fun ProfilePhoto(modifier: Modifier = Modifier) {
-    val source =
-        androidx.compose.ui.graphics.ImageBitmap.imageResource(
-            com.biashara.app.R.drawable.shop_photo
-        )
-    DrawingCanvas(modifier) {
-        val unit = source.width / 1024f
-        drawImage(
-            source,
-            srcOffset =
-                androidx.compose.ui.unit.IntOffset((260 * unit).toInt(), (580 * unit).toInt()),
-            srcSize = androidx.compose.ui.unit.IntSize((500 * unit).toInt(), (500 * unit).toInt()),
-            dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
-        )
+fun BrandName(inverse: Boolean = false) {
+    Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+        DrawingCanvas(Modifier.size(28.dp)) {
+            listOf(.55f, 1f, .77f).forEachIndexed { i, fraction ->
+                val x = size.width * (.105f + i * .30f)
+                val height = size.height * .79f * fraction
+                val y = size.height * .89f
+                drawLine(if (inverse) Spring else Green, Offset(x, y),
+                    Offset(x + height * .21f, y - height), size.width * .196f, StrokeCap.Round)
+            }
+        }
+        AppText("BiasharaOS", fontSize = 23.sp, fontWeight = FontWeight.Bold,
+            color = if (inverse) Color.White else Ink, letterSpacing = (-1).sp)
+    }
+}
+
+@Composable
+fun OwnerAvatar(name: String, modifier: Modifier = Modifier) {
+    val initials = name.trim().split(" ").filter { it.isNotBlank() }.take(2)
+        .joinToString("") { it.take(1).uppercase() }
+    Box(modifier.size(48.dp).clip(CircleShape).background(Spring), contentAlignment = Alignment.Center) {
+        AppText(initials.ifEmpty { "B" }, color = Forest, fontWeight = FontWeight.Bold, fontSize = 16.sp)
     }
 }
 
@@ -339,6 +336,7 @@ fun SalesChart(modifier: Modifier = Modifier, bars: Boolean = true,series:List<F
             .91f,
             .82f,
         )
+    val peak = values.maxOrNull()
     Column(modifier) {
         DrawingCanvas(
             Modifier.fillMaxWidth().height(130.dp).semantics {
@@ -355,7 +353,7 @@ fun SalesChart(modifier: Modifier = Modifier, bars: Boolean = true,series:List<F
                 values.forEachIndexed { i, v ->
                     val height = h * v
                     drawRoundRect(
-                        if (i == 7 || i == 14) Color(0xFF0C9D72) else Color(0xFFA6DCC7),
+                        if (v == peak) Green else Green.copy(alpha = .32f),
                         Offset(i * gap + gap * .2f, h - height),
                         Size(gap * .6f, height),
                         CornerRadius(4.dp.toPx(), 4.dp.toPx()),
@@ -383,21 +381,22 @@ fun SalesChart(modifier: Modifier = Modifier, bars: Boolean = true,series:List<F
                     Brush.verticalGradient(listOf(Green.copy(alpha = .20f), Green.copy(alpha = 0f))),
                 )
                 drawPath(p, Green, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
-                drawCircle(Forest, 4.dp.toPx(), Offset(w, h * (1 - values.last())))
+                drawCircle(Green, 4.dp.toPx(), Offset(w, h * (1 - values.last())))
             }
         }
         Row(
             Modifier.fillMaxWidth().padding(top = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            (if (bars) listOf("8 AM", "11 AM", "2 PM", "5 PM", "8 PM")
+            (if (series != null) listOf("Period start", "Period end")
+                else if (bars) listOf("8 AM", "11 AM", "2 PM", "5 PM", "8 PM")
                 else listOf("MON", "TUE", "WED", "THU", "FRI", "SAT"))
                 .forEach {
                     AppText(
                         it,
                         style = MaterialTheme.typography.labelSmall,
                         color = Muted,
-                        fontSize = 9.sp,
+                        fontSize = 10.sp,
                     )
                 }
         }

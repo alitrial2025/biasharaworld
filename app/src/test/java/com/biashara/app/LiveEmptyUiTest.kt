@@ -23,4 +23,15 @@ class LiveEmptyUiTest {
   compose.onNodeWithText("Explore all 20 business tools").performScrollTo().performClick()
   businessFeatures.forEach {f->compose.onNodeWithText(f.title,substring=false).performScrollTo().performClick();compose.onNodeWithText(f.title,substring=false).assertExists();compose.waitForIdle();compose.onNodeWithContentDescription("Go back").performClick()}
  }
+
+ @Test fun aToolShortcutReturnsToThePreviousTool(){
+  compose.onNodeWithText("More").performClick()
+  compose.onNodeWithText("Explore all 20 business tools").performScrollTo().performClick()
+  compose.onNodeWithText("Customer deliveries").performScrollTo().performClick()
+  compose.onNodeWithText("Preview customer shop").performScrollTo().performClick()
+  compose.onNodeWithText("Your demo shop").assertExists()
+  compose.waitForIdle()
+  compose.onNodeWithContentDescription("Go back").performClick()
+  compose.onNodeWithText("Customer deliveries").assertExists()
+ }
 }

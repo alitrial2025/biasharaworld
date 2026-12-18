@@ -1,20 +1,14 @@
 "use client";
 import { T, LocalButton, LocalInput } from "@/components/locale";
 import Link from "next/link";
-import Image from "next/image";
 import { useState, type FormEvent } from "react";
 import {
   ArrowDownToLine,
   ArrowRight,
   BarChart3,
-  CheckCircle2,
-  CreditCard,
   FileText,
-  Leaf,
-  LockKeyhole,
   Plus,
   Sparkles,
-  Sprout,
   Trash2,
   Wallet,
 } from "lucide-react";
@@ -22,7 +16,6 @@ import {
   Avatar,
   Badge,
   Button,
-  CheckList,
   EmptyState,
   Field,
   IconBox,
@@ -36,13 +29,20 @@ import {
   Tabs,
   useToast,
 } from "@/components/ui";
-import { lowStock, money, salesTotal, today } from "@/lib/data";
+import { activityCount, dailyActionPath, dailyActions, productsAtReorderLevel } from "@/lib/workspace-activity";
+import { money, salesTotal, today } from "@/lib/data";
 import { businessReport } from "@/lib/backend/reports";
+import { recordedMethods } from "@/lib/operations";
+import { industries, industryFor } from "@/lib/industries";
+import { useIndustrySummary } from "@/lib/use-industry-summary";
 import { useDemo } from "@/lib/store";
+import type { SubscriptionPlanId } from "@/lib/subscription-plans";
+import { SubscriptionSettings } from "./subscription-settings";
 import { downloadCSV } from "@/lib/csv";
 
 export function ExpensesPage() {
   const { state, store } = useDemo();
+  const canManage = ["Owner", "Manager"].includes(store.workspace?.role ?? "");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [remove, setRemove] = useState<number | null>(null);
@@ -70,9 +70,8 @@ export function ExpensesPage() {
   return (
     <>
       <PageHeading
-        eyebrow="THE LITTLE THINGS ADD UP"
-        title="Keep your spending in sight."
-        description="From transport to electricity. Give every business expense a place."
+        title="Expenses"
+        description="Record business costs and review spending by category."
       >
         <Button
           variant="secondary"
@@ -87,9 +86,9 @@ export function ExpensesPage() {
         >
           <T>Export</T>
         </Button>
-        <Button icon={Plus} onClick={() => setOpen(true)}>
+        {canManage && <Button icon={Plus} onClick={() => setOpen(true)}>
           <T>Record expense</T>
-        </Button>
+        </Button>}
       </PageHeading>
       <div className="stats-grid three-stats">
         <StatCard
@@ -114,7 +113,7 @@ export function ExpensesPage() {
       <section className="panel">
         <div className="table-toolbar">
           <h2>
-            <T>Every little outlay.</T>
+            <T>Expense history</T>
           </h2>
           <SearchField
             value={query}
@@ -171,13 +170,13 @@ export function ExpensesPage() {
                       <T>KES</T> <T>{money(e.amount)}</T>
                     </td>
                     <td>
-                      <LocalButton
+                      {canManage && <LocalButton
                         className="icon-button text-red"
                         aria-label={`Delete ${e.name}`}
                         onClick={() => setRemove(e.id)}
                       >
                         <Trash2 size={16} />
-                      </LocalButton>
+                      </LocalButton>}
                     </td>
                   </tr>
                 ))}
@@ -203,7 +202,7 @@ export function ExpensesPage() {
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title="Give that expense a place."
+        title="Add expense"
         description="Add a business cost to your records."
       >
         <form onSubmit={add}>
@@ -272,7 +271,7 @@ export function ExpensesPage() {
         open={remove !== null}
         onClose={() => setRemove(null)}
         title="Remove this expense?"
-        description="The sample expense total will update."
+        description="Your expense total will update."
       >
         <div className="modal-actions">
           <Button variant="secondary" onClick={() => setRemove(null)}>
@@ -302,20 +301,30 @@ export function ReportsPage() {
   const { state, store } = useDemo();
   const [period, setPeriod] = useState("Month");
   const [metric, setMetric] = useState("Sales");
-  const report=businessReport(state,period);
-  const expenses=report.expenses;
-  const value=metric==='Sales'?report.sales:metric==='Profit'?report.profit:metric==='Expenses'?expenses:state.products.reduce((s,p)=>s+p.cost*p.stock,0);
+  if(!["Owner","Manager"].includes(store.workspace?.role??""))return <p role="alert">Only owners and managers can view business reports.</p>;
+  const report = businessReport(state, period);
+  const stockValue = state.products.reduce((sum, product) => sum + product.cost * product.stock, 0);
+  const totals = { Sales: report.sales, Profit: report.profit, Expenses: report.expenses, Stock: stockValue };
+  const value = totals[metric as keyof typeof totals];
+  const paymentAmounts = new Map<string, number>(recordedMethods.map((method) => [method, 0]));
+  for (const receipt of report.receipts) {
+    for (const payment of receipt.payments) {
+      const method = payment.method === "Bank" ? "Bank transfer" : payment.method;
+      paymentAmounts.set(method, (paymentAmounts.get(method) ?? 0) + payment.amount);
+    }
+  }
+  const totalPayments = [...paymentAmounts.values()].reduce((sum, amount) => sum + amount, 0);
   function exportReport() {
     downloadCSV(
       "business-report.csv",
       ["Metric", "Value KES", "Basis"],
       [
-        ["Today sales", salesTotal(state), "Recorded receipts less returns"],
-        ["Operating profit", report.profit, "Recorded receipts less item costs and expenses"],
-        ["Expenses", expenses, "Recorded expenses for this period"],
+        ["Net sales", report.sales, `Recorded receipts less returns, ${report.start} to ${report.end}`],
+        ["Operating profit", report.profit, `Net sales less item costs and expenses, ${report.start} to ${report.end}`],
+        ["Expenses", report.expenses, `Recorded expenses, ${report.start} to ${report.end}`],
         [
           "Stock value",
-          state.products.reduce((s, p) => s + p.cost * p.stock, 0),
+          stockValue,
           "Current stock at recorded cost",
         ],
         [
@@ -329,9 +338,8 @@ export function ReportsPage() {
   return (
     <>
       <PageHeading
-        eyebrow="SEE THE BIGGER PICTURE"
-        title="A clearer view. A smarter next step."
-        description="Make a little space to look back, so you can move forward."
+        title="Business reports"
+        description="Review sales, costs and profit for a selected period."
       >
         <Button
           variant="secondary"
@@ -373,9 +381,7 @@ export function ReportsPage() {
             <T>
               {metric === "Stock"
                 ? "Stock value at cost"
-                : metric === "Expenses"
-                  ? "All recorded expenses"
-                  : `${period} ${metric.toLowerCase()}`}
+                : `${period} ${metric.toLowerCase()}`}
             </T>
           </span>
           <strong>
@@ -389,7 +395,7 @@ export function ReportsPage() {
             </T>
           </Badge>
         </div>
-        <SalesChart period={period} series={report.series}/>
+        {metric === "Sales" && <SalesChart period={period} series={report.series} />}
       </section>
       <div className="report-bottom-grid">
         <section className="panel">
@@ -440,17 +446,15 @@ export function ReportsPage() {
                 <T>How customers pay.</T>
               </h2>
               <p>
-                <T>Recorded payment portions</T>
+                <T>Recorded payments before refunds for the selected period</T>
               </p>
             </div>
           </div>
 
           <T>
-            {["M-Pesa", "Cash", "Card"].map((method, i) => {
-              const amount = state.sales
-                .filter((s) => s.method === method)
-                .reduce((s, r) => s + r.amount, 0);
-              const total = state.sales.reduce((s, r) => s + r.amount, 0);
+            {!totalPayments && <p className="quiet-note"><T>No payments recorded for this period.</T></p>}
+            {totalPayments > 0 && [...paymentAmounts].filter(([, amount]) => amount > 0).map(([method, amount], i) => {
+              const percentage = (amount / totalPayments) * 100;
               return (
                 <div className="payment-breakdown" key={method}>
                   <div>
@@ -459,15 +463,14 @@ export function ReportsPage() {
                       <T>{method}</T>
                     </span>
                     <strong>
-                      <T>KES</T> <T>{money(amount)}</T>
+                      <T>KES</T> <T>{money(amount / 100)}</T>
                     </strong>
                   </div>
                   <div className={`breakdown-track track-${i}`}>
-                    <span style={{ width: `${(amount / total) * 100}%` }} />
+                    <span style={{ width: `${percentage}%` }} />
                   </div>
                   <small>
-                    <T>{Math.round((amount / total) * 100)}</T>{" "}
-                    <T>% of listed receipts</T>
+                    <T>{Math.round(percentage)}</T><T>% of recorded payments</T>
                   </small>
                 </div>
               );
@@ -484,58 +487,73 @@ export function ReportsPage() {
   );
 }
 
-type Message = { id: number; role: "user" | "assistant"; text: string };
+type Message = { role: "user" | "assistant"; text: string; link?: { slug: string; label: string } };
+const generalQuestions = [
+  "What are today’s sales?",
+  "Who owes me money?",
+  "Where is my money going?",
+];
+
 export function AssistantPage() {
-  const { state } = useDemo();
+  const { state, store } = useDemo();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
+  const industry = industryFor(state.profile.type, store.workspace?.siteKind);
+  const role = store.workspace?.role ?? "";
+  const actions = dailyActions(industry.id, role, industry.siteKind) ?? [];
+  const summary = useIndustrySummary(store.workspace?.businessId, industry.id, role, actions.some((action) => action.queue));
+  const questions = [...actions.flatMap((action) => action.question ? [action.question] : []), ...(["Owner","Manager"].includes(role)?generalQuestions:[])].slice(0, 4);
+  const branch = state.operations.branches.find(({ id }) => id === state.operations.activeBranch)?.name ?? "Active branch";
+
   function ask(question: string) {
     const q = question.trim();
     if (!q) return;
-    let response: string;
     const lower = q.toLowerCase();
-    if (/stock|restock|shelf|shelves/.test(lower)) {
-      const products = lowStock(state);
-      response = products.length
-        ? `A little shelf check: ${products.map((p) => `${p.name} (${p.stock} left)`).join(", ")}. These are at or below their reorder points. Review demand and supplier lead times before preparing your next order.`
-        : "Your sample products are all above their reorder points. Review what’s selling fastest before your next order.";
+    const action = actions.find((item) => item.question?.toLowerCase() === lower);
+    let text: string;
+    let link: Message["link"];
+    if(!["Owner","Manager"].includes(role)&&!action){
+      text="Ask your manager about business totals. For help with this workspace, open Account centre.";
+      link={slug:"centre",label:"Account centre"};
+    } else if (action?.queue) {
+      const count = summary.counts?.[action.queue.module];
+      text = typeof count === "number"
+        ? `All branches · ${action.label}: ${count}`
+        : "Current work counts are unavailable. Open the records to check the latest status.";
+      link = { slug: dailyActionPath(action), label: action.label };
+    } else if (action?.metric && action.metric !== "reorder") {
+      text = `${action.metric === "bookingsToday" ? "All branches" : branch} · ${action.label}: ${activityCount(state, action.metric)}`;
+      link = { slug: dailyActionPath(action), label: action.label };
+    } else if (/stock|restock|shelf|shelves/.test(lower)) {
+      const products = productsAtReorderLevel(state);
+      const examples = products.slice(0, 5).map((product) => `${product.name} (${product.stock})`).join(", ");
+      text = products.length
+        ? `${branch} has ${products.length} products at or below their reorder level. ${examples}.`
+        : `No products in ${branch} are at or below their reorder level.`;
+      link = { slug: "inventory", label: "Inventory" };
     } else if (/owe|debt|balance|credit|customer/.test(lower)) {
-      const customers = state.customers
-        .filter((c) => c.balance > 0)
-        .sort((a, b) => b.balance - a.balance);
-      response = `Your customers have KES ${money(customers.reduce((s, c) => s + c.balance, 0))} outstanding. ${customers
-        .slice(0, 3)
-        .map((c) => `${c.name}: KES ${money(c.balance)}`)
-        .join(
-          "; ",
-        )}. Open Customers to record a sample repayment. No reminders are sent.`;
-    } else if (/expense|spend|cost/.test(lower)) {
-      response = `Your recorded expenses add up to KES ${money(state.expenses.reduce((s, e) => s + e.amount, 0))}. ${state.expenses.length} records are in your expense book. Review the categories in Expenses to see what is keeping the shop running.`;
-    } else if (/sale|today|business|profit|week/.test(lower)) {
-      response = `Here’s a little clarity for ${state.profile.business}: today’s recorded sales are KES ${money(salesTotal(state))}, recorded expenses are KES ${money(state.expenses.reduce((s, e) => s + e.amount, 0))}, and ${lowStock(state).length} products need a stock check. Operating profit from these records is KES ${money(businessReport(state).profit)}.`;
+      const balance = state.customers.reduce((sum, customer) => sum + Math.max(0, customer.balance), 0);
+      text = `Your business has KES ${money(balance)} in recorded customer balances across all branches.`;
+      link = { slug: "customers", label: "Customers" };
+    } else if (/expense|spend|cost|money going/.test(lower)) {
+      const total = state.expenses.reduce((sum, expense) => sum + expense.amount, 0);
+      text = `Your business has KES ${money(total)} in recorded expenses across all branches.`;
+      link = { slug: "expenses", label: "Expenses" };
+    } else if (/sale|today|week|profit/.test(lower)) {
+      const period = lower.includes("week") ? "Week" : "Day";
+      const sales = period === "Day" ? salesTotal(state) : businessReport(state, period).sales;
+      text = `${branch} recorded KES ${money(sales)} in sales after returns ${period === "Day" ? "today" : "over the last seven days"}.`;
+      if (lower.includes("profit")) text += " Reports show cost and expense details.";
+      link = { slug: "reports", label: "Reports" };
     } else {
-      response =
-        "I can help you explore this demo shop’s sales, stock, expenses and customer balances. Try ‘What should I restock?’ or ‘Who owes me money?’ These are rule-based summaries; a live AI service is planned for a later phase.";
+      text = "Choose a suggested question to review recorded sales, expenses, customer balances or sector activity.";
     }
-    setMessages((m) => [
-      ...m,
-      { id: Date.now(), role: "user", text: q },
-      { id: Date.now() + 1, role: "assistant", text: response },
-    ]);
+    setMessages((history) => [...history, { role: "user", text: q }, { role: "assistant", text, link }]);
     setInput("");
   }
   return (
     <>
-      <PageHeading
-        eyebrow="A LITTLE EXTRA CLARITY"
-        title="Good questions. Brighter next steps."
-        description="Your business assistant, with room for your next idea."
-      >
-        <Badge tone="purple">
-          <Sparkles size={12} />
-          <T>BiasharaAI preview</T>
-        </Badge>
-      </PageHeading>
+      <PageHeading title="BiasharaAI" description="Ask for a summary of your recorded business activity." />
       <section className="panel assistant-workspace">
         <div className="assistant-top">
           <span className="ai-orb">
@@ -568,18 +586,10 @@ export function AssistantPage() {
                   <T>What’s on your mind,</T>{" "}
                   <T>{state.profile.name.split(" ")[0]}</T> <T>?</T>
                 </h2>
-                <p>
-                  <T>A clearer picture can start with one good question.</T>
-                </p>
                 <div className="suggestion-grid">
                   <T>
-                    {[
-                      "How is my business doing today?",
-                      "What should I restock?",
-                      "Who owes me money?",
-                      "Where is my money going?",
-                    ].map((q) => (
-                      <LocalButton key={q} onClick={() => ask(q)}>
+                    {questions.map((q) => (
+                      <LocalButton key={q} disabled={summary.loading && actions.some((action) => action.queue && action.question === q)} onClick={() => ask(q)}>
                         <Sparkles size={15} />
                         <span>
                           <T>{q}</T>
@@ -591,8 +601,8 @@ export function AssistantPage() {
                 </div>
               </div>
             ) : (
-              messages.map((m) => (
-                <div className={`chat-message message-${m.role}`} key={m.id}>
+              messages.map((m, index) => (
+                <div className={`chat-message message-${m.role}`} key={index}>
                   <T>
                     {m.role === "assistant" ? (
                       <span className="ai-orb">
@@ -612,6 +622,7 @@ export function AssistantPage() {
                     <p>
                       <T>{m.text}</T>
                     </p>
+                    {m.link && <Link className="text-link" href={`/dashboard/${m.link.slug}`}><T>{m.link.label}</T><ArrowRight size={14} /></Link>}
                   </div>
                 </div>
               ))
@@ -627,7 +638,7 @@ export function AssistantPage() {
         >
           <LocalInput
             aria-label="Ask BiasharaAI"
-            placeholder="Ask a little question about your business…"
+            placeholder="Ask about your recorded activity…"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             maxLength={500}
@@ -643,8 +654,7 @@ export function AssistantPage() {
         </form>
         <p className="quiet-note centered">
           <T>
-            Local sample responses from your demo data. Check your records
-            before making a business decision.
+            Summaries use rules and the records loaded in your workspace.
           </T>
         </p>
       </section>
@@ -652,117 +662,10 @@ export function AssistantPage() {
   );
 }
 
-export function FinancingPage() {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <PageHeading
-        eyebrow="MAKE ROOM FOR YOUR NEXT BIG THING"
-        title="Small steps. Bigger possibilities."
-        description="Explore what business funding could look like, when the time is right."
-      />
-      <section className="financing-panel panel">
-        <div className="financing-art">
-          <Image
-            src="/images/financing.webp"
-            alt="A green plant growing from a stack of gold coins"
-            width={1024}
-            height={1024}
-          />
-        </div>
-        <div>
-          <Badge tone="amber">
-            <T>PLANNED FEATURE</T>
-          </Badge>
-          <h2>
-            <T>A little support for</T>
-            <br />
-            <T>your next chapter.</T>
-          </h2>
-          <p>
-            <T>
-              More stock. A fresh sign. Your next branch. We’re exploring a
-              simpler way for businesses to discover funding options based on
-              their trading history.
-            </T>
-          </p>
-          <CheckList
-            items={[
-              "A clear application experience",
-              "Transparent terms before any commitment",
-              "Options that fit the way you do business",
-            ]}
-          />
-          <Button variant="dark" onClick={() => setOpen(true)} arrow>
-            <T>Explore the funding preview</T>
-          </Button>
-          <p className="quiet-note">
-            <T>
-              No lending partner, eligibility decision or application is active
-              in this preview.
-            </T>
-          </p>
-        </div>
-      </section>
-      <div className="role-cards">
-        <T>
-          {[
-            [
-              "Build your picture",
-              "Keep sales and expense records together to better understand what your business needs.",
-            ],
-            [
-              "Understand the cost",
-              "Compare repayment totals, fees and timing before you consider any borrowing.",
-            ],
-            [
-              "Choose your next step",
-              "Funding is one option. Start with a plan for how it would help your business grow.",
-            ],
-          ].map(([h, p]) => (
-            <article className="panel" key={h}>
-              <Sprout size={23} />
-              <h3>
-                <T>{h}</T>
-              </h3>
-              <p>
-                <T>{p}</T>
-              </p>
-            </article>
-          ))}
-        </T>
-      </div>
-      <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        title="A possibility we’re still growing."
-        description="Funding is a planned feature. This preview does not assess eligibility, collect financial documents, or submit a loan application."
-      >
-        <div className="success-state">
-          <Leaf size={38} />
-          <h3>
-            <T>Start with a clearer picture.</T>
-          </h3>
-          <p>
-            <T>
-              Your demo reports are a useful place to explore sales, expenses
-              and stock before planning your next step.
-            </T>
-          </p>
-          <Button href="/dashboard/reports" arrow>
-            <T>Explore your reports</T>
-          </Button>
-        </div>
-      </Modal>
-    </>
-  );
-}
-
-export function SettingsPage() {
+export function SettingsPage({ billing, preferred }: { billing?: boolean; preferred?: SubscriptionPlanId }) {
   const { state, store } = useDemo();
-  const [tab, setTab] = useState("Business profile");
-  const [reset, setReset] = useState(false);
-  const [billing, setBilling] = useState(false);
+  const [tab, setTab] = useState(billing ? "Plan & billing" : "Business profile");
+  const canEdit = ["Owner", "Manager"].includes(store.workspace?.role ?? "");
   const toast = useToast();
   async function save(e: FormEvent<HTMLFormElement>) {
  try {
@@ -775,7 +678,7 @@ export function SettingsPage() {
       email: String(f.get("email")).trim(),
       phone: String(f.get("phone")),
       location: String(f.get("location")).trim(),
-      type: String(f.get("type")),
+      ...(store.workspace?.role === "Owner" ? { type: String(f.get("type")) } : {}),
     });
     toast("Business profile saved.");
   
@@ -784,13 +687,17 @@ export function SettingsPage() {
   return (
     <>
       <PageHeading
-        eyebrow="MAKE YOURSELF AT HOME"
-        title="Your business. Your way."
-        description="The details, preferences and little things that make it yours."
+        title="Settings"
+        description="Manage your business profile and workspace preferences."
       />
       <div className="settings-extra-links">
+        {store.workspace?.role === "Owner" && <Link className="text-link" href="/dashboard?setup=1"><T>Business setup and tour</T></Link>}
         {store.workspace && ["Owner", "Manager"].includes(store.workspace.role) && (
-          <Link className="text-link" href="/dashboard/imports">Import business records</Link>
+          <>
+            <Link className="text-link" href="/dashboard/imports">Import business records</Link>
+            <Link className="text-link" href="/dashboard/team">Your team</Link>
+            <Link className="text-link" href="/dashboard/industries">Industry workflows</Link>
+          </>
         )}
         {store.workspace && ["Owner", "Manager"].includes(store.workspace.role) && (
           <Link className="text-link" href="/dashboard/bookings">Services and bookings</Link>
@@ -804,6 +711,14 @@ export function SettingsPage() {
         {store.workspace?.role === "Owner" && (
           <Link className="text-link" href="/dashboard/payments">Online payments</Link>
         )}
+        {store.workspace?.role === "Owner" && (
+          industryFor(state.profile.type, store.workspace?.siteKind).siteKind === "website" ?
+            <Link className="text-link" href="/dashboard/website"><T>Website builder</T></Link> :
+            <Link className="text-link" href="/dashboard/online-shop"><T>Shop builder</T></Link>
+        )}
+        <Link className="text-link" href="/dashboard/financing"><T>Borrowing planner</T></Link>
+        <Link className="text-link" href="/dashboard/centre">Account centre · Alerts, support and sponsored access</Link>
+        <Link className="text-link" href="/dashboard/subscription"><T>Plan and subscription</T></Link>
         <Link className="text-link" href="/dashboard/preferences">
           <T>Language, theme & reading size →</T>
         </Link>
@@ -839,15 +754,16 @@ export function SettingsPage() {
                 <div className="panel-heading">
                   <div>
                     <h2>
-                      <T>A little about your business.</T>
+                      <T>Business profile</T>
                     </h2>
                     <p>
                       <T>These details are saved to your business.</T>
                     </p>
                   </div>
-                  <Avatar name={state.profile.name} photo />
+                  <Avatar name={state.profile.name} />
                 </div>
                 <form onSubmit={save} key={state.profile.email}>
+                  <fieldset disabled={!canEdit} className="profile-fields">
                   <div className="form-grid">
                     <Field
                       label="Your full name"
@@ -882,25 +798,13 @@ export function SettingsPage() {
                       defaultValue={state.profile.location}
                       required
                     />
-                    <SelectField
-                      label="Business type"
-                      name="type"
-                      defaultValue={state.profile.type}
-                    >
-                      <T>
-                        {[
-                          "Retail shop",
-                          "Mini market",
-                          "Wholesale",
-                          "Service business",
-                          "Other",
-                        ].map((t) => (
-                          <option key={t}>
-                            <T>{t}</T>
-                          </option>
-                        ))}
-                      </T>
-                    </SelectField>
+                    {store.workspace?.role === "Owner" ? (
+                      <SelectField label="Business type" name="type" key={state.profile.type} defaultValue={industryFor(state.profile.type, store.workspace?.siteKind).id}>
+                        {industries.map(industry => <option key={industry.id} value={industry.id}>{industry.label}</option>)}
+                      </SelectField>
+                    ) : (
+                      <div className="settings-fixed-value"><span>Business type</span><strong>{industryFor(state.profile.type, store.workspace?.siteKind).label}</strong></div>
+                    )}
                   </div>
                   <div className="settings-fixed-value">
                     <span>
@@ -910,11 +814,10 @@ export function SettingsPage() {
                       <T>🇰🇪 KES · Kenyan Shilling</T>
                     </strong>
                   </div>
-                  <div className="modal-actions">
-                    <Button type="submit">
-                      <T>Save changes</T>
-                    </Button>
-                  </div>
+                  </fieldset>
+                  {canEdit && <div className="modal-actions">
+                    <Button type="submit"><T>Save changes</T></Button>
+                  </div>}
                 </form>
               </>
             ) : tab === "Notifications" ? (
@@ -922,7 +825,7 @@ export function SettingsPage() {
                 <div className="panel-heading">
                   <div>
                     <h2>
-                      <T>A little nudge, at the right time.</T>
+                      <T>Notification preferences</T>
                     </h2>
                     <p>
                       <T>
@@ -953,7 +856,7 @@ export function SettingsPage() {
                     [
                       "weeklyReport",
                       "Weekly business report",
-                      "Make a little time for the bigger picture.",
+                      "Review sales and expenses.",
                     ],
                   ].map(([key, title, desc]) => (
                     <div className="notification-setting" key={key}>
@@ -968,10 +871,11 @@ export function SettingsPage() {
                       <LocalButton
                         type="button"
                         className={`toggle ${state.notifications[key] ? "on" : ""}`}
+                        disabled={!canEdit || store.busy}
                         role="switch"
                         aria-checked={state.notifications[key]}
                         aria-label={title}
-                        onClick={async () => await store.toggleNotification(key)}
+                        onClick={() => void store.toggleNotification(key).catch(() => { /* Connection banner reports the failure. */ })}
                       >
                         <span />
                       </LocalButton>
@@ -980,57 +884,17 @@ export function SettingsPage() {
                 </T>
               </>
             ) : tab === "Plan & billing" ? (
-              <>
-                <div className="panel-heading">
-                  <div>
-                    <h2>
-                      <T>A little room to grow.</T>
-                    </h2>
-                    <p>
-                      <T>Proposed plans · billing is not connected.</T>
-                    </p>
-                  </div>
-                </div>
-                <div className="current-plan">
-                  <Badge>
-                    <T>YOUR PLAN</T>
-                  </Badge>
-                  <h3>
-                    <T>{state.profile.plan}</T>
-                  </h3>
-                  <p>
-                    <T>
-                      Free development access. Billing is not connected.
-                    </T>
-                  </p>
-                  <Button
-                    variant="secondary"
-                    onClick={() => setBilling(true)}
-                    icon={CreditCard}
-                  >
-                    <T>Compare preview plans</T>
-                  </Button>
-                </div>
-                <div className="billing-empty">
-                  <LockKeyhole size={22} />
-                  <div>
-                    <strong>
-                      <T>No payment method on file.</T>
-                    </strong>
-                    <p>
-                      <T>
-                        Subscription billing is unavailable. Use Online payments to manage customer payment settlement.
-                      </T>
-                    </p>
-                  </div>
-                </div>
-              </>
+              <SubscriptionSettings
+                key={store.workspace?.businessId}
+                owner={store.workspace?.role === "Owner"}
+                preferred={preferred}
+              />
             ) : (
               <>
                 <div className="panel-heading">
                   <div>
                     <h2>
-                      <T>A fresh start, whenever you need it.</T>
+                      <T>Business data</T>
                     </h2>
                     <p>
                       <T>Manage your shared business records.</T>
@@ -1044,7 +908,7 @@ export function SettingsPage() {
                     </h3>
                     <p>
                       <T>
-                        Export your demo products, customers, sales and expenses
+                        Export your products, customers, sales and expenses
                         as separate CSV files from their pages.
                       </T>
                     </p>
@@ -1054,7 +918,7 @@ export function SettingsPage() {
                     variant="secondary"
                     icon={ArrowDownToLine}
                   >
-                    <T>Export a snapshot</T>
+                    <T>Open reports</T>
                   </Button>
                 </div>
                 <div className="data-setting"><p>Your business records are private. You can export a copy whenever you need it.</p><Button onClick={()=>void store.signOut()}>Sign out of this device</Button></div>
@@ -1067,73 +931,7 @@ export function SettingsPage() {
           </T>
         </section>
       </div>
-      <Modal
-        open={reset}
-        onClose={() => setReset(false)}
-        title="Ready for a fresh start?"
-        description="This will replace all BiasharaOS demo changes in this browser with the original sample shop."
-      >
-        <div className="modal-actions">
-          <Button variant="secondary" onClick={() => setReset(false)}>
-            <T>Keep my changes</T>
-          </Button>
-          <Button
-            variant="danger"
-            onClick={() => {
-              store.reset();
-              setReset(false);
-              toast("A fresh demo shop, ready for you.");
-            }}
-          >
-            <T>Reset demo data</T>
-          </Button>
-        </div>
-      </Modal>
-      <Modal
-        open={billing}
-        onClose={() => setBilling(false)}
-        title="Room for every stage."
-        description="Proposed launch plans. Choosing a demo plan never starts a subscription."
-      >
-        <div className="plan-picker">
-          <T>
-            {[
-              ["Starter", "KES 0", "The everyday essentials."],
-              ["Growth", "KES 990 / month", "More insight, more room."],
-              ["Business", "KES 2,490 / month", "Tools for a growing team."],
-            ].map(([name, price, text]) => (
-              <LocalButton
-                key={name}
-                onClick={async () => {
-                  toast("Billing is not connected. Your free development account is unchanged.","info");
-                  setBilling(false);
-                  
-                }}
-              >
-                <div>
-                  <strong>
-                    <T>{name}</T>
-                  </strong>
-                  <span>
-                    <T>{text}</T>
-                  </span>
-                </div>
-                <strong>
-                  <T>{price}</T>
-                </strong>
 
-                <T>
-                  {state.profile.plan === name && <CheckCircle2 size={19} />}
-                </T>
-              </LocalButton>
-            ))}
-          </T>
-        </div>
-        <Link href="/pricing" className="text-link">
-          <T>See full plan comparison</T>
-          <ArrowRight size={15} />
-        </Link>
-      </Modal>
     </>
   );
 }

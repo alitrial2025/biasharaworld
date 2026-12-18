@@ -102,6 +102,20 @@ class ExpansionUiTest {
     }
 
     @Test
+    fun industryWorkflowKeepsSelectedSectorWhenReturningFromShortcut() {
+        compose.onNodeWithText("More").performClick()
+        compose.onNodeWithText("Explore all 20 business tools").performScrollTo().performClick()
+        compose.onNodeWithText("Industry workflows").performScrollTo().performClick()
+        compose.onNodeWithText("Transport and logistics").performClick()
+        compose.onNodeWithText("Healthcare administration").performClick()
+        compose.onNodeWithText("Supplies check").assertExists()
+        compose.onNodeWithText("Batches & expiry").performClick()
+        compose.onNodeWithContentDescription("Go back").performClick()
+        compose.onNodeWithText("Healthcare administration").assertExists()
+        compose.onNodeWithText("Supplies check").assertExists()
+    }
+
+    @Test
     fun registerFormOpensClosesAndPersists() {
         compose.onNodeWithText("More").performClick()
         compose.onNodeWithText("Explore all 20 business tools").performScrollTo().performClick()

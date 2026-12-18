@@ -2,6 +2,10 @@ package com.biashara.app.ui
 
 enum class Screen {
     HOME,
+    SEARCH,
+    SHOPS,
+    INDUSTRY,
+    TEAM,
     SALES,
     NEW_SALE,
     STOCK,
@@ -16,10 +20,14 @@ enum class Screen {
     VERIFICATION,
     COMPANY_VERIFICATION,
     PAYMENT_SETTINGS,
+    CENTRE,
+    SUBSCRIPTION,
     PAYMENT_ACTIVITY,
     SETTLEMENT_RECONCILIATION,
     BUSINESS_IMPORT,
     SERVICE_BOOKINGS,
+    CUSTOMER_ACCESS,
+    SHOP_SETUP,
     CUSTOMER_SERVICE,
     FINANCIAL_OVERVIEW,
     ASSISTANT,
@@ -27,5 +35,6 @@ enum class Screen {
     PROFILE,
     SETUP,
     TOOLS,
+    SECTOR_WORK,
     FEATURE,
 }
