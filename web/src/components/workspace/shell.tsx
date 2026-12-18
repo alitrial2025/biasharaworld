@@ -2,6 +2,7 @@
 
 import { customerReturn } from "@/lib/storefront";
 import { SetupGuide } from "./setup-guide";
+import {CentrePage,CentreLink} from "./centre";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -376,6 +377,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
     if (!store.authenticated) router.replace("/login"+suffix);
     else if (!store.workspace && !store.error) router.replace("/onboarding"+suffix);
   }, [store.ready, store.authenticated, store.workspace, store.error, router,suffix]);
+  if(store.gate===423)return <CentrePage/>;
   if (!store.ready || !store.authenticated || !store.workspace) {
     return (
       <main id="main-content" className="container section">
@@ -498,6 +500,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
         </nav>
         <div className="sidebar-bottom">
           <nav>
+            <CentreLink close={()=>setMobile(false)}/>
             {role === "Owner" &&
               industry.siteKind === "shop" &&
               !curated &&

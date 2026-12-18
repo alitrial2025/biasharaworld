@@ -94,6 +94,7 @@ export function AuthPage({
   if (chosen) params.set("industry", chosen.id);
   const nextQuery = params.size ? "?" + params.toString() : "";
   function afterLogin() {
+    if(store.gate===423)return "/dashboard/centre";
     if (destination) return destination;
     return store.workspace
       ? planDestination(true, preferred)

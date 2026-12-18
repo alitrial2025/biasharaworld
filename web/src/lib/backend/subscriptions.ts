@@ -1,3 +1,4 @@
+import { checkExports } from "./platform";
 import { admin, ApiError } from "./server";
 import {
   effectivePlan,
@@ -14,7 +15,7 @@ export async function businessSubscription(
   const { data, error } = await db
     .from("businesses")
     .select(
-      "growth_trial_ends_at,business_subscriptions(requested_plan,active_plan,period_ends_at)",
+      "bonus_ends_at,growth_trial_ends_at,business_subscriptions(requested_plan,active_plan,period_ends_at)",
     )
     .eq("id", businessId)
     .single();
@@ -22,6 +23,27 @@ export async function businessSubscription(
     throw new ApiError("Could not load your subscription plan.", 503);
   const child = data.business_subscriptions;
   const row = Array.isArray(child) ? child[0] : child;
+  const paid =
+    row?.active_plan &&
+    row.active_plan !== "starter" &&
+    Date.parse(row.period_ends_at) > Date.now();
+  if (!paid && Date.parse(data.bonus_ends_at) > Date.now()) {
+    const deadline =
+      Date.parse(data.growth_trial_ends_at) > Date.parse(data.bonus_ends_at)
+        ? data.growth_trial_ends_at
+        : data.bonus_ends_at;
+    return {
+      bonus: true,
+      ...subscriptionAccess(
+        {
+          requestedPlan: subscriptionPlanId(row?.requested_plan) ?? null,
+          activePlan: null,
+          periodEndsAt: row?.period_ends_at ?? null,
+        },
+        deadline,
+      ),
+    };
+  }
   return subscriptionAccess(
     {
       requestedPlan: subscriptionPlanId(row?.requested_plan) ?? null,
@@ -56,6 +78,7 @@ export async function requireSubscriptionFeature(
   businessId: string,
   feature: "advancedReports" | "csvExports",
 ) {
+  if (feature === "csvExports") await checkExports(businessId);
   const plan = await entitlements(businessId);
   if (plan && !plan[feature])
     throw new ApiError("This feature requires Growth or Business access.", 403);

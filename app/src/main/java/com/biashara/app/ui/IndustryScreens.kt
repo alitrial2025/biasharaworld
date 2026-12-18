@@ -107,6 +107,7 @@ internal fun LiveIndustryHome(
                 OwnerAvatar(store.ownerName)
             }
         }
+        store.backend?.let { CentreAlerts(it,open) }
         if (role == "Owner") store.backend?.let { backend ->
             BusinessSetupGuide(backend.slug + "." + industry.id, backend::setupGuide, open)
         }
@@ -233,6 +234,7 @@ internal fun WorkspaceSearchScreen(
 internal fun LiveWorkspaceMore(store: DemoStore, role: String, industry: Industry, open: (String, String) -> Unit) {
     Page {
         PageTitle("Settings", store.businessName)
+        PrimaryButton("Account centre · Alerts and support", { open("centre","") })
         SurfaceCard {
             TextButton(onClick = { open("settings", "") }) { AppText("Business profile") }
             TextButton(onClick = { open("preferences", "") }) { AppText("Preferences") }

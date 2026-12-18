@@ -46,8 +46,15 @@ internal class SessionVault(context: Context) {
     }
     fun write(value:JSONObject?){writeValue(value,"session")}
     fun read()=readValue("session")
-    fun writePending(value:JSONObject?){writeValue(value,"pending")}
-    fun readPending()=readValue("pending")
+    fun writePending(scope:String,value:JSONObject?){writeValue(value,"pending.$scope")}
+    fun readPending(scope:String)=readValue("pending.$scope")
+    fun upgradePending(scope:String){
+        val old=readValue("pending")?:return
+        writePending(scope,old)
+        writeValue(null,"pending")
+    }
+    fun readCash(scope:String)=readValue("cash.$scope")?.records("items").orEmpty()
+    fun saveCash(scope:String,items:List<JSONObject>)=writeValue(json("items" to JSONArray(items)),"cash.$scope")
 }
 
 class BackendException(message: String, val status: Int = 0): Exception(message)
@@ -72,6 +79,10 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
     var slug by mutableStateOf(""); private set
     var role by mutableStateOf(""); private set
     var siteKind by mutableStateOf<String?>(null); private set
+    var gate by mutableIntStateOf(0); private set
+    private var businessId = ""
+    var expenses by mutableStateOf(emptyList<JSONObject>()); private set
+    private val cashScope get() = "$accountId.$businessId"
     private var pending:JSONObject?=null
     val hasPending: Boolean get()=pending!=null
     val accountId: String get() = session?.optJSONObject("user")?.optString("id").orEmpty()
@@ -121,6 +132,7 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
             val status=connection.responseCode
             val raw=(if(status in 200..299)connection.inputStream else connection.errorStream)?.bufferedReader()?.use{it.readText()}?:"{}"
             if (status !in 200..299) {
+                if(!auth && token!=null && status in listOf(423,428) && base==BuildConfig.API_URL) gate=status
                 val result = parseJson(raw)
                 throw BackendException(result.optString("error_description", result.optString("msg", result.optString("message", result.optString("error", "Could not complete request ($status).")))), status)
             }
@@ -212,9 +224,11 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
 
     private suspend fun api(body:JSONObject?=null)=http(BuildConfig.API_URL,"/api/workspace",if(body==null)"GET" else "POST",body,token())
     private fun clear() {
+        gate = 0
+        businessId = ""
+        expenses = emptyList()
         session = null
         vault.write(null)
-        vault.writePending(null)
         authenticated = false
         workspaceLoaded = false
         recovery = false
@@ -232,7 +246,8 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
             try {
                 session = vault.read()
                 if (session != null) {
-                    pending = vault.readPending()
+                    vault.upgradePending(accountId)
+                    pending = vault.readPending(accountId)
                     authenticated = true
                     recovery = session?.optBoolean(RECOVERY_SESSION_FLAG) == true
                     if (!recovery) load()
@@ -332,8 +347,39 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
             if (!isRecovery) load()
         }
     }
+    suspend fun centre(body:JSONObject?=null) =
+        http(BuildConfig.API_URL,"/api/centre",if(body==null)"GET" else "POST",body,token())
+    suspend fun revokeOthers() {
+        http(BuildConfig.SUPABASE_URL,"/auth/v1/logout?scope=others","POST",json(),token(),true)
+    }
+    fun queueCash(name:String,amount:Double) {
+        require(name.isNotBlank() && name.length<=120 && amount>0 && amount<=1e9 && businessId.isNotBlank() && accountId.isNotBlank()) { "Check amount and description." }
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.US).apply { timeZone=java.util.TimeZone.getTimeZone("Africa/Nairobi") }.format(java.util.Date())
+        val entry=json("requestId" to UUID.randomUUID().toString(),"businessId" to businessId,
+            "command" to json("type" to "addExpense","expense" to json("name" to name.trim(),"date" to today,"amount" to amount,"method" to "Cash","category" to "Other")))
+        val items=expenses+entry
+        vault.saveCash(cashScope,items)
+        expenses=items
+    }
+    suspend fun syncCash() = mutex.withLock {
+        val key=cashScope
+        while(expenses.isNotEmpty() && key==cashScope && pending==null){
+            val request=JSONObject(expenses.first().toString()).put("revision",revision)
+            val response=try { api(request) } catch(e:BackendException){
+                if(e.status==409)load()
+                throw e
+            }
+            if(key!=cashScope)return@withLock
+            vault.saveCash(key,expenses.drop(1))
+            accept(response.getJSONObject("workspace"))
+        }
+    }
     suspend fun load() {
-        val response = api()
+        val response = try { api() } catch(e:BackendException){
+            if (e.status in listOf(428,423)) gate=e.status
+            throw e
+        }
+        gate=0
         if (!response.has("workspace")) throw BackendException("Could not load your business. Try again.")
         accept(if (response.isNull("workspace")) null else response.getJSONObject("workspace"))
     }
@@ -427,13 +473,16 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
             slug = nextSlug
             role = nextRole
         }
+        pending=vault.readPending(accountId)
+        businessId=workspace?.optString("businessId").orEmpty()
+        expenses=if(businessId.isBlank())emptyList() else vault.readCash(cashScope)
         siteKind = workspace?.optString("siteKind")?.takeIf { it == "shop" || it == "website" }
         hasBusiness = workspace != null
         workspaceLoaded = true
     }
     suspend fun createBusiness(name:String,business:String,location:String,type:String){accept(api(json("type" to "createBusiness","profile" to json("name" to name.trim(),"business" to business.trim(),"location" to location.trim(),"type" to type))).getJSONObject("workspace"))}
     suspend fun signOut() {
-        if (pending != null) throw BackendException("Retry the unconfirmed request before signing out.")
+        if (pending != null && gate==0 && workspaceLoaded) throw BackendException("Retry the unconfirmed request before signing out.")
         try {
             http(BuildConfig.SUPABASE_URL, "/auth/v1/logout", "POST", json(), token(), true)
         } catch (e: CancellationException) {
@@ -446,13 +495,13 @@ class LiveBackend(context: Context, private val scope: CoroutineScope, private v
     private fun draft()=store.operations.state.let {o->json("cart" to JSONObject(store.cart.mapKeys{it.key.toString()}),"customer" to o.optString("customer","Walk-in customer"),"discount" to o.optLong("discount"),"discountKind" to o.optString("discountKind","percent"),"promotion" to o.optString("promotion"),"redeem" to o.optInt("redeem"))}
     suspend fun command(command:JSONObject):JSONObject=mutex.withLock {
         if (pending != null) throw BackendException("Retry the previous unconfirmed request first.")
-        pending=json("requestId" to UUID.randomUUID().toString(),"revision" to revision,"command" to command,"draft" to draft())
-        try{vault.writePending(pending)}catch(e:Exception){pending=null;throw e}
+        pending=json("businessId" to businessId,"requestId" to UUID.randomUUID().toString(),"revision" to revision,"command" to command,"draft" to draft())
+        try{vault.writePending(accountId,pending)}catch(e:Exception){pending=null;throw e}
         sendPending()
     }
     private suspend fun sendPending():JSONObject {
-        try{val response=api(pending?:throw BackendException("No request to retry."));pending=null;vault.writePending(null);accept(response.getJSONObject("workspace"));val result=response.getJSONObject("result");store.operations.confirmedId(result.optInt("id"));notice=result.optString("message","Saved to your business.");return result}
-        catch(e:BackendException){if(e.status in 400..499){pending=null;vault.writePending(null);if(e.status==409)load()};throw e}
+        try{val response=api(pending?:throw BackendException("No request to retry."));pending=null;vault.writePending(accountId,null);accept(response.getJSONObject("workspace"));val result=response.getJSONObject("result");store.operations.confirmedId(result.optInt("id"));notice=result.optString("message","Saved to your business.");return result}
+        catch(e:BackendException){if(e.status in 400..499 && e.status !in listOf(401,408,423,428,429)){pending=null;vault.writePending(accountId,null);if(e.status==409)load()};throw e}
     }
     fun retry(){action{sendPending()}}
     fun perform(action:String,values:Map<String,String> = emptyMap(),done:()->Unit={}){this.action{command(nativeCommand(action,values,store));done()}}

@@ -1,3 +1,4 @@
+import {CentrePage} from "@/components/workspace/centre";
 import { FinancingPage } from "@/components/workspace/borrowing";
 import { subscriptionPlanId } from "@/lib/subscription-plans";
 import { StorefrontBuilder } from "@/components/workspace/storefront-builder";
@@ -26,6 +27,7 @@ import {
   SettingsPage,
 } from "@/components/workspace/management";
 const titles: Record<string, string> = {
+  centre:"Account centre",
   industry: "Industry operations",
   "customer-access": "Customer access",
   "online-shop": "Shop builder",
@@ -71,6 +73,7 @@ export default async function Page({
   const { section } = await params;
   const { q, module, view, plan } = await searchParams;
   switch (section) {
+    case "centre": return <CentrePage/>;
     case "website":
     case "online-shop":
       return <StorefrontBuilder />;

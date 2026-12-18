@@ -1,3 +1,5 @@
+import {checkFeature} from "@/lib/backend/platform";
+import {industryFor} from "@/lib/industries";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
@@ -105,6 +107,7 @@ export async function POST(request: Request) {
     if (raw.length > 150_000)
       throw new ApiError("This page is too large to save.", 413);
     const command = input.parse(JSON.parse(raw));
+    if(command.action!=="unpublish")await checkFeature(industryFor(workspace.state.profile.type).id,"builder");
     const saved = await businessStorefront(workspace.businessId);
     // Restore through the normal revision-checked save, without touching live visibility.
     const action =

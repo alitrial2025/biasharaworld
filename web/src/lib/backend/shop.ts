@@ -5,8 +5,10 @@ import { available } from "../operations";
 import { mergeState } from "./empty";
 import { merchantVerificationStatus } from "./merchant-verification";
 export async function requirePublicShop(businessId: string, state: DemoState) {
+  const block=await admin().from("platform_holds").select("business_id").eq("business_id",businessId).maybeSingle();
+  if(block.error)throw new ApiError("Could not check publication status.",503);
   if (
-    !state.operations.shop.published ||
+    block.data || !state.operations.shop.published ||
     (await merchantVerificationStatus(businessId)) !== "verified"
   )
     throw new ApiError("This shop is not published.", 404);

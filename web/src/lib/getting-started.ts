@@ -8,6 +8,7 @@ export type GuideStep = Industry["firstTask"] & {
 export type Guide = { businessId: string; steps: GuideStep[] };
 
 type Progress = {
+  factor?: boolean;
   firstRecord: boolean;
   structure: "individual" | "registered_entity" | null;
   verification:
@@ -146,5 +147,16 @@ export function guideSteps(industry: Industry, p: Progress): GuideStep[] {
             : "Save an M-Pesa till, Paybill or bank transfer destination. Online checkout needs merchant verification and a verified settlement account."),
     },
   );
+  if (p.factor !== undefined)
+    steps.push({
+      slug: "centre",
+      module: "",
+      title: "Protect your account",
+      optional: true,
+      detail:
+        "Set up an authenticator, check signed-in devices or redeem an invitation in Account centre.",
+      status: p.factor ? "Enabled" : "Set up later",
+      done: p.factor,
+    });
   return steps;
 }

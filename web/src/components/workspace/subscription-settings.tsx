@@ -132,9 +132,10 @@ export function SubscriptionSettings({
   }
 
   const subscription = result?.subscription;
-  const option =
-    result?.plans.find((plan) => plan.id === selected) ??
-    subscriptionPlan(selected);
+  const option = {
+    ...subscriptionPlan(selected),
+    ...result?.plans.find((plan) => plan.id === selected),
+  };
   const billing = result?.billing;
   const pending = billing?.pending;
   const paid = billing?.lastPayment;
@@ -187,7 +188,7 @@ export function SubscriptionSettings({
             <T>
               {subscription.status === "pilot"
                 ? subscription.trialEndsAt
-                  ? "Growth trial"
+                  ? subscription.bonus?"Extended Growth access":"Growth trial"
                   : "Pilot access"
                 : subscription.status === "expired"
                   ? "Starter access"
@@ -199,7 +200,7 @@ export function SubscriptionSettings({
             <p>
               {subscription.trialEndsAt ? (
                 <>
-                  Growth trial ends{" "}
+                  {subscription.bonus?"Extended Growth access":"Growth trial"} ends{" "}
                   <time dateTime={subscription.trialEndsAt}>
                     {new Date(subscription.trialEndsAt).toLocaleString(
                       "en-KE",

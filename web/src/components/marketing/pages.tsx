@@ -1149,11 +1149,19 @@ export function LegalPage({ type }: { type: "privacy" | "terms" }) {
                 "Sign out on shared devices. Clearing browser storage removes local session and display data. Use the privacy and account deletion form below to request access, correction or deletion. Include your account email and business name. Never include passwords, identity documents or payment details. A request needs identity checks before any records can be deleted.",
               ],
               [
+                "Support, security and sponsored access",
+                "We use device sessions to secure accounts. Authorised staff can review support messages, verification status, sponsorships and account activity. Sponsors receive aggregate reports. Confirm deletion in Account centre. We check ownership and may retain records required for tax, fraud prevention or disputes. Sync pending expenses before clearing device storage.",
+              ],
+              [
                 "Before launch",
                 "A production release will need final policies covering the operating entity, hosting, integrations, retention, account deletion and customer support. This draft should be reviewed and replaced before that release.",
               ],
             ]
           : [
+              [
+                "Sponsored access",
+                "Founding Merchant codes are subject to availability and expiry. Each eligible business and owner can claim six months of Growth once. We review referrals for abuse before awarding 14 days to the referring business. Free access expires without an automatic charge.",
+              ],
               [
                 "Your workspace",
                 "Use your own account and keep accurate business records. The owner must complete applicable identity and business checks to publish a shop and accept customer orders.",
@@ -1191,6 +1199,7 @@ export function LegalPage({ type }: { type: "privacy" | "terms" }) {
         ))}
       </T>
 
+      {privacy&&<p><Link href="/dashboard/centre" className="text-link">Manage your account or confirm deletion</Link></p>}
       <Link href={privacy ? "/contact?topic=privacy" : "/contact?topic=billing"} className="text-link">
         <T>{privacy ? "Privacy and account deletion" : "Plans and billing"}</T>
         <ArrowRight size={16} />

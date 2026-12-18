@@ -36,6 +36,7 @@ export type Subscription = {
   activePlan: SubscriptionPlanId | null;
   status: "pilot" | "active" | "expired";
   periodEndsAt: string | null;
+  bonus?: boolean;
   trialEndsAt?: string;
 };
 

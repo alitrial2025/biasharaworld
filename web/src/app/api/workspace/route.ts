@@ -20,9 +20,10 @@ export async function POST(request:Request) {
    const profile=z.object({name:z.string().trim().min(1).max(200),business:z.string().trim().min(1).max(200),location:z.string().trim().max(200),type:z.string().trim().min(1).max(200)}).strict().parse(body.profile);
    return json({workspace:await ensureBusiness(user,profile)});
   }
-  const input=z.object({requestId:z.uuid(),revision:z.number().int().min(0),command:z.unknown(),draft:z.object({cart:z.record(z.string().regex(/^\d+$/),z.number().int().min(0).max(1000000)),customer:z.string().trim().min(1).max(200),discount:z.number().int().min(0).max(1e9),discountKind:z.enum(['percent','fixed']),promotion:z.string().max(30),redeem:z.number().int().min(0).max(1e9)}).strict().optional()}).strict().parse(body);
+  const input=z.object({businessId:z.uuid().optional(),requestId:z.uuid(),revision:z.number().int().min(0),command:z.unknown(),draft:z.object({cart:z.record(z.string().regex(/^\d+$/),z.number().int().min(0).max(1000000)),customer:z.string().trim().min(1).max(200),discount:z.number().int().min(0).max(1e9),discountKind:z.enum(['percent','fixed']),promotion:z.string().max(30),redeem:z.number().int().min(0).max(1e9)}).strict().optional()}).strict().parse(body);
   const workspace=await loadBusiness(user,true);
   if(!workspace) throw new ApiError('Create your business first.',409);
+  if(input.businessId&&input.businessId!==workspace.businessId)throw new ApiError("Workspace changed. Review your saved transactions.",409);
   const hash=createHash('sha256').update(JSON.stringify({command:input.command,...(input.draft?{draft:input.draft}:{})})).digest('hex');
   // A retried confirmed command returns its original result, even if stock has changed since then.
   const previous=await admin().from('business_commands').select('user_id,command_hash,result').eq('business_id',workspace.businessId).eq('request_id',input.requestId).maybeSingle();

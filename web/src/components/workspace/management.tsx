@@ -713,6 +713,7 @@ export function SettingsPage({ billing, preferred }: { billing?: boolean; prefer
             <Link className="text-link" href="/dashboard/online-shop"><T>Shop builder</T></Link>
         )}
         <Link className="text-link" href="/dashboard/financing"><T>Borrowing planner</T></Link>
+        <Link className="text-link" href="/dashboard/centre">Account centre · Alerts, support and sponsored access</Link>
         <Link className="text-link" href="/dashboard/subscription"><T>Plan and subscription</T></Link>
         <Link className="text-link" href="/dashboard/preferences">
           <T>Language, theme & reading size →</T>

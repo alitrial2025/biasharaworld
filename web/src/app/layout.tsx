@@ -6,6 +6,7 @@ import "./tools.css";
 import "./design.css";
 import "./workspace-polish.css";
 import "./storefront.css";
+import "./hub.css";
 import { DemoProvider } from "@/lib/store";
 import { LocaleProvider } from "@/components/locale";
 import { PreferencesBridge } from "@/components/preferences-bridge";

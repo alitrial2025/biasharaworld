@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
-import { publicResult, requestDiditSession, restartable, verificationAction } from "./identity-verification";
+import { reviewFeedback,publicResult, requestDiditSession, restartable, verificationAction } from "./identity-verification";
 import { admin, ApiError } from "./server";
 import { diditConfig } from "./provider-config.mjs";
 
@@ -84,7 +84,8 @@ export async function companyVerification(businessId: string, ownerId: string, a
   if (data && data.workflow_id !== settings.workflowId) {
     return { enabled: true, needsSupport: true, status: null, next };
   }
-  if (action === "start" && (!data || (data.status && restartable.has(data.status)))) {
+  const feedback=await reviewFeedback(businessId,"Company",data);
+  if (action === "start" && (!data || feedback.retry || (data.status && restartable.has(data.status)))) {
     const reservation = {
       business_id: businessId, owner_id: ownerId, attempt_id: randomUUID(), workflow_id: settings.workflowId,
       session_id: null, status: null, kenya_registry_passed: false, checked_at: new Date().toISOString(),
@@ -108,6 +109,7 @@ export async function companyVerification(businessId: string, ownerId: string, a
 
   return {
     enabled: true,
+    ...(data?.session_id===found.data?.session_id?feedback:{}),
     status: data?.status ?? null,
     next,
     starting: !!data && !data.session_id,

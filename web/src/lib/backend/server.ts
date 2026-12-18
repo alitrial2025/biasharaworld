@@ -7,12 +7,23 @@ export function admin() {
  if(!url||!key) throw new Error('Business service is not configured.');
  return createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:(input,init)=>fetch(input,{...init,signal:AbortSignal.timeout(15000),cache:'no-store'})}});
 }
-export async function identity(request:Request):Promise<User> {
+export async function verifiedSession(request:Request,allowSuspended=false) {
  const header=request.headers.get('authorization');
  if(!header?.startsWith('Bearer ')) throw new ApiError('Sign in to continue.',401);
  const {data,error}=await admin().auth.getUser(header.slice(7));
  if(error||!data.user) throw new ApiError(error&&(!error.status||error.status>=500)?'Account service is temporarily unavailable. Please retry.':'Your session expired. Please sign in again.',error&&(!error.status||error.status>=500)?503:401);
- return data.user;
+ const {session_id:sid,aal}=JSON.parse(Buffer.from(header.slice(7).split('.')[1],"base64url").toString());
+ const actor=data.user.id;
+ if(!sid)throw new ApiError("Sign in again.",401);
+ const {data:access,error:err}=await admin().rpc("platform_session",{actor,sid});
+ if(err)throw new ApiError("Cannot verify access. Retry shortly.",503);
+ if(!access?.valid)throw new ApiError("Please sign in again on this device.",401);
+ if(access.factor && aal!=="aal2")throw new ApiError("Enter your authenticator code.",428);
+ if(access.suspended&&!allowSuspended)throw new ApiError("Access suspended. Contact support to request a review.",423);
+ return {user:data.user,actor,sid,operator:!!access.operator,factor:!!access.factor,verified:aal==="aal2"&&!!access.factor,suspended:!!access.suspended};
+}
+export async function identity(request:Request):Promise<User>{
+ return (await verifiedSession(request)).user;
 }
 export class ApiError extends Error {constructor(message:string,public status=400){super(message)}}
 export async function businessMembership(user: User, db = admin()) {

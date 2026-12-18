@@ -1,3 +1,4 @@
+import {checkFeature} from "@/lib/backend/platform";
 import {
   apartmentCommand,
   rentRoll,
@@ -222,6 +223,7 @@ export async function POST(request: Request) {
     const context = await access(request);
     const { user, businessId, businessType, role, industry, manage, scan } =
       context;
+    await checkFeature(industry.id,"industry");
     const raw = await readCommand(request);
     const input =
       typeof raw === "object" &&

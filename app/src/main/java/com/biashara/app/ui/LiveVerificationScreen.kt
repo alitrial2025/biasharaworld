@@ -78,7 +78,7 @@ fun LiveVerificationScreen(store: DemoStore, onBack: () -> Unit, company: Boolea
                     val status = if (current.isNull("status")) "" else current.getString("status")
                     val label = if (company) "Didit session" else "Status"
                     AppText("$label · ${status.ifBlank { "Not started" }}")
-                    if (status.isBlank() || status in listOf("Expired", "Abandoned", "Kyc Expired")) {
+                    if (status.isBlank() || current.optBoolean("retry") || status in listOf("Expired", "Abandoned", "Kyc Expired")) {
                         AppText(if (company) "For a company, have your Certificate of Incorporation and a current BRS official search (CR12) ready. Other registered entities need their registration evidence. Provide authorization if your role is unclear. Follow the secure submission instructions."
                             else "Didit collects and processes your ID and selfie. BiasharaOS saves your verification reference and status.")
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -110,7 +110,11 @@ fun LiveVerificationScreen(store: DemoStore, onBack: () -> Unit, company: Boolea
                         "Approved" -> AppText("Company and representative verification passed.")
                         "Declined" -> AppText("The representative review was declined. Contact support to request a review.")
                     }
-                    if (status == "Declined") AppText("Contact support to ask about the result or request another review.")
+                    if (status == "Declined") {
+                        AppText(current.optString("reason","Contact support to request a review."))
+                        if(current.optBoolean("retry")) AppText("You can now submit a new check.")
+                        PrimaryButton("Ask for a review",{open("centre","")})
+                    }
                 }
             }
             if (current != null && !current.isNull("checkedAt")) {

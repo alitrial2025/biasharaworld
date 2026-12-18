@@ -2,7 +2,7 @@ import {
   admin,
   ApiError,
   fail,
-  identity,
+  verifiedSession,
   json,
   loadBusiness,
 } from "@/lib/backend/server";
@@ -78,7 +78,7 @@ async function reviewStatus(id: string, user: string, company: boolean) {
 
 export async function GET(request: Request) {
   try {
-    const user = await identity(request);
+    const {user,factor} = await verifiedSession(request);
     const workspace = await loadBusiness(user, true);
     if (workspace?.role !== "Owner")
       throw new ApiError("Only the business owner can view setup.", 403);
@@ -130,6 +130,7 @@ export async function GET(request: Request) {
     return json({
       businessId,
       steps: guideSteps(industry, {
+        factor,
         structure,
         verification,
         review,

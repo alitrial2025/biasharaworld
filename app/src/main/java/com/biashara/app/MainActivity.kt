@@ -73,6 +73,8 @@ class MainActivity : ComponentActivity() {
                 val backend=model.backend
                 when {
                     backend!=null&&!backend.ready->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=Green)}
+                    backend != null && backend.gate==428 && !backend.recovery -> Box(Modifier.safeDrawingPadding()){Page{FactorPanel(backend,true){backend.load()}}}
+                    backend != null && backend.gate==423 -> Box(Modifier.safeDrawingPadding()){CentreScreen(backend,{}, {_,_->})}
                     backend != null && (!backend.authenticated || !backend.workspaceLoaded || !backend.hasBusiness || backend.recovery) -> AccountScreen(backend)
                     else->BiasharaApp(model)
                 }
@@ -88,6 +90,14 @@ private fun routeScreen(route: String): Screen =
 fun BiasharaApp(model: ShopViewModel = viewModel()) {
     val store = model.store
     val online = rememberDeviceOnline()
+    model.backend?.let { service ->
+        LaunchedEffect(service.accountId,service.expenses.size,online) {
+            while(online && service.expenses.isNotEmpty()){
+                if(!service.busy && !service.hasPending) service.action { service.syncCash() }
+                kotlinx.coroutines.delay(30000)
+            }
+        }
+    }
     val catalog = rememberIndustryCatalog()
     val industry = catalog.industry(store.liveState.optJSONObject("profile")?.optString("type").orEmpty(), model.backend?.siteKind)
     val role = model.backend?.role.orEmpty()
@@ -139,6 +149,7 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
             "verification" -> Screen.VERIFICATION
             "company-verification" -> Screen.COMPANY_VERIFICATION
             "payments" -> Screen.PAYMENT_SETTINGS
+            "centre" -> Screen.CENTRE
             "subscription" -> Screen.SUBSCRIPTION
             "payment-activity" -> Screen.PAYMENT_ACTIVITY
             "settlements" -> Screen.SETTLEMENT_RECONCILIATION
@@ -279,6 +290,7 @@ fun BiasharaApp(model: ShopViewModel = viewModel()) {
                             Screen.PAYMENT_SETTINGS -> LivePaymentSettingsScreen(store, back) { company ->
                                 navigate(if (company) Screen.COMPANY_VERIFICATION else Screen.VERIFICATION)
                             }
+                            Screen.CENTRE -> if(backend!=null) CentreScreen(backend,back,openWorkspace)
                             Screen.SUBSCRIPTION -> LiveSubscriptionScreen(store, back)
                             Screen.PAYMENT_ACTIVITY -> LivePaymentActivityScreen(store, back) { navigate(Screen.SETTLEMENT_RECONCILIATION) }
                             Screen.SETTLEMENT_RECONCILIATION -> LiveSettlementReconciliationScreen(store, back)

@@ -9,7 +9,7 @@ import { industryFor } from "@/lib/industries";
 import { useDemo } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
 
-type Status = {
+type Status = { reason?:string; retry?:boolean;
   enabled: boolean;
   status?: string | null;
   checkedAt?: string | null;
@@ -144,7 +144,7 @@ export function IdentityVerificationPage({
     !verified &&
     !ownerPassed &&
     ready &&
-    (!result.status || restartable.has(result.status));
+    (!result.status || result.retry || restartable.has(result.status));
   const registered =
     result?.legalStructure === "registered_entity" ||
     structure === "registered_entity" ||
@@ -390,8 +390,7 @@ export function IdentityVerificationPage({
             )}
             {result?.status === "Declined" && (
               <p>
-                <Link href="/contact">Contact support</Link> to ask about the
-                result or request another review.
+                {result.reason || "Your verification was declined."} {result.retry && "You can submit a new check."} <Link href="/dashboard/centre">Ask for a review</Link>
               </p>
             )}
             {ownerPassed && (

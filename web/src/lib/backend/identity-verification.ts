@@ -87,15 +87,16 @@ export async function ownerVerification(businessId: string, ownerId: string, act
     .select("session_id,workflow_id,status,checked_at")
     .eq("business_id", businessId).eq("owner_id", ownerId).maybeSingle<Stored>();
   if (error) throw new ApiError("Could not load the verification status.", 503);
+  const feedback=await reviewFeedback(businessId,"Identity",data);
   if (!action || (!data && action === "refresh")) {
-    return { enabled: true, status: data?.status ?? null, next: null, checkedAt: data?.checked_at ?? null,
+    return { ...feedback,enabled: true, status: data?.status ?? null, next: null, checkedAt: data?.checked_at ?? null,
       needsSupport: !!data && data.workflow_id !== workflowId };
   }
   if (data && data.workflow_id !== workflowId) {
     throw new ApiError("This session uses an earlier workflow. Contact support for help.", 409);
   }
 
-  const create = action === "start" && (!data || restartable.has(data.status));
+  const create = action === "start" && (!data || feedback.retry || restartable.has(data.status));
   const vendorData = `${businessId}:${ownerId}`;
   const observedAt = new Date().toISOString();
   const session = await requestDiditSession({ apiKey, workflowId, vendorData, kind: "user", sessionId: create ? undefined : data?.session_id });
@@ -110,7 +111,7 @@ export async function ownerVerification(businessId: string, ownerId: string, act
       .select("session_id").maybeSingle();
   if (saved.error) throw new ApiError("Could not save the verification status. Please try again.", 503);
   if (!saved.data) throw new ApiError("Another request updated this verification. Refresh the status.", 409);
-  return { ...verified, checkedAt: observedAt };
+  return { ...(create?{}:feedback),...verified, checkedAt: observedAt };
 }
 
 export async function refreshVerificationFromWebhook(sessionId: string) {
@@ -119,4 +120,11 @@ export async function refreshVerificationFromWebhook(sessionId: string) {
   if (!data) return false;
   await ownerVerification(data.business_id, data.owner_id, "refresh");
   return true;
+}
+
+export async function reviewFeedback(businessId:string,kind:string,data:{status:string|null;session_id:string|null}|null):Promise<{retry?:boolean;reason?:string}>{
+ if(data?.status!=='Declined'||!data.session_id)return {};
+ const result=await admin().from("platform_reviews").select("reason,retry").eq("business_id",businessId).eq("kind",kind).eq("session_id",data.session_id).maybeSingle();
+ if(result.error)throw new ApiError("Could not check review instructions.",503);
+ return result.data??{};
 }

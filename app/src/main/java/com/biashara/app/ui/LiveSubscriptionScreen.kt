@@ -87,20 +87,21 @@ internal fun LiveSubscriptionScreen(store: DemoStore, back: () -> Unit) {
             val trial = subscription.optString("trialEndsAt").takeIf { !subscription.isNull("trialEndsAt") }
                 ?.let { OffsetDateTime.parse(it).atZoneSameInstant(ZoneId.of("Africa/Nairobi"))
                     .format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm")) }
+            val freeTerm = if(subscription.optBoolean("bonus")) "Extended Growth access" else "Growth trial"
             val activeLabel = plans.firstOrNull { it.getString("id") == active }?.getString("label")
             val requestedLabel = plans.firstOrNull { it.getString("id") == requested }?.getString("label")
             SurfaceCard(color = Mint) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     AppText(
                         when (status) {
-                            "pilot" -> if (trial != null) "Growth trial" else "Pilot access"
+                            "pilot" -> if (trial != null) freeTerm else "Pilot access"
                             "expired" -> "Starter access"
                             else -> activeLabel ?: "Current plan"
                         },
                         style = MaterialTheme.typography.titleLarge,
                     )
                     when (status) {
-                        "pilot" -> AppText(if (trial == null) "Your business has pilot access." else "Growth trial ends $trial EAT. Starter limits follow. No automatic charges.")
+                        "pilot" -> AppText(if (trial == null) "Your business has pilot access." else "$freeTerm ends $trial EAT. Starter limits follow. No automatic charges.")
                         "expired" -> AppText("Starter plan limits apply until a plan is activated.")
                         "active" -> if (!subscription.isNull("periodEndsAt")) {
                             val until = runCatching {

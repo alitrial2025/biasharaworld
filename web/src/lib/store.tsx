@@ -3,14 +3,15 @@ import {createContext,useContext,useEffect,useState,useSyncExternalStore,type Re
 import type {Customer,Expense,Member,Order,Product,Profile} from './data';
 import type {Action} from './operations';
 import {emptyBusiness} from './backend/empty';
+import {Authenticator} from '@/components/security';
 import {supabase} from './supabase';
 export type LiveWorkspace={siteKind?:"shop"|"website";businessId:string;slug:string;role:string;revision:number;updatedAt:string;state:ReturnType<typeof emptyBusiness>};
 class BusinessStore {
- storageWarning='';error='';busy=false;ready=false;authenticated=false;workspace:LiveWorkspace|null=null;
+ gate=0;storageWarning='';error='';busy=false;ready=false;authenticated=false;workspace:LiveWorkspace|null=null;
  private state=emptyBusiness();private serverState=this.state;private listeners=new Set<()=>void>();
  private readVersion=0;
  private queue:Promise<unknown>=Promise.resolve();private userId='';private generation=0;
- private pending:{requestId:string;command:unknown;revision:number}|null=null;
+ private pending:{businessId?:string;requestId:string;command:unknown;revision:number}|null=null;
  subscribe=(listener:()=>void)=>{this.listeners.add(listener);return ()=>{this.listeners.delete(listener)}};
  getSnapshot=()=>this.state;getServerSnapshot=()=>this.serverState;
  private emit=()=>{this.state={...this.state};this.listeners.forEach(fn=>fn())};
@@ -21,7 +22,7 @@ class BusinessStore {
  session=(id:string)=>{
   if (id === this.userId && (id || this.ready)) return;
   this.generation++;
-  this.userId = id;
+  this.gate=0;this.userId = id;
   this.authenticated = !!id;
   this.workspace = null;
   this.pending = null;
@@ -42,7 +43,7 @@ class BusinessStore {
   }
   const response=await fetch('/api/workspace',{method:body?'POST':'GET',headers:{Authorization:`Bearer ${session.access_token}`,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store',signal:AbortSignal.timeout(30000)});
   const result=await response.json();
-  if(!response.ok){const e=new Error(result.error||'Could not confirm this request.');Object.assign(e,{status:response.status});throw e}
+  if(!response.ok){if(generation===this.generation&&[423,428,401].includes(response.status)){this.workspace=null;this.gate=response.status;this.emit()}const e=new Error(result.error||'Could not confirm this request.');Object.assign(e,{status:response.status});throw e}
   return result;
  }
  hydrate=async()=>{
@@ -54,9 +55,11 @@ class BusinessStore {
    const data = await this.request();
    if (!current()) return;
    this.error = '';
-   this.accept(data.workspace);
+   this.gate=0;this.accept(data.workspace);
   } catch (e) {
    if (!current()) return;
+   this.gate=(e as {status?:number}).status??0;
+   if([423,428,401].includes(this.gate))this.workspace=null;
    this.error = e instanceof Error ? e.message : 'Connection failed.';
    this.ready = true;
    this.emit();
@@ -89,7 +92,7 @@ class BusinessStore {
    if(generation!==this.generation)throw new Error('Account changed. Please retry.');
    if(!this.workspace)throw new Error('Create your business first.');
    if(this.pending)throw new Error('A previous request is unconfirmed. Use Retry saved request before making another change.');
-   this.pending={command,revision:this.workspace.revision,requestId:crypto.randomUUID()};
+   this.pending={businessId:this.workspace.businessId,command,revision:this.workspace.revision,requestId:crypto.randomUUID()};
    try{this.savePending()}catch{this.pending=null;throw new Error("Cannot safely retain this request in browser storage. Enable session storage before saving.")}
    return this.sendPending();
   };
@@ -100,12 +103,38 @@ class BusinessStore {
   if(!this.pending)throw new Error('No request to retry.');
   const generation=this.generation;this.busy=true;this.error='';this.emit();
   try{const data=await this.request(this.pending);if(generation!==this.generation)throw new Error('Account changed.');this.pending=null;this.savePending();this.accept(data.workspace);return data.result as {message:string;id?:number}}
-  catch(e){if(generation===this.generation){this.error=e instanceof Error?e.message:'Request unconfirmed.';const status=(e as {status?:number}).status;if(status&&status<500&&status!==408&&status!==429){this.pending=null;this.savePending();if(status===409){
+  catch(e){if(generation===this.generation){this.error=e instanceof Error?e.message:'Request unconfirmed.';const status=(e as {status?:number}).status;if(status&&status<500&&![401,408,423,428,429].includes(status)){this.pending=null;this.savePending();if(status===409){
     const conflict = this.error;
     await this.hydrate();
     if(generation===this.generation && !this.error)this.error=conflict;
    }}this.emit()}throw e}
   finally{if(generation===this.generation){this.busy=false;this.emit()}}
+ };
+ get sessionKey(){return this.generation}
+ get offlineKey(){return this.workspace?"biashara.expense."+this.userId+"."+this.workspace.businessId+".":""}
+ offlineEntries=()=>{
+  const key=this.offlineKey;
+  return key?Object.keys(localStorage).filter(id=>id.startsWith(key)).sort().map(id=>({id,...JSON.parse(localStorage.getItem(id)!) as {requestId:string;expense:{name:string;amount:number;date:string}}})):[];
+ };
+ queueCash=(name:string,amount:number)=>{
+  if(!this.workspace||!name.trim()||name.length>120||amount<=0||amount>1e9||!Number.isFinite(amount))throw Error("Check the amount and description.");
+  const requestId=crypto.randomUUID();
+  const date=new Date(Date.now()+10800000).toISOString().slice(0,10);
+  localStorage.setItem(this.offlineKey+Date.now()+requestId,JSON.stringify({requestId,expense:{name:name.trim(),amount,date}}));this.emit();
+ };
+ syncCash=async()=>{
+  const generation=this.generation;
+  if(!this.workspace||this.pending||this.busy||!navigator.onLine)return;
+  for(const {id,requestId,expense} of this.offlineEntries()){
+   if(this.pending||this.busy||generation!==this.generation||!this.workspace)return;
+   this.busy=true;this.emit();
+   try{
+    const result=await this.request({businessId:this.workspace.businessId,requestId,revision:this.workspace.revision,command:{type:"addExpense",expense:{...expense,category:"Other",method:"Cash"}}});
+    if(generation!==this.generation)return;
+    localStorage.removeItem(id);this.accept(result.workspace);
+   }catch(e){if(generation===this.generation){if((e as {status?:number}).status===409)await this.hydrate();this.error="Expense saved on device. Review and retry in Account centre."}throw e}
+   finally{if(generation===this.generation){this.busy=false;this.emit()}}
+  }
  };
  retry=()=>this.sendPending();
  get hasPending(){return !!this.pending}
@@ -146,6 +175,14 @@ export function DemoProvider({children}:{children:ReactNode}){
    return()=>{active=false;subscription.unsubscribe()};
   }catch(e){store.setupError(e instanceof Error?e.message:'Account service unavailable.')}
  },[store]);
- return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
+ useSyncExternalStore(store.subscribe,store.getSnapshot,store.getServerSnapshot);
+ const key=store.offlineKey;
+ useEffect(()=>{
+  if(!key)return;
+  const sync=()=>{void store.syncCash().catch(()=>{})};
+  sync();window.addEventListener("online",sync);
+  return ()=>window.removeEventListener("online",sync);
+ },[key,store]);
+ return <StoreContext.Provider value={store}>{store.gate===428&&typeof window!=="undefined"&&!["/contact","/reset-password","/auth/callback"].includes(window.location.pathname)?<main className="hub narrow"><Authenticator challenge done={store.hydrate} exit={async()=>{await supabase().auth.signOut({scope:"local"});store.session("")}}/></main>:children}</StoreContext.Provider>;
 }
 export function useDemo(){const store=useContext(StoreContext);if(!store)throw new Error('Business provider required.');const state=useSyncExternalStore(store.subscribe,store.getSnapshot,store.getServerSnapshot);return {state,store}}
