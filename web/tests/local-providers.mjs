@@ -81,7 +81,7 @@ globalThis.fetch = async (input, init) => {
         "https://fixture.invalid/dashboard/subscription",
       );
       assert.equal(charge.subaccount, undefined);
-      assert.equal(charge.amount, 99000);
+      assert.equal(charge.amount, 50000);
     } else assert.equal(charge.subaccount, "ACCT_fixture");
     charges.set(ref, charge);
     return ok({

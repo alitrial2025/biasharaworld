@@ -84,20 +84,23 @@ internal fun LiveSubscriptionScreen(store: DemoStore, back: () -> Unit) {
             val active = subscription.optString("activePlan")
             val requested = subscription.optString("requestedPlan")
             val status = subscription.getString("status")
+            val trial = subscription.optString("trialEndsAt").takeIf { !subscription.isNull("trialEndsAt") }
+                ?.let { OffsetDateTime.parse(it).atZoneSameInstant(ZoneId.of("Africa/Nairobi"))
+                    .format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm")) }
             val activeLabel = plans.firstOrNull { it.getString("id") == active }?.getString("label")
             val requestedLabel = plans.firstOrNull { it.getString("id") == requested }?.getString("label")
             SurfaceCard(color = Mint) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     AppText(
                         when (status) {
-                            "pilot" -> "Pilot access"
-                            "expired" -> "Previous plan expired"
+                            "pilot" -> if (trial != null) "Growth trial" else "Pilot access"
+                            "expired" -> "Starter access"
                             else -> activeLabel ?: "Current plan"
                         },
                         style = MaterialTheme.typography.titleLarge,
                     )
                     when (status) {
-                        "pilot" -> AppText("Your business has pilot access.")
+                        "pilot" -> AppText(if (trial == null) "Your business has pilot access." else "Growth trial ends $trial EAT. Starter limits follow. No automatic charges.")
                         "expired" -> AppText("Starter plan limits apply until a plan is activated.")
                         "active" -> if (!subscription.isNull("periodEndsAt")) {
                             val until = runCatching {
@@ -115,6 +118,8 @@ internal fun LiveSubscriptionScreen(store: DemoStore, back: () -> Unit) {
                 else "Only the business owner can request a plan change.",
                 color = Muted,
             )
+            AppText("One plan covers your business on web and Android.")
+            if (backend?.role == "Owner" && billing == null) AppText("Paid checkout is unavailable. You can save a plan preference.", color = Muted)
             if (billing != null) SurfaceCard {
                 AppText(if (billing.optBoolean("test")) "Test checkout" else "Pay for BiasharaOS", style = MaterialTheme.typography.titleMedium)
                 AppText("One calendar month through Paystack. No automatic renewal. Shop payments stay separate.")
@@ -138,8 +143,12 @@ internal fun LiveSubscriptionScreen(store: DemoStore, back: () -> Unit) {
                 SurfaceCard {
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         AppText(label, style = MaterialTheme.typography.titleMedium)
-                        AppText("KES ${plan.getInt("monthlyKes")} per month after activation", color = Muted)
-                        AppText("${plan.getInt("branchLimit")} branches · ${plan.getInt("teamLimit")} team seats")
+                        val price = plan.getInt("monthlyKes")
+                        AppText(if (price == 0) "Free" else "KES $price per month", color = Muted)
+                        val branches = plan.getInt("branchLimit")
+                        val seats = plan.getInt("teamLimit")
+                        AppText((if (branches == 1) "1 branch" else "$branches branches") + " · " +
+                            (if (seats == 1) "1 team seat" else "$seats team seats") + ", including the owner")
                         if (plan.getBoolean("advancedReports")) AppText("Advanced reports")
                         if (plan.getBoolean("csvExports")) AppText("CSV exports")
                         if (billing != null && pending == null && plan.getInt("monthlyKes") > 0 &&
@@ -150,7 +159,7 @@ internal fun LiveSubscriptionScreen(store: DemoStore, back: () -> Unit) {
                         }
                         if (backend?.role == "Owner" && (id != active || status == "expired") && id != requested) {
                             TextButton(enabled = !busy, onClick = { scope.launch { request(id) } }) {
-                                AppText("Request $label")
+                                AppText("Save $label preference")
                             }
                         }
                     }

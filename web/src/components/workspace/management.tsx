@@ -1,17 +1,14 @@
 "use client";
 import { T, LocalButton, LocalInput } from "@/components/locale";
 import Link from "next/link";
-import Image from "next/image";
 import { useState, type FormEvent } from "react";
 import {
   ArrowDownToLine,
   ArrowRight,
   BarChart3,
   FileText,
-  Leaf,
   Plus,
   Sparkles,
-  Sprout,
   Trash2,
   Wallet,
 } from "lucide-react";
@@ -19,7 +16,6 @@ import {
   Avatar,
   Badge,
   Button,
-  CheckList,
   EmptyState,
   Field,
   IconBox,
@@ -662,107 +658,6 @@ export function AssistantPage() {
   );
 }
 
-export function FinancingPage() {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <PageHeading
-        title="Business financing"
-        description="Preview funding options. Applications are not open yet."
-      />
-      <section className="financing-panel panel">
-        <div className="financing-art">
-          <Image
-            src="/images/financing.webp"
-            alt="A green plant growing from a stack of gold coins"
-            width={1024}
-            height={1024}
-          />
-        </div>
-        <div>
-          <Badge tone="amber">
-            <T>PLANNED FEATURE</T>
-          </Badge>
-          <h2>
-            <T>Funding based on your trading history</T>
-          </h2>
-          <p>
-            <T>
-              We’re exploring options for businesses that need to buy stock or expand to another location.
-            </T>
-          </p>
-          <CheckList
-            items={[
-              "A clear application experience",
-              "Transparent terms before any commitment",
-              "Options that fit the way you do business",
-            ]}
-          />
-          <Button variant="dark" onClick={() => setOpen(true)} arrow>
-            <T>Explore the funding preview</T>
-          </Button>
-          <p className="quiet-note">
-            <T>
-              No lending partner, eligibility decision or application is active
-              in this preview.
-            </T>
-          </p>
-        </div>
-      </section>
-      <div className="role-cards">
-        <T>
-          {[
-            [
-              "Build your picture",
-              "Keep sales and expense records together to better understand what your business needs.",
-            ],
-            [
-              "Understand the cost",
-              "Compare repayment totals, fees and timing before you consider any borrowing.",
-            ],
-            [
-              "Choose your next step",
-              "Funding is one option. Start with a plan for how it would help your business grow.",
-            ],
-          ].map(([h, p]) => (
-            <article className="panel" key={h}>
-              <Sprout size={23} />
-              <h3>
-                <T>{h}</T>
-              </h3>
-              <p>
-                <T>{p}</T>
-              </p>
-            </article>
-          ))}
-        </T>
-      </div>
-      <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        title="Funding is coming soon"
-        description="Funding is a planned feature. This preview does not assess eligibility, collect financial documents, or submit a loan application."
-      >
-        <div className="success-state">
-          <Leaf size={38} />
-          <h3>
-            <T>Start with a clearer picture.</T>
-          </h3>
-          <p>
-            <T>
-              Your reports show sales, expenses
-              and stock before planning your next step.
-            </T>
-          </p>
-          <Button href="/dashboard/reports" arrow>
-            <T>Explore your reports</T>
-          </Button>
-        </div>
-      </Modal>
-    </>
-  );
-}
-
 export function SettingsPage({ billing, preferred }: { billing?: boolean; preferred?: SubscriptionPlanId }) {
   const { state, store } = useDemo();
   const [tab, setTab] = useState(billing ? "Plan & billing" : "Business profile");
@@ -817,6 +712,7 @@ export function SettingsPage({ billing, preferred }: { billing?: boolean; prefer
             <Link className="text-link" href="/dashboard/website"><T>Website builder</T></Link> :
             <Link className="text-link" href="/dashboard/online-shop"><T>Shop builder</T></Link>
         )}
+        <Link className="text-link" href="/dashboard/financing"><T>Borrowing planner</T></Link>
         <Link className="text-link" href="/dashboard/subscription"><T>Plan and subscription</T></Link>
         <Link className="text-link" href="/dashboard/preferences">
           <T>Language, theme & reading size →</T>

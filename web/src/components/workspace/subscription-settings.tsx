@@ -132,7 +132,9 @@ export function SubscriptionSettings({
   }
 
   const subscription = result?.subscription;
-  const option = subscriptionPlan(selected);
+  const option =
+    result?.plans.find((plan) => plan.id === selected) ??
+    subscriptionPlan(selected);
   const billing = result?.billing;
   const pending = billing?.pending;
   const paid = billing?.lastPayment;
@@ -154,7 +156,7 @@ export function SubscriptionSettings({
             <T>Plan & billing</T>
           </h2>
           <p>
-            <T>Plans are shared across business types.</T>
+            <T>One plan covers your business on web and Android.</T>
           </p>
         </div>
       </div>
@@ -184,7 +186,9 @@ export function SubscriptionSettings({
           <h3>
             <T>
               {subscription.status === "pilot"
-                ? "Pilot access"
+                ? subscription.trialEndsAt
+                  ? "Growth trial"
+                  : "Pilot access"
                 : subscription.status === "expired"
                   ? "Starter access"
                   : subscription.activePlan &&
@@ -193,12 +197,29 @@ export function SubscriptionSettings({
           </h3>
           {subscription.status === "pilot" && (
             <p>
-              <T>Current workspace access continues during the pilot.</T>
+              {subscription.trialEndsAt ? (
+                <>
+                  Growth trial ends{" "}
+                  <time dateTime={subscription.trialEndsAt}>
+                    {new Date(subscription.trialEndsAt).toLocaleString(
+                      "en-KE",
+                      {
+                        timeZone: "Africa/Nairobi",
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      },
+                    )}
+                  </time>{" "}
+                  EAT. Starter limits follow. No automatic charges.
+                </>
+              ) : (
+                <T>Current workspace access continues during the pilot.</T>
+              )}
             </p>
           )}
           {subscription.status === "expired" && (
             <p>
-              <T>Your paid term ended. Existing records stay available.</T>
+              <T>Your term ended. Existing records stay available.</T>
             </p>
           )}
           {subscription.status === "active" && subscription.periodEndsAt && (
@@ -267,8 +288,8 @@ export function SubscriptionSettings({
                   {!pending.ready && (
                     <p>
                       Checkout has not been confirmed. If this persists,{" "}
-                      <Link href="/contact">contact support</Link> before paying
-                      again.
+                      <Link href="/contact?topic=billing">contact support</Link>{" "}
+                      before paying again.
                     </p>
                   )}
                 </>
@@ -308,7 +329,7 @@ export function SubscriptionSettings({
             <T>
               {billing?.enabled
                 ? "Saving a preference does not charge you or change your access."
-                : "Prices are proposed. Saving a preference does not charge you or change your access."}
+                : "Paid checkout is unavailable. Saving a preference does not charge you or change your access."}
             </T>
           </p>
           <div className="button-row">
@@ -321,6 +342,11 @@ export function SubscriptionSettings({
             <Button href="/pricing" variant="secondary">
               <T>Compare plans</T>
             </Button>
+            {!billing?.enabled && (
+              <Link className="text-link" href="/contact?topic=billing">
+                Ask about billing
+              </Link>
+            )}
           </div>
         </form>
       )}

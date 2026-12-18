@@ -218,7 +218,7 @@ try {
   await Promise.all([webhook(plan), webhook(plan)]);
   const first = await request(owner, billing);
   assert.equal(first.subscription.activePlan, "growth");
-  assert.equal(first.billing.lastPayment.amountMinor, 99000);
+  assert.equal(first.billing.lastPayment.amountMinor, 50000);
   assert.equal(first.billing.pending, null);
   await webhook(plan);
   assert.equal(
@@ -239,7 +239,7 @@ try {
     ref: plan,
     provider_id: "12",
     paid: new Date().toISOString(),
-    amount: 99000,
+    amount: 50000,
     provider_mode: "test",
   });
   assert.ok(forbidden.error);

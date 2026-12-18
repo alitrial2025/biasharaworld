@@ -244,6 +244,7 @@ internal fun LiveWorkspaceMore(store: DemoStore, role: String, industry: Industr
                 TextButton(onClick = { open("company-verification", "") }) { AppText("Kenyan company verification") }
                 TextButton(onClick = { open("payments", "") }) { AppText("Payment methods") }
             }
+            TextButton(onClick = { open("financing", "") }) { AppText("Borrowing planner") }
             TextButton(onClick = { open("subscription", "") }) { AppText("Plan and subscription") }
             if (role in listOf("Owner", "Manager")) {
                 TextButton(onClick = { open("imports", "") }) { AppText("Import business records") }

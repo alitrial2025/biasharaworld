@@ -1,3 +1,4 @@
+import { FinancingPage } from "@/components/workspace/borrowing";
 import { subscriptionPlanId } from "@/lib/subscription-plans";
 import { StorefrontBuilder } from "@/components/workspace/storefront-builder";
 import { CustomerAccessPage } from "@/components/workspace/customer-access";
@@ -22,7 +23,6 @@ import {
   ExpensesPage,
   ReportsPage,
   AssistantPage,
-  FinancingPage,
   SettingsPage,
 } from "@/components/workspace/management";
 const titles: Record<string, string> = {
@@ -38,7 +38,7 @@ const titles: Record<string, string> = {
   expenses: "Expenses",
   reports: "Reports",
   assistant: "BiasharaAI",
-  financing: "Business financing",
+  financing: "Business borrowing",
   team: "Your team",
   settings: "Settings",
   subscription: "Plan & billing",

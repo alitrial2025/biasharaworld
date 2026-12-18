@@ -993,8 +993,8 @@ test("mobile billing keeps a pending checkout separate from a saved preference",
     await route.fulfill({json:{...result,
       subscription:checked?{activePlan:"growth",requestedPlan:null,status:"active",periodEndsAt:"2030-01-01T00:00:00Z"}:
         {activePlan:null,requestedPlan:"business",status:"pilot",periodEndsAt:null},
-      billing:{enabled:true,test:true,pending:checked?null:{plan:"growth",ready:true,amountMinor:99000},
-        lastPayment:checked?{plan:"growth",amountMinor:99000,paidAt:"2029-12-01T00:00:00Z"}:null}
+      billing:{enabled:true,test:true,pending:checked?null:{plan:"growth",ready:true,amountMinor:50000},
+        lastPayment:checked?{plan:"growth",amountMinor:50000,paidAt:"2029-12-01T00:00:00Z"}:null}
     }});
   });
   await page.goto("/dashboard/subscription");
@@ -1003,13 +1003,13 @@ test("mobile billing keeps a pending checkout separate from a saved preference",
   await page.getByRole("button",{name:"Continue to workspace"}).click();
   await expect(page.getByRole("button",{name:"Resume checkout"})).toBeVisible();
   await expect(page.getByText(/Requested plan.*Business/)).toBeVisible();
-  await expect(page.getByText(/Growth.*KES 990 pending/)).toBeVisible();
+  await expect(page.getByText(/Growth.*KES 500 pending/)).toBeVisible();
   await expect(page.locator(".toast")).toHaveCount(0);
   await page.locator(".settings-panel").screenshot({path:testInfo.outputPath("pending-billing.png")});
   await page.getByRole("button",{name:"Check payment status"}).click();
   await expect(page.getByText(/Last payment.*Growth/)).toBeVisible();
   await expect(page.getByRole("button",{name:"Resume checkout"})).toHaveCount(0);
-  await expect(page.getByRole("button",{name:"Pay KES 990 for Growth"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Pay KES 500 for Growth"})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
 

@@ -257,6 +257,7 @@ export function customerReturn(value: unknown) {
     value === "/dashboard/verification" ||
     value === "/dashboard/company-verification" ||
     value === "/dashboard/payments" ||
+    value === "/dashboard/financing" ||
     value === "/dashboard/subscription" ||
     value === "/dashboard/customer-access"
   )

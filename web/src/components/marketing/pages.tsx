@@ -405,7 +405,7 @@ const planCopy = {
     features: [
       "Everything in Starter",
       "Financial overview",
-      "Industry work record CSV exports",
+      "Industry and rent roll CSV exports",
     ],
   },
   business: {
@@ -417,35 +417,15 @@ const planCopy = {
 };
 export function PricingPage() {
   const { store } = useDemo();
-  const [annual, setAnnual] = useState(false);
   return (
     <>
       <PageIntro
         eyebrow="PRICING"
-        title="Compare plans"
-        text="Compare monthly and annual costs in Kenyan shillings."
+        title="One plan for web and Android"
+        text="New businesses get 30 days of Growth, then Starter for free. No card required."
       >
-        <div className="billing-toggle">
-          <LocalButton
-            className={!annual ? "active" : ""}
-            onClick={() => setAnnual(false)}
-          >
-            <T>Monthly</T>
-          </LocalButton>
-          <LocalButton
-            className={annual ? "active" : ""}
-            onClick={() => setAnnual(true)}
-          >
-            <T>Yearly</T>
-            <span>
-              <T>Save 20%</T>
-            </span>
-          </LocalButton>
-        </div>
         <p className="pricing-disclosure">
-          <T>
-            Proposed launch pricing. After choosing your business type, set your preference in Settings → Plan & billing.
-          </T>
+          <T>Prices are per business in Kenyan shillings. One month at a time, with no automatic charges. Check Plan & billing for checkout availability.</T>
         </p>
       </PageIntro>
       <div className="container pricing-grid">
@@ -459,7 +439,7 @@ export function PricingPage() {
                 {i === 1 && (
                   <span className="popular-label">
                     <Sparkles size={13} />
-                    <T>A LITTLE MORE POSSIBILITY</T>
+                    <T>FOR SMALL TEAMS</T>
                   </span>
                 )}
               </T>
@@ -477,7 +457,7 @@ export function PricingPage() {
                 </span>
                 <strong>
                   <T>
-                    {(p.monthlyKes * (annual ? 0.8 : 1)).toLocaleString("en-KE", {
+                    {p.monthlyKes.toLocaleString("en-KE", {
                       maximumFractionDigits: 0,
                     })}
                   </T>
@@ -489,10 +469,8 @@ export function PricingPage() {
               <span className="plan-frequency">
                 <T>
                   {p.monthlyKes === 0
-                    ? "A simple place to begin"
-                    : annual
-                      ? "Billed yearly · proposed pricing"
-                      : "Billed monthly · proposed pricing"}
+                    ? "Free for one person"
+                    : "Per business, including all seats shown"}
                 </T>
               </span>
               <Button
@@ -547,7 +525,7 @@ export function PricingPage() {
                   ["Branches", ...subscriptionPlans.map(plan => plan.branchLimit)],
                   ["Team seats", ...subscriptionPlans.map(plan => plan.teamLimit)],
                   ["Financial overview", ...subscriptionPlans.map(plan => plan.advancedReports)],
-                  ["Industry work record CSV exports", ...subscriptionPlans.map(plan => plan.csvExports)],
+                  ["Industry and rent roll CSV exports", ...subscriptionPlans.map(plan => plan.csvExports)],
                 ].map(([label, ...values]) => (
                   <tr key={label as string}>
                     <td>
@@ -668,7 +646,7 @@ export function AboutPage() {
   );
 }
 
-export function ContactPage() {
+export function ContactPage({topic}: {topic?: string}) {
   const [submitted, setSubmitted] = useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
@@ -769,6 +747,7 @@ export function ContactPage() {
                   </label>
                   <LocalSelect
                     id="contact-topic"
+                    defaultValue={topic}
                     className="input"
                     name="topic"
                   >
@@ -781,6 +760,8 @@ export function ContactPage() {
                     <option>
                       <T>Partnerships</T>
                     </option>
+                    <option value="Plans and billing"><T>Plans and billing</T></option>
+                    <option value="Privacy and account deletion"><T>Privacy and account deletion</T></option>
                     <option>
                       <T>Something else</T>
                     </option>
@@ -1131,8 +1112,8 @@ export function LegalPage({ type }: { type: "privacy" | "terms" }) {
       <p className="legal-lead">
         <T>
           {privacy
-            ? "This draft describes how the BiasharaOS workspace handles account, business and verification data."
-            : "These draft terms describe the current BiasharaOS workspace. Production terms are pending review."}
+            ? "BiasharaOS is a service of Phantoms Graphics DD Solutions. This draft explains how we handle account, business and verification data."
+            : "These draft terms cover the BiasharaOS service from Phantoms Graphics DD Solutions. They are pending review."}
         </T>
       </p>
 
@@ -1161,11 +1142,11 @@ export function LegalPage({ type }: { type: "privacy" | "terms" }) {
               ],
               [
                 "Using the website",
-                "We use secure services to operate the website, protect accounts and keep business records. Operational logs may be retained to diagnose problems. We do not add advertising trackers.",
+                "Vercel hosts our website and APIs. Supabase provides authentication, database and storage services. Operational logs may be retained to diagnose problems. We do not add advertising trackers.",
               ],
               [
                 "Your controls",
-                "Sign out on shared devices. Clearing browser storage removes local session and display data. Contact support for requests about stored account or business data.",
+                "Sign out on shared devices. Clearing browser storage removes local session and display data. Use the privacy and account deletion form below to request access, correction or deletion. Include your account email and business name. Never include passwords, identity documents or payment details. A request needs identity checks before any records can be deleted.",
               ],
               [
                 "Before launch",
@@ -1175,15 +1156,15 @@ export function LegalPage({ type }: { type: "privacy" | "terms" }) {
           : [
               [
                 "Your workspace",
-                "Use your own account and keep accurate business records. The business owner must complete identity verification to publish a shop and accept customer orders.",
+                "Use your own account and keep accurate business records. The owner must complete applicable identity and business checks to publish a shop and accept customer orders.",
               ],
               [
                 "Payments and purchasing",
-                "Participating shops can accept card or M-Pesa payments for delivered orders through Paystack. BiasharaOS records online payments after provider confirmation. Cash payments are recorded by the merchant. Supplier purchase orders are internal records.",
+                "Online payment options depend on the merchant’s verification and provider setup. BiasharaOS records online payments after provider confirmation. Cash payments are recorded by the merchant. Supplier purchase orders are internal records.",
               ],
               [
                 "Plans and availability",
-                "Plans and pricing are proposed for launch. Subscriptions, lending and external AI services remain unavailable.",
+                "New businesses receive 30 days of Growth. Starter limits apply after the trial or paid term ends. Existing records stay available. Saving a plan preference is free. Where checkout is enabled, the owner can pay for one month at a time. Borrowing applications are closed.",
               ],
               [
                 "Verification and sensitive information",
@@ -1210,8 +1191,8 @@ export function LegalPage({ type }: { type: "privacy" | "terms" }) {
         ))}
       </T>
 
-      <Link href="/contact" className="text-link">
-        <T>Explore the contact form</T>
+      <Link href={privacy ? "/contact?topic=privacy" : "/contact?topic=billing"} className="text-link">
+        <T>{privacy ? "Privacy and account deletion" : "Plans and billing"}</T>
         <ArrowRight size={16} />
       </Link>
     </article>

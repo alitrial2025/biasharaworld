@@ -129,7 +129,7 @@ fun MoreScreen(store: DemoStore, navigate: (Screen) -> Unit) {
             if (store.real) MenuRow(Icons.Outlined.Receipt, "Expenses") { navigate(Screen.EXPENSES) }
             MenuRow(Icons.Outlined.BarChart, "Reports") { navigate(Screen.REPORTS) }
             MenuRow(Icons.Outlined.AutoAwesome, "BiasharaAI") { navigate(Screen.ASSISTANT) }
-            MenuRow(Icons.Outlined.Spa, "Business Financing") { navigate(Screen.FINANCE) }
+            MenuRow(Icons.Outlined.Spa, "Borrowing planner") { navigate(Screen.FINANCE) }
             MenuRow(Icons.Outlined.WavingHand, "Meet Biashara") { navigate(Screen.SETUP) }
         }
         AppText(

@@ -557,8 +557,8 @@ export const faqs = [
     "Confirmed business records are saved to your account. Sign in with the same account on the web and Android to open them.",
   ],
   [
-    "Are the prices on the pricing page final?",
-    "The plans are proposed launch pricing for review. Billing is not connected. Signing up does not start a paid subscription.",
+    "What happens after the free trial?",
+    "New businesses get 30 days of Growth. You then move to free Starter limits unless the owner activates a paid plan. Existing records remain available. Saving a plan preference never charges you.",
   ],
   [
     "Can I place a real supplier order?",

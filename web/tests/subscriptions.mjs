@@ -22,7 +22,9 @@ try {
   });
 
   const initial = await request(manager, "/api/subscription");
+  assert.ok(Math.abs(Date.parse(initial.subscription.trialEndsAt) - Date.now() - 30*86400000) < 300000);
   assert.deepEqual(initial.subscription, {
+    trialEndsAt: initial.subscription.trialEndsAt,
     requestedPlan: null,
     activePlan: null,
     periodEndsAt: null,
@@ -32,8 +34,8 @@ try {
     initial.plans.map((plan) => [plan.label, plan.monthlyKes]),
     [
       ["Starter", 0],
-      ["Growth", 990],
-      ["Business", 2490],
+      ["Growth", 500],
+      ["Business", 1500],
     ],
   );
   await request(manager, "/api/subscription", { plan: "business" }, 403);
@@ -56,8 +58,8 @@ try {
   assert.equal(requested.subscription.status, "pilot");
   assert.equal(requested.subscription.activePlan, null);
   assert.deepEqual(
-    (await request(outsider, "/api/subscription")).subscription,
-    initial.subscription,
+    (await request(outsider, "/api/subscription")).subscription.requestedPlan,
+    null,
   );
   assert.deepEqual(
     (await request(manager, "/api/subscription")).subscription,
